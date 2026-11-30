@@ -19443,11 +19443,15 @@ def api_funcionario_push_teste(id):
 def api_app_versao():
     """Retorna versão mínima e atual do app (Config > App ou variáveis de ambiente)."""
     pol = _app_version_policy()
+    dl_url = pol["download_url"]
+    
+    # Se a URL for da Google Play, forçamos um campo 'tipo' para o app saber como tratar
     return jsonify(
         {
             "versao_minima": pol["versao_minima"],
             "versao_atual": pol["versao_atual"],
-            "download_url": pol["download_url"],
+            "download_url": dl_url,
+            "tipo_atualizacao": "store" if "play.google.com" in dl_url else "direct",
         }
     )
 
