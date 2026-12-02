@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
@@ -294,6 +295,7 @@ class LoginActivity : AppCompatActivity() {
             val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
             if (imeVisible != loginImeVisible) {
                 loginImeVisible = imeVisible
+                setLoginCompactLayout(imeVisible)
                 formScroll.post {
                     if (imeVisible) {
                         val targetScroll = (
@@ -308,6 +310,45 @@ class LoginActivity : AppCompatActivity() {
             insets
         }
         ViewCompat.requestApplyInsets(content)
+    }
+
+    private fun setLoginCompactLayout(compact: Boolean) {
+        fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+        fun setTopMargin(view: View, marginDp: Int) {
+            val params = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+            params.topMargin = dp(marginDp)
+            view.layoutParams = params
+        }
+
+        val header = findViewById<View>(R.id.loginHeader)
+        val logo = findViewById<View>(R.id.loginLogo)
+        val headerSubtitle = findViewById<View>(R.id.loginHeaderSubtitle)
+        val formContent = findViewById<View>(R.id.loginFormContent)
+        val title = findViewById<TextView>(R.id.loginTitle)
+        val subtitle = findViewById<TextView>(R.id.loginSubtitle)
+
+        header.setPadding(
+            dp(32),
+            dp(if (compact) 8 else 64),
+            dp(32),
+            dp(if (compact) 8 else 36)
+        )
+        logo.layoutParams = logo.layoutParams.apply {
+            width = dp(if (compact) 112 else 200)
+            height = if (compact) dp(42) else ViewGroup.LayoutParams.WRAP_CONTENT
+        }
+        headerSubtitle.visibility = if (compact) View.GONE else View.VISIBLE
+        formContent.setPadding(
+            dp(28),
+            dp(if (compact) 12 else 32),
+            dp(28),
+            dp(if (compact) 12 else 32)
+        )
+        title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if (compact) 22f else 26f)
+        setTopMargin(subtitle, if (compact) 4 else 6)
+        setTopMargin(findViewById(R.id.loginCpfInput), if (compact) 12 else 28)
+        setTopMargin(findViewById(R.id.loginPasswordInput), if (compact) 10 else 16)
+        setTopMargin(findViewById(R.id.btnEntrar), if (compact) 12 else 20)
     }
 
     private fun concluirLogin(cpf: String) {
