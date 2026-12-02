@@ -2533,6 +2533,7 @@ class Funcionario(db.Model):
     app_versao_code = db.Column(db.Integer)
     app_versao_atualizado_em = db.Column(db.DateTime)
     app_versao_desatualizada = db.Column(db.Boolean, default=False)
+    app_versao_desatualizada_desde = db.Column(db.DateTime)
     app_versao_notificado_em = db.Column(db.DateTime)
     app_versao_notificado_code = db.Column(db.Integer)
     app_lat = db.Column(db.Float)
@@ -4702,6 +4703,7 @@ def app_func_required(f):
             return jsonify({"erro": "Acesso do aplicativo desativado"}), 403
         g.app_funcionario = func
         g.app_sessao = sessao
+        _app_track_version(func, notificar=True)
         return f(*a, **k)
 
     return w
@@ -19641,6 +19643,12 @@ def _app_notify_outdated_version(funcionario, pol):
         return False
 
     agora = utcnow()
+    desatualizada_desde = getattr(
+        funcionario, "app_versao_desatualizada_desde", None
+    )
+    if not desatualizada_desde or agora - desatualizada_desde < timedelta(hours=6):
+        return False
+
     ultimo = getattr(funcionario, "app_versao_notificado_em", None)
     ultimo_code = _to_int_safe(getattr(funcionario, "app_versao_notificado_code", None), -1)
     if ultimo and ultimo_code == code:
@@ -19702,11 +19710,28 @@ def _app_track_version(funcionario, payload=None, notificar=False):
     if versao_code is not None and versao_code != getattr(funcionario, "app_versao_code", None):
         funcionario.app_versao_code = int(versao_code)
         atualizado = True
+        codigo_alterado = True
+    else:
+        codigo_alterado = False
     if atualizado:
         funcionario.app_versao_atualizado_em = utcnow()
 
     code_eff = _to_int_safe(getattr(funcionario, "app_versao_code", None), -1)
     desat = bool(code_eff >= 0 and code_eff < pol["versao_minima"])
+    desatualizada_desde = getattr(
+        funcionario, "app_versao_desatualizada_desde", None
+    )
+    if desat and (
+        not bool(getattr(funcionario, "app_versao_desatualizada", False))
+        or not desatualizada_desde
+        or codigo_alterado
+    ):
+        funcionario.app_versao_desatualizada_desde = utcnow()
+        atualizado = True
+    elif not desat and desatualizada_desde:
+        funcionario.app_versao_desatualizada_desde = None
+        atualizado = True
+
     if desat != bool(getattr(funcionario, "app_versao_desatualizada", False)):
         funcionario.app_versao_desatualizada = desat
         atualizado = True
@@ -40921,6 +40946,7 @@ with app.app_context(), _StartupSchemaLock():
             "app_versao_code INTEGER",
             "app_versao_atualizado_em DATETIME",
             "app_versao_desatualizada BOOLEAN DEFAULT 0",
+            "app_versao_desatualizada_desde DATETIME",
             "app_versao_notificado_em DATETIME",
             "app_versao_notificado_code INTEGER",
             "app_lat FLOAT",
