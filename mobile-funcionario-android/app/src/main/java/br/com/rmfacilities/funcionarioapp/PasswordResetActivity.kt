@@ -28,6 +28,17 @@ class PasswordResetActivity : AppCompatActivity() {
         val progress = findViewById<ProgressBar>(R.id.progressReset)
         val btnSend = findViewById<MaterialButton>(R.id.btnResetSend)
 
+        fun showStatus(message: String, success: Boolean) {
+            tvStatus.text = message
+            tvStatus.setBackgroundResource(
+                if (success) R.drawable.bg_info_success else R.drawable.bg_info_error
+            )
+            tvStatus.setTextColor(
+                getColor(if (success) R.color.success else R.color.error)
+            )
+            tvStatus.visibility = View.VISIBLE
+        }
+
         etCpf.addTextChangedListener(object : TextWatcher {
             private var formatting = false
 
@@ -54,8 +65,10 @@ class PasswordResetActivity : AppCompatActivity() {
         btnSend.setOnClickListener {
             val cpf = etCpf.text?.toString()?.filter(Char::isDigit).orEmpty()
             if (cpf.length != 11) {
-                tvStatus.text = "Informe um CPF válido."
-                tvStatus.visibility = View.VISIBLE
+                showStatus(
+                    "CPF inválido. Digite novamente ou entre em contato com o RH.",
+                    success = false
+                )
                 return@setOnClickListener
             }
 
@@ -74,9 +87,11 @@ class PasswordResetActivity : AppCompatActivity() {
                 withContext(Dispatchers.Main) {
                     btnSend.isEnabled = true
                     progress.visibility = View.GONE
-                    tvStatus.text = response.mensagem ?: response.erro
-                        ?: "Não foi possível solicitar a redefinição."
-                    tvStatus.visibility = View.VISIBLE
+                    showStatus(
+                        response.mensagem ?: response.erro
+                            ?: "Não foi possível solicitar a redefinição. Entre em contato com o RH.",
+                        success = response.ok
+                    )
                 }
             }
         }

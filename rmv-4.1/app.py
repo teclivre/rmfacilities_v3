@@ -19934,35 +19934,57 @@ def api_app_funcionario_auth_iniciar():
 @_limiter.limit("5 per hour")
 def api_app_funcionario_auth_esqueci_senha():
     d = request.json or {}
-    cpf = norm_cpf(d.get("cpf"))
-    # Telefone não é mais obrigatório
-    resposta = {
-        "ok": True,
-        "mensagem": (
-            "Se o CPF for encontrado, você receberá a senha temporária "
-            "no WhatsApp cadastrado."
-        ),
-    }
-
-    if len(cpf) != 11:
+    cpf = only_digits(d.get("cpf"))
+    if not _valida_cpf(cpf):
         return jsonify(
-            {"erro": "Informe um CPF válido."}
+            {
+                "ok": False,
+                "erro": (
+                    "CPF inválido. Confira o número e tente novamente ou entre "
+                    "em contato com o RH."
+                ),
+            }
         ), 400
 
     if auth_blocked("app_password_reset", cpf, request.remote_addr or ""):
-        return jsonify(resposta)
+        return jsonify(
+            {
+                "ok": False,
+                "erro": "Muitas tentativas. Aguarde um pouco e tente novamente.",
+            }
+        ), 429
 
     f = Funcionario.query.filter_by(cpf=cpf).first()
-    telefone_cadastrado = wa_norm_number(getattr(f, "telefone", "")) if f else ""
     ativo = bool(
         f
         and f.app_ativo is not False
         and _status_norm(f.status) not in ("demitido", "inativo")
         and not bool((getattr(f, "data_demissao", "") or "").strip())
     )
-    if not ativo or not wa_is_valid_number(telefone_cadastrado):
+    if not ativo:
         reg_auth_attempt("app_password_reset", cpf, False, "credenciais_invalidas")
-        return jsonify(resposta)
+        return jsonify(
+            {
+                "ok": False,
+                "erro": (
+                    "CPF não localizado ou sem acesso ativo ao aplicativo. "
+                    "Confira o número ou entre em contato com o RH."
+                ),
+            }
+        ), 404
+
+    telefone_cadastrado = wa_norm_number(getattr(f, "telefone", ""))
+    if not wa_is_valid_number(telefone_cadastrado):
+        reg_auth_attempt("app_password_reset", cpf, False, "telefone_invalido")
+        return jsonify(
+            {
+                "ok": False,
+                "erro": (
+                    "Cadastro localizado, mas o WhatsApp do RH está ausente ou "
+                    "inválido. Entre em contato com o RH."
+                ),
+            }
+        ), 422
 
     f.app_senha = pw_hash(cpf)
     f.app_trocar_senha = True
@@ -19975,7 +19997,12 @@ def api_app_funcionario_auth_esqueci_senha():
         db.session.rollback()
         app.logger.exception("Falha ao redefinir senha do app")
         reg_auth_attempt("app_password_reset", cpf, False, "persist_falha")
-        return jsonify(resposta)
+        return jsonify(
+            {
+                "ok": False,
+                "erro": "Não foi possível redefinir a senha. Tente novamente mais tarde.",
+            }
+        ), 503
 
     mensagem = (
         f"Olá, {f.nome}! Foi solicitada a redefinição do seu acesso ao "
@@ -19989,19 +20016,38 @@ def api_app_funcionario_auth_esqueci_senha():
     except Exception:
         app.logger.exception("Falha ao enviar senha temporária por WhatsApp")
         reg_auth_attempt("app_password_reset", cpf, False, "envio_falha")
-        return jsonify(resposta)
+        return jsonify(
+            {
+                "ok": False,
+                "erro": (
+                    "Não foi possível enviar a senha pelo WhatsApp. "
+                    "Tente novamente ou entre em contato com o RH."
+                ),
+            }
+        ), 502
 
-    reg_auth_attempt("app_password_reset", cpf, True, "senha_temporaria_enviada")
-    audit_event(
-        "auth_app_senha_redefinida",
-        "funcionario",
-        f.id,
-        "funcionario",
-        f.id,
-        True,
-        {"canal": "whatsapp"},
+    try:
+        reg_auth_attempt("app_password_reset", cpf, True, "senha_temporaria_enviada")
+        audit_event(
+            "auth_app_senha_redefinida",
+            "funcionario",
+            f.id,
+            "funcionario",
+            f.id,
+            True,
+            {"canal": "whatsapp"},
+        )
+    except Exception as ex:
+        app.logger.warning("Falha na auditoria da redefinicao de senha: %s", ex)
+    return jsonify(
+        {
+            "ok": True,
+            "mensagem": (
+                "Senha temporária enviada para o WhatsApp cadastrado no RH. "
+                "Confira suas mensagens."
+            ),
+        }
     )
-    return jsonify(resposta)
 
 
 @app.route("/api/app/funcionario/auth/confirmar", methods=["POST"])

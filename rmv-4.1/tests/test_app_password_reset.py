@@ -10,7 +10,7 @@ class AppPasswordResetTests(unittest.TestCase):
     def setUp(self):
         self.funcionario = SimpleNamespace(
             id=42,
-            cpf="12345678901",
+            cpf="52998224725",
             nome="Funcionario Teste",
             telefone="(11) 99999-8888",
             app_ativo=True,
@@ -61,12 +61,13 @@ class AppPasswordResetTests(unittest.TestCase):
         with flask_app.test_client() as client:
             response = client.post(
                 "/api/app/funcionario/auth/esqueci-senha",
-                json={"cpf": "123.456.789-01"},
+                json={"cpf": "529.982.247-25"},
             )
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.get_json()["ok"])
-        self.assertEqual(self.funcionario.app_senha, "hash:12345678901")
+        self.assertIn("Senha temporária enviada", response.get_json()["mensagem"])
+        self.assertEqual(self.funcionario.app_senha, "hash:52998224725")
         self.assertTrue(self.funcionario.app_trocar_senha)
         self.revoke_update.assert_called_once_with(
             {"revogado": True}, synchronize_session=False
@@ -74,13 +75,13 @@ class AppPasswordResetTests(unittest.TestCase):
         wa_send_text = self.mocks[6]
         wa_send_text.assert_called_once()
         self.assertEqual(wa_send_text.call_args.args[0], "5511999998888")
-        self.assertIn("*Senha temporária:* 12345678901", wa_send_text.call_args.args[1])
+        self.assertIn("*Senha temporária:* 52998224725", wa_send_text.call_args.args[1])
 
     def test_submitted_phone_is_ignored_in_favor_of_registered_phone(self):
         with flask_app.test_client() as client:
             response = client.post(
                 "/api/app/funcionario/auth/esqueci-senha",
-                json={"cpf": "12345678901", "telefone": "11911112222"},
+                json={"cpf": "52998224725", "telefone": "11911112222"},
             )
 
         self.assertEqual(response.status_code, 200)
@@ -89,6 +90,43 @@ class AppPasswordResetTests(unittest.TestCase):
         self.assertTrue(self.funcionario.app_trocar_senha)
         self.mocks[6].assert_called_once()
         self.assertEqual(self.mocks[6].call_args.args[0], "5511999998888")
+
+    def test_invalid_cpf_is_rejected_with_actionable_message(self):
+        with flask_app.test_client() as client:
+            response = client.post(
+                "/api/app/funcionario/auth/esqueci-senha",
+                json={"cpf": "12345678901"},
+            )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(response.get_json()["ok"])
+        self.assertIn("CPF inválido", response.get_json()["erro"])
+        self.assertEqual(self.funcionario.app_senha, "senha-anterior")
+        self.mocks[6].assert_not_called()
+
+    def test_unregistered_cpf_returns_rh_guidance_without_sending(self):
+        with flask_app.test_client() as client:
+            response = client.post(
+                "/api/app/funcionario/auth/esqueci-senha",
+                json={"cpf": "11144477735"},
+            )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(response.get_json()["ok"])
+        self.assertIn("entre em contato com o RH", response.get_json()["erro"])
+        self.mocks[6].assert_not_called()
+
+    def test_whatsapp_send_failure_is_not_reported_as_success(self):
+        self.mocks[6].side_effect = RuntimeError("WhatsApp indisponível")
+        with flask_app.test_client() as client:
+            response = client.post(
+                "/api/app/funcionario/auth/esqueci-senha",
+                json={"cpf": "52998224725"},
+            )
+
+        self.assertEqual(response.status_code, 502)
+        self.assertFalse(response.get_json()["ok"])
+        self.assertIn("Não foi possível enviar", response.get_json()["erro"])
 
 
 if __name__ == "__main__":
