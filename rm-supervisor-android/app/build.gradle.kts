@@ -66,12 +66,12 @@ val hasReleaseSigning =
 
 android {
     namespace = "com.rmfacilities.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.rmfacilities.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = verCode
         versionName = buildVersionName
 
