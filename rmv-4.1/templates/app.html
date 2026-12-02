@@ -9063,7 +9063,14 @@ Seu acesso ao *Aplicativo RM Facilities* foi criado.
 *Login (CPF):* ${cpf}
 *Senha temporária:* ${senha}
 
-Por segurança, altere sua senha no primeiro acesso.`;
+*Baixe o aplicativo do funcionário na Google Play:*
+https://play.google.com/store/apps/details?id=rm.funcionario
+
+*Como instalar e acessar:*
+1. Abra o link acima no celular Android e toque em *Instalar* na Google Play.
+2. Depois da instalação, abra o aplicativo RM Facilities.
+3. Entre usando seu CPF e a senha temporária informada acima.
+4. Por segurança, crie uma nova senha no primeiro acesso.`;
  try{
    const r=await api('/api/whatsapp/send','POST',{numero,texto,nome,tipo:'principal'});
    if(r?.erro) throw new Error(r.erro);
