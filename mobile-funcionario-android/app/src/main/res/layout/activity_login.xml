@@ -38,6 +38,7 @@
 
     <!-- Formulário com sheet arredondado -->
     <ScrollView
+        android:id="@+id/loginFormScroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"

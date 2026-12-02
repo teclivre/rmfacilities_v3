@@ -6,11 +6,14 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import com.google.firebase.messaging.FirebaseMessaging
@@ -37,6 +40,7 @@ class LoginActivity : AppCompatActivity() {
     private var appVersionCheckInProgress = false
     private var appVersionChecked = false
     private var updateDialog: AlertDialog? = null
+    private var loginImeVisible = false
 
     private fun intentExtraStringSafe(key: String): String? {
         return try {
@@ -120,6 +124,7 @@ class LoginActivity : AppCompatActivity() {
         progress = findViewById(R.id.progressLogin)
         tvErro = findViewById(R.id.tvErro)
         val tvPrivacidade: TextView = findViewById(R.id.tvPrivacidade)
+        configureLoginKeyboardInsets()
 
         if (intent.getBooleanExtra(SessionManager.EXTRA_SESSION_EXPIRED, false)) {
             AlertDialog.Builder(this)
@@ -251,6 +256,7 @@ class LoginActivity : AppCompatActivity() {
                 TelemetryLogger.logLoginFailure(session.apiBaseUrl, cpf, "login_senha", e.message, throwable = e)
                 LoginResponse(ok = false, erro = "Erro de conexão: ${e.message}")
             }
+
             withContext(Dispatchers.Main) {
                 setLoading(false)
                 if (resp.ok && !resp.access_token.isNullOrBlank()) {
@@ -268,6 +274,40 @@ class LoginActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun configureLoginKeyboardInsets() {
+        val content = findViewById<View>(android.R.id.content)
+        val formScroll = findViewById<ScrollView>(R.id.loginFormScroll)
+        val btnEntrarView = findViewById<MaterialButton>(R.id.btnEntrar)
+
+        ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(
+                bars.left,
+                bars.top,
+                bars.right,
+                maxOf(bars.bottom, ime.bottom)
+            )
+
+            val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            if (imeVisible != loginImeVisible) {
+                loginImeVisible = imeVisible
+                formScroll.post {
+                    if (imeVisible) {
+                        val targetScroll = (
+                            btnEntrarView.bottom + formScroll.paddingBottom - formScroll.height
+                        ).coerceAtLeast(0)
+                        formScroll.smoothScrollTo(0, targetScroll)
+                    } else {
+                        formScroll.smoothScrollTo(0, 0)
+                    }
+                }
+            }
+            insets
+        }
+        ViewCompat.requestApplyInsets(content)
     }
 
     private fun concluirLogin(cpf: String) {
