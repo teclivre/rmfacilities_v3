@@ -24,7 +24,6 @@ class PasswordResetActivity : AppCompatActivity() {
 
         api = ApiClient(SessionManager(this))
         val etCpf = findViewById<TextInputEditText>(R.id.etResetCpf)
-        val etPhone = findViewById<TextInputEditText>(R.id.etResetPhone)
         val tvStatus = findViewById<TextView>(R.id.tvResetStatus)
         val progress = findViewById<ProgressBar>(R.id.progressReset)
         val btnSend = findViewById<MaterialButton>(R.id.btnResetSend)
@@ -54,14 +53,8 @@ class PasswordResetActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnResetBack).setOnClickListener { finish() }
         btnSend.setOnClickListener {
             val cpf = etCpf.text?.toString()?.filter(Char::isDigit).orEmpty()
-            val phone = etPhone.text?.toString()?.filter(Char::isDigit).orEmpty()
             if (cpf.length != 11) {
-                tvStatus.text = "Informe o CPF com 11 dígitos."
-                tvStatus.visibility = View.VISIBLE
-                return@setOnClickListener
-            }
-            if (phone.length !in 10..15) {
-                tvStatus.text = "Informe o celular cadastrado com DDD."
+                tvStatus.text = "Informe um CPF válido."
                 tvStatus.visibility = View.VISIBLE
                 return@setOnClickListener
             }
@@ -71,7 +64,7 @@ class PasswordResetActivity : AppCompatActivity() {
             progress.visibility = View.VISIBLE
             lifecycleScope.launch(Dispatchers.IO) {
                 val response = try {
-                    api.solicitarRedefinicaoSenha(cpf, phone)
+                    api.solicitarRedefinicaoSenha(cpf)
                 } catch (e: Exception) {
                     PasswordResetResponse(
                         ok = false,

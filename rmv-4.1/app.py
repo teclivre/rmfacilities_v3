@@ -19853,18 +19853,18 @@ def api_app_funcionario_auth_iniciar():
 def api_app_funcionario_auth_esqueci_senha():
     d = request.json or {}
     cpf = norm_cpf(d.get("cpf"))
-    telefone = wa_norm_number(d.get("telefone"))
+    # Telefone não é mais obrigatório
     resposta = {
         "ok": True,
         "mensagem": (
-            "Se os dados conferirem, você receberá a senha temporária "
+            "Se o CPF for encontrado, você receberá a senha temporária "
             "no WhatsApp cadastrado."
         ),
     }
 
-    if len(cpf) != 11 or not wa_is_valid_number(telefone):
+    if len(cpf) != 11:
         return jsonify(
-            {"erro": "Informe um CPF válido e o telefone cadastrado com DDD."}
+            {"erro": "Informe um CPF válido."}
         ), 400
 
     if auth_blocked("app_password_reset", cpf, request.remote_addr or ""):
@@ -19878,11 +19878,7 @@ def api_app_funcionario_auth_esqueci_senha():
         and _status_norm(f.status) not in ("demitido", "inativo")
         and not bool((getattr(f, "data_demissao", "") or "").strip())
     )
-    if (
-        not ativo
-        or not wa_is_valid_number(telefone_cadastrado)
-        or telefone_cadastrado != telefone
-    ):
+    if not ativo or not wa_is_valid_number(telefone_cadastrado):
         reg_auth_attempt("app_password_reset", cpf, False, "credenciais_invalidas")
         return jsonify(resposta)
 

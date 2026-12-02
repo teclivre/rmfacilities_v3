@@ -57,11 +57,11 @@ class AppPasswordResetTests(unittest.TestCase):
         for patcher in reversed(self.patches):
             patcher.stop()
 
-    def test_matching_cpf_and_registered_phone_sends_temporary_cpf_password(self):
+    def test_cpf_alone_sends_temporary_password_to_registered_phone(self):
         with flask_app.test_client() as client:
             response = client.post(
                 "/api/app/funcionario/auth/esqueci-senha",
-                json={"cpf": "123.456.789-01", "telefone": "11999998888"},
+                json={"cpf": "123.456.789-01"},
             )
 
         self.assertEqual(response.status_code, 200)
@@ -76,7 +76,7 @@ class AppPasswordResetTests(unittest.TestCase):
         self.assertEqual(wa_send_text.call_args.args[0], "5511999998888")
         self.assertIn("*Senha temporária:* 12345678901", wa_send_text.call_args.args[1])
 
-    def test_mismatched_phone_does_not_reset_or_send_password(self):
+    def test_submitted_phone_is_ignored_in_favor_of_registered_phone(self):
         with flask_app.test_client() as client:
             response = client.post(
                 "/api/app/funcionario/auth/esqueci-senha",
@@ -84,10 +84,11 @@ class AppPasswordResetTests(unittest.TestCase):
             )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(self.funcionario.app_senha, "senha-anterior")
-        self.assertFalse(self.funcionario.app_trocar_senha)
-        self.revoke_update.assert_not_called()
-        self.mocks[6].assert_not_called()
+        self.assertTrue(response.get_json()["ok"])
+        self.assertEqual(self.funcionario.app_senha, "hash:12345678901")
+        self.assertTrue(self.funcionario.app_trocar_senha)
+        self.mocks[6].assert_called_once()
+        self.assertEqual(self.mocks[6].call_args.args[0], "5511999998888")
 
 
 if __name__ == "__main__":

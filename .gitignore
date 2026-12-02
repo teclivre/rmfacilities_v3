@@ -20,6 +20,14 @@ google-services.json
 
 # Build and artifacts
 *.zip
+build/
+.gradle/
+.gradle-home/
+.kotlin/
+local.properties
+.idea/
+*.apk
+*.aab
 
 # OS/editor artifacts
 .DS_Store

@@ -338,8 +338,8 @@ class ApiClient(private val session: SessionManager) {
         }
     }
 
-    fun solicitarRedefinicaoSenha(cpf: String, telefone: String): PasswordResetResponse {
-        val payload = gson.toJson(mapOf("cpf" to cpf, "telefone" to telefone))
+    fun solicitarRedefinicaoSenha(cpf: String): PasswordResetResponse {
+        val payload = gson.toJson(mapOf("cpf" to cpf))
         val req = Request.Builder()
             .url(url("/api/app/funcionario/auth/esqueci-senha"))
             .post(payload.toRequestBody("application/json".toMediaType()))
