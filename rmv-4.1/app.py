@@ -39465,6 +39465,7 @@ def api_wa_send():
     tipo = str(d.get("tipo") or "principal").strip().lower()
     if not numero or not texto:
         return jsonify({"erro": "numero e texto obrigatorios"}), 400
+    texto = _append_funcionario_app_install_instructions(texto)
     try:
         wa_send_text(numero, texto, tipo=tipo)
     except Exception as e:
@@ -39483,6 +39484,24 @@ def api_wa_send():
     db.session.commit()
     wa_ai_pause_for(numero, 2)
     return jsonify({"ok": True})
+
+
+def _append_funcionario_app_install_instructions(texto):
+    app_access_marker = "Seu acesso ao *Aplicativo RM Facilities* foi criado."
+    play_store_url = "https://play.google.com/store/apps/details?id=rm.funcionario"
+    if app_access_marker not in texto or play_store_url in texto:
+        return texto
+
+    return (
+        f"{texto.rstrip()}\n\n"
+        "*Baixe o aplicativo do funcionário na Google Play:*\n"
+        f"{play_store_url}\n\n"
+        "*Como instalar e acessar:*\n"
+        "1. Abra o link acima no celular Android e toque em *Instalar* na Google Play.\n"
+        "2. Depois da instalação, abra o aplicativo RM Facilities.\n"
+        "3. Entre usando seu CPF e a senha temporária informada acima.\n"
+        "4. Por segurança, crie uma nova senha no primeiro acesso."
+    )
 
 
 @app.route("/api/whatsapp/send-cliente", methods=["POST"])
