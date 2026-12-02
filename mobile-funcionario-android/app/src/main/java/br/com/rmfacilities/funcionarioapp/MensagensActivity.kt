@@ -51,6 +51,7 @@ class MensagensActivity : BaseActivity() {
     private lateinit var panelChat: LinearLayout
     private lateinit var panelAvisos: LinearLayout
     private lateinit var mensagensRoot: LinearLayout
+    private lateinit var mensagensHeader: LinearLayout
     private lateinit var bottomNav: BottomNavigationView
     private lateinit var btnTabChat: MaterialButton
     private lateinit var btnTabAvisos: MaterialButton
@@ -110,6 +111,7 @@ class MensagensActivity : BaseActivity() {
         panelChat = findViewById(R.id.panelChat)
         panelAvisos = findViewById(R.id.panelAvisos)
         mensagensRoot = findViewById(R.id.mensagensRoot)
+        mensagensHeader = findViewById(R.id.mensagensHeader)
         btnTabChat = findViewById(R.id.btnTabChat)
         btnTabAvisos = findViewById(R.id.btnTabAvisos)
         swipeChat = findViewById(R.id.swipeChat)
@@ -263,16 +265,45 @@ class MensagensActivity : BaseActivity() {
     }
 
     private fun configurarInsetsDoTeclado() {
-        ViewCompat.setOnApplyWindowInsetsListener(mensagensRoot) { v, insets ->
+        val content = findViewById<View>(android.R.id.content)
+        ViewCompat.setOnApplyWindowInsetsListener(content) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(
+                bars.left,
+                bars.top,
+                bars.right,
+                maxOf(bars.bottom, ime.bottom)
+            )
+
             val tecladoVisivel = insets.isVisible(WindowInsetsCompat.Type.ime())
             bottomNav.visibility = if (tecladoVisivel) View.GONE else View.VISIBLE
             val novoPaddingBottom = if (tecladoVisivel) 8.dp() else rootPaddingBottomOriginal
-            if (v.paddingBottom != novoPaddingBottom) {
-                v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight, novoPaddingBottom)
+            if (mensagensRoot.paddingBottom != novoPaddingBottom) {
+                mensagensRoot.setPadding(
+                    mensagensRoot.paddingLeft,
+                    mensagensRoot.paddingTop,
+                    mensagensRoot.paddingRight,
+                    novoPaddingBottom
+                )
+            }
+
+            val topPadding = if (tecladoVisivel) 12.dp() else 52.dp()
+            val bottomPadding = if (tecladoVisivel) 6.dp() else 10.dp()
+            if (
+                mensagensHeader.paddingTop != topPadding ||
+                mensagensHeader.paddingBottom != bottomPadding
+            ) {
+                mensagensHeader.setPadding(
+                    mensagensHeader.paddingLeft,
+                    topPadding,
+                    mensagensHeader.paddingRight,
+                    bottomPadding
+                )
             }
             insets
         }
-        ViewCompat.requestApplyInsets(mensagensRoot)
+        ViewCompat.requestApplyInsets(content)
     }
 
     private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()

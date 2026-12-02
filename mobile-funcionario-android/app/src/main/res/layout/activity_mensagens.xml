@@ -19,6 +19,7 @@
 
     <!-- ── Header (status-bar safe) ─────────────────────────────────────── -->
     <LinearLayout
+        android:id="@+id/mensagensHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
@@ -160,7 +161,8 @@
     <LinearLayout
         android:id="@+id/panelChat"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:orientation="vertical">
 
         <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -290,7 +292,8 @@
     <LinearLayout
         android:id="@+id/panelAvisos"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:orientation="vertical"
         android:visibility="gone">
 
