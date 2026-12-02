@@ -6316,12 +6316,48 @@ def _maybe_b64decode(raw):
         return b""
 
 
-def _extract_audio_blob(msg_data):
+def _wa_unwrap_message(msg_data):
     msg_obj = (
         msg_data.get("message", {})
         if isinstance(msg_data.get("message", {}), dict)
         else {}
     )
+    wrappers = (
+        "ephemeralMessage",
+        "viewOnceMessage",
+        "viewOnceMessageV2",
+        "viewOnceMessageV2Extension",
+        "documentWithCaptionMessage",
+        "editedMessage",
+        "deviceSentMessage",
+    )
+    while isinstance(msg_obj, dict):
+        wrapped = next(
+            (
+                msg_obj.get(name)
+                for name in wrappers
+                if isinstance(msg_obj.get(name), dict)
+                and isinstance(msg_obj[name].get("message"), dict)
+            ),
+            None,
+        )
+        if wrapped is None:
+            break
+        msg_obj = wrapped["message"]
+    return msg_obj
+
+
+def _wa_audio_is_present(msg_data, msg_obj):
+    message_type = str(msg_data.get("messageType") or "").strip().lower()
+    return "audioMessage" in msg_obj or message_type in (
+        "audio",
+        "audiomessage",
+        "ptt",
+    )
+
+
+def _extract_audio_blob(msg_data):
+    msg_obj = _wa_unwrap_message(msg_data)
     audio_obj = (
         msg_obj.get("audioMessage", {})
         if isinstance(msg_obj.get("audioMessage", {}), dict)
@@ -6352,8 +6388,52 @@ def _extract_audio_blob(msg_data):
         if blob:
             return blob, mime, filename
 
-    headers = {}
+    key_obj = msg_data.get("key")
+    if not isinstance(key_obj, dict):
+        key_obj = {}
+    if not key_obj:
+        outer_message = msg_data.get("message")
+        if isinstance(outer_message, dict):
+            candidate_key = outer_message.get("key")
+            if isinstance(candidate_key, dict):
+                key_obj = candidate_key
+
+    media_error = ""
     cfg = wa_cfg()
+    if (
+        key_obj.get("id")
+        and (cfg.get("url") or "").strip()
+        and (cfg.get("instancia") or "").strip()
+        and (cfg.get("token") or "").strip()
+    ):
+        endpoint = (
+            f"{cfg['url'].rstrip('/')}/chat/getBase64FromMediaMessage/"
+            f"{urllib.parse.quote(cfg['instancia'], safe='')}"
+        )
+        try:
+            response = _post_json(
+                endpoint,
+                {"message": {"key": key_obj}, "convertToMp4": False},
+                headers={"apikey": cfg["token"]},
+                timeout=45,
+            )
+            media = (
+                response.get("data")
+                if isinstance(response, dict)
+                and isinstance(response.get("data"), dict)
+                else response
+            )
+            if isinstance(media, dict):
+                blob = _maybe_b64decode(media.get("base64") or media.get("data"))
+                if blob:
+                    mime = media.get("mimetype") or media.get("mimeType") or mime
+                    filename = media.get("fileName") or filename
+                    return blob, mime, filename
+            media_error = "Evolution API nao retornou o audio em base64."
+        except (ValueError, urllib.error.URLError, TimeoutError) as exc:
+            media_error = str(exc)
+
+    headers = {}
     if (cfg.get("token") or "").strip():
         headers["apikey"] = cfg["token"]
         headers["Authorization"] = f"Bearer {cfg['token']}"
@@ -6373,6 +6453,8 @@ def _extract_audio_blob(msg_data):
                 return blob, mime, filename
         except Exception:
             continue
+    if media_error:
+        raise ValueError(f"Falha ao baixar audio do WhatsApp: {media_error}")
     return b"", mime, filename
 
 
@@ -39647,20 +39729,21 @@ def webhook_whatsapp():
                     diag["erros"].append(f"Numero invalido no webhook: {numero or jid}")
                     continue
 
-                msg_obj = (
-                    msg_data.get("message", {})
-                    if isinstance(msg_data.get("message", {}), dict)
-                    else {}
-                )
+                msg_obj = _wa_unwrap_message(msg_data)
                 audio_obj = (
                     msg_obj.get("audioMessage", {})
                     if isinstance(msg_obj.get("audioMessage", {}), dict)
                     else {}
                 )
-                tipo_in = "audio" if audio_obj else "texto"
+                extended_text = msg_obj.get("extendedTextMessage")
+                if not isinstance(extended_text, dict):
+                    extended_text = {}
+                tipo_in = (
+                    "audio" if _wa_audio_is_present(msg_data, msg_obj) else "texto"
+                )
                 conteudo = (
                     msg_obj.get("conversation")
-                    or msg_obj.get("extendedTextMessage", {}).get("text")
+                    or extended_text.get("text")
                     or msg_data.get("body")
                     or msg_data.get("text")
                     or msg_data.get("transcription")
