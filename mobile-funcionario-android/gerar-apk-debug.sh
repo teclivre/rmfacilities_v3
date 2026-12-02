@@ -11,6 +11,28 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
+# Gradle needs a full JDK. Prefer a valid JAVA_HOME; otherwise resolve javac
+# from PATH so a separate JRE selected by the system cannot break the build.
+if [[ -n "${JAVA_HOME:-}" && -x "$JAVA_HOME/bin/java" && -x "$JAVA_HOME/bin/javac" ]]; then
+    BUILD_JAVA_HOME="$JAVA_HOME"
+else
+    JAVAC_BIN="$(command -v javac || true)"
+    JAVAC_REAL="$(readlink -f "$JAVAC_BIN" 2>/dev/null || true)"
+    if [[ -n "$JAVAC_REAL" ]]; then
+        CANDIDATE_JAVA_HOME="$(cd "$(dirname "$JAVAC_REAL")/.." && pwd)"
+        if [[ -x "$CANDIDATE_JAVA_HOME/bin/java" && -x "$CANDIDATE_JAVA_HOME/bin/javac" ]]; then
+            BUILD_JAVA_HOME="$CANDIDATE_JAVA_HOME"
+        fi
+    fi
+fi
+
+if [[ -z "${BUILD_JAVA_HOME:-}" ]]; then
+    echo "❌ JDK completo não encontrado. Instale um JDK ou defina JAVA_HOME apontando para um JDK com java e javac."
+    exit 1
+fi
+export JAVA_HOME="$BUILD_JAVA_HOME"
+export PATH="$JAVA_HOME/bin:$PATH"
+
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 
 PROPS="app/version.properties"
@@ -28,6 +50,7 @@ echo "  RM Facilities — APK DEBUG (para testes)  "
 echo "============================================"
 echo ""
 echo "SDK         : $ANDROID_HOME"
+echo "JDK         : $JAVA_HOME"
 echo "Dir         : $SCRIPT_DIR"
 echo "Versão atual: $VERSION_NAME (code $CURRENT_CODE)"
 echo "▶ Após o build será incrementada automaticamente pelo build.gradle"
