@@ -91,6 +91,7 @@ if [ -n "$APK_FINAL" ] && [ -f "$APK_FINAL" ]; then
     echo "  Versão  : $REAL_VERSION (code $REAL_CODE)"
     echo "============================================"
     echo ""
+    bash "$SCRIPT_DIR/telegram-upload.sh" "$APK_FINAL" "$REAL_VERSION" "$REAL_CODE"
     echo "── Opções de instalação ──────────────────────"
     echo "  • Via adb (cabo USB / wireless):"
     echo "    adb install -r \"$SCRIPT_DIR/$APK_FINAL\""

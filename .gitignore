@@ -28,6 +28,7 @@ local.properties
 .idea/
 *.apk
 *.aab
+mobile-funcionario-android/.env.telegram
 
 # OS/editor artifacts
 .DS_Store
