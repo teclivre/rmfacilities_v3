@@ -28,7 +28,6 @@ if [ -n "$APK" ] && [ -f "$APK" ]; then
     echo "✅ APK gerado com sucesso:"
     echo "   $APK"
     echo ""
-    bash "$PROJ_DIR/telegram-upload.sh" "$APK"
     # Se tiver celular conectado via USB, instala automaticamente
     if "$ANDROID_HOME/platform-tools/adb" devices | grep -q "device$"; then
         echo "📱 Celular detectado. Instalando..."

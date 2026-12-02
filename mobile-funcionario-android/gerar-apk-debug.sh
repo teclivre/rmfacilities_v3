@@ -91,7 +91,43 @@ if [ -n "$APK_FINAL" ] && [ -f "$APK_FINAL" ]; then
     echo "  Versão  : $REAL_VERSION (code $REAL_CODE)"
     echo "============================================"
     echo ""
-    bash "$SCRIPT_DIR/telegram-upload.sh" "$APK_FINAL" "$REAL_VERSION" "$REAL_CODE"
+
+    TELEGRAM_CONFIG="${TELEGRAM_CONFIG_FILE:-$SCRIPT_DIR/.env.telegram}"
+    if [[ -f "$TELEGRAM_CONFIG" ]]; then
+        if ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?TELEGRAM_BOT_TOKEN=' "$TELEGRAM_CONFIG" ||
+            ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?TELEGRAM_CHAT_ID=' "$TELEGRAM_CONFIG"; then
+            echo "❌ Configuração inválida. Use telegram.env.example com TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID."
+            exit 1
+        fi
+        set -a
+        # shellcheck disable=SC1090
+        source "$TELEGRAM_CONFIG"
+        set +a
+    fi
+
+    if [[ -z "${TELEGRAM_BOT_TOKEN:-}" || -z "${TELEGRAM_CHAT_ID:-}" ]]; then
+        echo "ℹ️  Telegram não configurado; APK não enviado."
+        echo "   Copie telegram.env.example para .env.telegram e configure bot token e chat ID."
+    else
+        echo "▶ Enviando APK ao Telegram..."
+        TELEGRAM_RESPONSE="$(
+            curl --silent --show-error --fail-with-body \
+                --request POST \
+                "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
+                --form-string "chat_id=${TELEGRAM_CHAT_ID}" \
+                --form "document=@${APK_FINAL};filename=${APK_NAME}" \
+                --form-string "caption=RM Facilities v${REAL_VERSION} (código ${REAL_CODE})"
+        )" || {
+            echo "❌ Falha ao enviar o APK para o Telegram. Confira a conexão, bot token e chat ID."
+            exit 1
+        }
+        if ! grep -Eq '"ok"[[:space:]]*:[[:space:]]*true' <<< "$TELEGRAM_RESPONSE"; then
+            echo "❌ Telegram recusou o envio do APK."
+            exit 1
+        fi
+        echo "✅ APK enviado ao Telegram."
+    fi
+
     echo "── Opções de instalação ──────────────────────"
     echo "  • Via adb (cabo USB / wireless):"
     echo "    adb install -r \"$SCRIPT_DIR/$APK_FINAL\""
