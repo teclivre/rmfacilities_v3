@@ -16773,6 +16773,7 @@ async function mapsCarregarListaComunicados(){
         <div style="display:flex;align-items:center;gap:8px">
           <strong style="font-size:13px;flex:1">${escHtml(c.titulo)}</strong>
           <span style="font-size:10px;color:var(--text-muted)">${c.criado_em_fmt||''}</span>
+          ${c.ativo?`<button class="btn b-az b-sm" style="padding:2px 8px;font-size:11px" onclick="mapsNotificarComunicado(${c.id})">Reenviar push</button>`:''}
           <button class="btn b-gh b-sm" style="padding:2px 8px;font-size:11px" onclick="mapsToggleComunicado(${c.id},${!c.ativo})">${c.ativo?'Desativar':'Ativar'}</button>
           <button class="btn b-er b-sm" style="padding:2px 8px;font-size:11px" onclick="mapsExcluirComunicado(${c.id})">✕</button>
         </div>
@@ -16818,8 +16819,19 @@ async function mapsCriarComunicado(){
   document.getElementById('com-fid').value='';
   document.getElementById('com-empresa').value='';
   document.getElementById('com-posto').value='';
-  showSt('com-st','Comunicado publicado!',false);
+  showSt('com-st',mapsResumoPush(r),Number(r.push_falhou||0)>0||Number(r.sem_token||0)>0||Number(r.destinatarios||0)===0);
   await mapsCarregarListaComunicados();
+}
+
+function mapsResumoPush(r){
+  return `Comunicado salvo. Destinatários: ${Number(r.destinatarios||0)}. FCM aceitou: ${Number(r.push_aceitos||0)}. Sem token: ${Number(r.sem_token||0)}. Falhas: ${Number(r.push_falhou||0)}.`;
+}
+
+async function mapsNotificarComunicado(id){
+  if(!confirm('Reenviar a notificação deste comunicado aos funcionários selecionados?'))return;
+  const r=await api(`/api/comunicados-app/${id}/notificar`,'POST',{});
+  if(r.erro){showSt('com-st',r.erro,true);return;}
+  showSt('com-st',mapsResumoPush(r),Number(r.push_falhou||0)>0||Number(r.sem_token||0)>0||Number(r.destinatarios||0)===0);
 }
 
 async function mapsEnviarBroadcast(){

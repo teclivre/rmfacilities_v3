@@ -5991,9 +5991,13 @@ def _push_notify_funcionario(fid, titulo, corpo, data=None):
             firebase_admin.get_app()
         except Exception:
             return False
+        fallback_data = {k: str(v) for k, v in (data or {}).items()}
+        fallback_data.setdefault("titulo", titulo)
+        fallback_data.setdefault("corpo", corpo)
         msg = messaging.Message(
             token=token,
-            data={k: str(v) for k, v in (data or {}).items()},
+            data=fallback_data,
+            android=messaging.AndroidConfig(priority="high"),
         )
         messaging.send(msg)
         return True
@@ -25639,6 +25643,49 @@ def api_rh_comunicados_lista():
     return jsonify([c.to_dict() for c in itens])
 
 
+def _notificar_comunicado_app(comunicado):
+    push_data = {"tipo": "aviso_geral", "comunicado_id": str(comunicado.id)}
+    if comunicado.url:
+        push_data["url"] = comunicado.url
+
+    q = Funcionario.query.filter_by(status="Ativo", app_ativo=True)
+    if comunicado.funcionario_id:
+        q = q.filter(Funcionario.id == comunicado.funcionario_id)
+    if comunicado.empresa_id:
+        q = q.filter(Funcionario.empresa_id == comunicado.empresa_id)
+    if comunicado.posto_operacional:
+        q = q.filter(Funcionario.posto_operacional == comunicado.posto_operacional)
+
+    funcionarios = q.all()
+    resultado = {
+        "destinatarios": len(funcionarios),
+        "push_aceitos": 0,
+        "sem_token": 0,
+        "push_falhou": 0,
+    }
+    corpo_push = (comunicado.conteudo or "")[:160]
+    for funcionario in funcionarios:
+        if not (funcionario.app_push_token or "").strip():
+            resultado["sem_token"] += 1
+            continue
+        try:
+            enviado = _push_notify_funcionario(
+                funcionario.id,
+                comunicado.titulo,
+                corpo_push,
+                data=push_data,
+            )
+        except Exception:
+            app.logger.exception(
+                "[comunicado_push] falha para funcionario %s comunicado %s",
+                funcionario.id,
+                comunicado.id,
+            )
+            enviado = False
+        resultado["push_aceitos" if enviado else "push_falhou"] += 1
+    return resultado
+
+
 @app.route("/api/comunicados-app", methods=["POST"])
 @_limiter.limit("5 per minute; 10 per hour")
 @lr
@@ -25676,24 +25723,18 @@ def api_rh_comunicado_criar():
     )
     db.session.add(c)
     db.session.commit()
-    # Enviar push para os destinatários
-    push_data = {"tipo": "aviso_geral", "comunicado_id": str(c.id)}
-    if url:
-        push_data["url"] = url
-    # Bug P-N2: corpo da notificação sempre usa o texto, nunca a URL
-    corpo_push = conteudo[:160]
-    if fid:
-        _push_notify_funcionario(int(fid), titulo, corpo_push, data=push_data)
-    else:
-        # Bug P-N1: filtrar por empresa para evitar broadcast cross-tenant
-        q = Funcionario.query.filter_by(status="Ativo", app_ativo=True)
-        if empresa_id_comunicado:
-            q = q.filter(Funcionario.empresa_id == empresa_id_comunicado)
-        if posto:
-            q = q.filter(Funcionario.posto_operacional == posto)
-        for func in q.all():
-            _push_notify_funcionario(func.id, titulo, corpo_push, data=push_data)
-    return jsonify(c.to_dict()), 201
+    resultado_push = _notificar_comunicado_app(c)
+    return jsonify({**c.to_dict(), **resultado_push}), 201
+
+
+@app.route("/api/comunicados-app/<int:cid>/notificar", methods=["POST"])
+@_limiter.limit("5 per minute; 20 per hour")
+@lr
+def api_rh_comunicado_notificar(cid):
+    comunicado = db.get_or_404(ComunicadoApp, cid)
+    if not comunicado.ativo:
+        return jsonify({"erro": "Ative o comunicado antes de reenviar a notificação."}), 400
+    return jsonify(_notificar_comunicado_app(comunicado))
 
 
 @app.route("/api/comunicados-app/<int:cid>", methods=["PUT"])
