@@ -1616,6 +1616,22 @@ def api_cobranca_faturamento_nf(id):
     fs = request.files.get("arquivo")
     if not fs:
         return jsonify({"erro": "Arquivo da NF não enviado."}), 400
+    extensao = os.path.splitext(fs.filename or "")[1].lower()
+    if extensao not in (".pdf", ".xml"):
+        return jsonify({"erro": "A nota fiscal deve ser enviada em PDF ou XML."}), 400
+    assinatura = fs.stream.read(5)
+    fs.stream.seek(0)
+    if extensao == ".pdf" and assinatura != b"%PDF-":
+        return jsonify({"erro": "O arquivo enviado não é um PDF válido."}), 400
+    if extensao == ".xml":
+        try:
+            import xml.etree.ElementTree as ET
+
+            ET.parse(fs.stream)
+            fs.stream.seek(0)
+        except ET.ParseError:
+            fs.stream.seek(0)
+            return jsonify({"erro": "O arquivo XML da nota fiscal é inválido."}), 400
     rel, _ = save_upload(fs, f"faturamento/{id}")
     item.nf_caminho = rel
     item.nf_numero = (request.form.get("nf_numero") or "").strip()
@@ -1626,6 +1642,52 @@ def api_cobranca_faturamento_nf(id):
             setattr(item, campo, metadata[campo])
     db.session.commit()
     return jsonify({"ok": True, "item": item.to_dict(), "nota_fiscal": metadata})
+
+
+def _faturamento_download_anexo(item, caminho, tipo):
+    rel = getattr(item, caminho, "") or ""
+    if not rel:
+        return jsonify({"erro": f"Nenhum arquivo de {tipo} foi anexado."}), 404
+    root = os.path.abspath(UPLOAD_ROOT)
+    path = os.path.abspath(os.path.join(root, rel))
+    if os.path.commonpath((root, path)) != root or not os.path.isfile(path):
+        return jsonify({"erro": f"Arquivo de {tipo} não encontrado."}), 404
+    return send_file(path, as_attachment=True, download_name=os.path.basename(path))
+
+
+@app.route("/api/cobranca/faturamento/<int:id>/nf/download")
+@lr
+def api_cobranca_faturamento_nf_download(id):
+    item = db.get_or_404(FaturamentoEnvio, id)
+    return _faturamento_download_anexo(item, "nf_caminho", "nota fiscal")
+
+
+@app.route("/api/cobranca/faturamento/<int:id>/boleto", methods=["POST"])
+@lr
+def api_cobranca_faturamento_boleto(id):
+    item = db.get_or_404(FaturamentoEnvio, id)
+    fs = request.files.get("arquivo")
+    if not fs:
+        return jsonify({"erro": "Arquivo do boleto não enviado."}), 400
+    if os.path.splitext(fs.filename or "")[1].lower() != ".pdf":
+        return jsonify({"erro": "O boleto deve ser enviado em PDF."}), 400
+    assinatura = fs.stream.read(5)
+    fs.stream.seek(0)
+    if assinatura != b"%PDF-":
+        return jsonify({"erro": "O arquivo enviado não é um PDF válido."}), 400
+    rel, _ = save_upload(fs, f"faturamento/{id}")
+    item.boleto_caminho = rel
+    item.inter_status = item.inter_status or "ANEXADO_MANUALMENTE"
+    item.inter_erro = ""
+    db.session.commit()
+    return jsonify({"ok": True, "item": item.to_dict()})
+
+
+@app.route("/api/cobranca/faturamento/<int:id>/boleto/download")
+@lr
+def api_cobranca_faturamento_boleto_download(id):
+    item = db.get_or_404(FaturamentoEnvio, id)
+    return _faturamento_download_anexo(item, "boleto_caminho", "boleto")
 
 
 def _extrair_nf_metadata(path, nome_arquivo=""):
@@ -1684,18 +1746,22 @@ def api_cobranca_faturamento_enviar(id):
 
     item = db.get_or_404(FaturamentoEnvio, id)
     d = request.json or {}
-    if d.get("valor") is not None:
-        item.valor = float(d.get("valor") or 0)
-    if d.get("desconto") is not None:
-        item.desconto = max(0, float(d.get("desconto") or 0))
-    if d.get("cliente_email") is not None:
-        item.cliente_email = (d.get("cliente_email") or "").strip()
-    if d.get("cliente_telefone") is not None:
-        item.cliente_telefone = (d.get("cliente_telefone") or "").strip()
-    if d.get("observacoes") is not None:
-        item.observacoes = (d.get("observacoes") or "").strip()
+    try:
+        if d.get("valor") is not None:
+            item.valor = max(0, float(d.get("valor") or 0))
+        if d.get("desconto") is not None:
+            item.desconto = max(0, float(d.get("desconto") or 0))
+    except (TypeError, ValueError):
+        return jsonify({"erro": "Valor ou desconto inválido."}), 400
+    for campo in ("cliente_email", "cliente_telefone", "observacoes"):
+        if campo in d:
+            setattr(item, campo, (d.get(campo) or "").strip())
     if d.get("descricao_servico") is not None:
-        item.descricao_servico = (d.get("descricao_servico") or "").strip() or "Serviços conforme contrato"
+        item.descricao_servico = (
+            (d.get("descricao_servico") or "").strip()
+            or "Serviços conforme contrato"
+        )
+
     valor_liquido = round(max(0, item.valor - item.desconto), 2)
     if valor_liquido < 2.5:
         return jsonify({"erro": "O valor deve ser igual ou superior a R$ 2,50."}), 400
@@ -1703,17 +1769,34 @@ def api_cobranca_faturamento_enviar(id):
         return jsonify({"erro": "Informe a data de faturamento."}), 400
     if item.status == "enviado" and not d.get("reenviar"):
         return jsonify({"erro": "Este faturamento já foi enviado."}), 409
+
+    cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
+    nf_path = (
+        os.path.join(UPLOAD_ROOT, item.nf_caminho)
+        if item.nf_caminho
+        else ""
+    )
+    nf_disponivel = bool(nf_path and os.path.isfile(nf_path))
     if not item.medicao_id:
         medicao = Medicao(
-            numero=prox_num(), tipo="Fatura de Serviços", cliente_id=item.cliente_id,
-            cliente_nome=item.cliente_nome, cliente_cnpj=item.cliente_cnpj,
-            cliente_end=item.cliente_endereco, cliente_resp="", mes_ref=item.competencia,
-            dt_emissao=localnow().date().isoformat(), dt_vencimento=item.data_prevista,
-            valor_bruto=valor_liquido, desconto=item.desconto, servicos=json.dumps([], ensure_ascii=False),
-            observacoes=(f"NF {item.nf_numero} série {item.nf_serie}. " if item.nf_numero else "") + (item.observacoes or ""),
-            status="emitida", criado_por=session.get("nome", ""),
+            numero=prox_num(),
+            tipo="Fatura de Serviços",
+            cliente_id=item.cliente_id,
+            cliente_nome=item.cliente_nome,
+            cliente_cnpj=item.cliente_cnpj,
+            cliente_end=item.cliente_endereco,
+            cliente_resp=cliente.responsavel if cliente else "",
+            empresa_id=cliente.empresa_id if cliente else None,
+            mes_ref=item.competencia,
+            dt_emissao=localnow().date().isoformat(),
+            dt_vencimento=item.data_prevista,
+            valor_bruto=valor_liquido,
+            desconto=item.desconto,
+            servicos="[]",
+            observacoes="",
+            status="emitida",
+            criado_por=session.get("nome", ""),
         )
-        medicao.servicos = json.dumps([{"desc": item.descricao_servico or "Serviços conforme contrato", "unid": "Mês", "qtd": 1, "vun": valor_liquido, "vtot": valor_liquido}], ensure_ascii=False)
         db.session.add(medicao)
         db.session.flush()
         item.medicao_id = medicao.id
@@ -1721,96 +1804,262 @@ def api_cobranca_faturamento_enviar(id):
         medicao = db.session.get(Medicao, item.medicao_id)
         if not medicao:
             return jsonify({"erro": "Medição vinculada não encontrada."}), 409
+        medicao.cliente_id = item.cliente_id
+        medicao.cliente_nome = item.cliente_nome
+        medicao.cliente_cnpj = item.cliente_cnpj
+        medicao.cliente_end = item.cliente_endereco
+        medicao.cliente_resp = cliente.responsavel if cliente else ""
+        medicao.empresa_id = cliente.empresa_id if cliente else None
+        medicao.mes_ref = item.competencia
+        medicao.dt_vencimento = item.data_prevista
         medicao.valor_bruto = valor_liquido
         medicao.desconto = item.desconto
-        medicao.observacoes = item.observacoes or medicao.observacoes
-        medicao.servicos = json.dumps([{"desc": item.descricao_servico or "Serviços conforme contrato", "unid": "Mês", "qtd": 1, "vun": valor_liquido, "vtot": valor_liquido}], ensure_ascii=False)
+
+    medicao.tipo = "Fatura de Serviços"
+    medicao.dt_emissao = medicao.dt_emissao or localnow().date().isoformat()
+    medicao.servicos = json.dumps(
+        [
+            {
+                "desc": item.descricao_servico or "Serviços conforme contrato",
+                "unid": "Mês",
+                "qtd": 1,
+                "vun": valor_liquido,
+                "vtot": valor_liquido,
+            }
+        ],
+        ensure_ascii=False,
+    )
+    nf_descricao = (
+        f"NF {item.nf_numero} série {item.nf_serie}. "
+        if item.nf_numero
+        else ("Nota fiscal anexada. " if nf_disponivel else "")
+    )
+    medicao.observacoes = (nf_descricao + (item.observacoes or "")).strip()
+    medicao.status = "emitida"
     item.status = "processando"
     db.session.commit()
-    enviado = False
+
+    if not nf_disponivel:
+        item.status = "pendente"
+        db.session.commit()
+        return jsonify(
+            {
+                "erro": "A medição foi gerada, mas falta anexar a nota fiscal antes do envio.",
+                "medicao_id": medicao.id,
+                "medicao_numero": medicao.numero,
+                "item": item.to_dict(),
+            }
+        ), 400
+
+    emails = [x.strip() for x in re.split(r"[,;\n]+", item.cliente_email or "") if x.strip()]
+    if not emails and not item.cliente_telefone:
+        item.status = "pendente"
+        db.session.commit()
+        return jsonify(
+            {
+                "erro": "Informe um e-mail ou telefone para receber o faturamento.",
+                "medicao_id": medicao.id,
+                "medicao_numero": medicao.numero,
+                "item": item.to_dict(),
+            }
+        ), 400
+
+    boleto_path = (
+        os.path.join(UPLOAD_ROOT, item.boleto_caminho)
+        if item.boleto_caminho
+        else ""
+    )
     erros = []
-    destino = item.cliente_email
-    emails = [x.strip() for x in re.split(r"[,;\n]+", destino or "") if x.strip()]
-    boleto_pdf_path = None
-    boleto_pdf_name = ""
-    boleto_pdf_bytes = None
+    if not boleto_path or not os.path.isfile(boleto_path):
+        try:
+            if item.inter_status == "CANCELADO":
+                item.inter_codigo = ""
+                item.inter_status = ""
+            if not item.inter_codigo:
+                pagador = {
+                    "email": emails[0] if emails else "",
+                    "cpfCnpj": only_digits(item.cliente_cnpj),
+                    "tipoPessoa": "JURIDICA",
+                    "nome": item.cliente_nome,
+                }
+                inter = _inter_request(
+                    "POST",
+                    "/cobranca/v3/cobrancas",
+                    {
+                        "seuNumero": str(medicao.numero)[:15],
+                        "valorNominal": valor_liquido,
+                        "dataVencimento": item.data_prevista,
+                        "pagador": pagador,
+                        "formasRecebimento": ["BOLETO", "PIX"],
+                    },
+                )
+                item.inter_codigo = inter.get("codigoSolicitacao", "")
+                item.inter_status = "EM_PROCESSAMENTO"
+                item.canal = "inter"
+                db.session.commit()
+            if not item.inter_codigo:
+                raise RuntimeError("Banco Inter não retornou o código da cobrança.")
+
+            boleto = _inter_request(
+                "GET",
+                f"/cobranca/v3/cobrancas/{item.inter_codigo}/pdf",
+                scope="boleto-cobranca.read",
+            )
+            boleto_pdf = base64.b64decode(boleto.get("pdf", "")) if boleto.get("pdf") else b""
+            if not boleto_pdf.startswith(b"%PDF-"):
+                raise RuntimeError(
+                    "O Banco Inter não retornou o PDF do boleto. Anexe o boleto manualmente ou tente novamente."
+                )
+            pasta_boleto = os.path.join(UPLOAD_ROOT, "faturamento", str(item.id))
+            os.makedirs(pasta_boleto, exist_ok=True)
+            nome_boleto = f"boleto_inter_{item.id}_{int(time.time())}.pdf"
+            boleto_path = os.path.join(pasta_boleto, nome_boleto)
+            with open(boleto_path, "wb") as boleto_file:
+                boleto_file.write(boleto_pdf)
+            item.boleto_caminho = os.path.relpath(boleto_path, UPLOAD_ROOT)
+            item.inter_status = "BOLETO_GERADO"
+            item.inter_erro = ""
+            db.session.commit()
+        except Exception as ex:
+            item.inter_erro = str(ex)[:500]
+            erros.append(f"Banco Inter: {ex}")
+            item.status = "erro"
+            db.session.commit()
+            return jsonify(
+                {
+                    "erro": "A medição foi gerada, mas não foi possível obter o boleto. " + str(ex),
+                    "medicao_id": medicao.id,
+                    "medicao_numero": medicao.numero,
+                    "item": item.to_dict(),
+                    "erros": erros,
+                }
+            ), 502
+
     pdf_path = None
     try:
-        pagador = {"email": emails[0] if emails else "", "cpfCnpj": only_digits(item.cliente_cnpj), "tipoPessoa": "JURIDICA", "nome": item.cliente_nome}
-        inter = _inter_request("POST", "/cobranca/v3/cobrancas", {"seuNumero": str(medicao.numero)[:15], "valorNominal": valor_liquido, "dataVencimento": item.data_prevista, "pagador": pagador, "formasRecebimento": ["BOLETO", "PIX"]})
-        item.inter_codigo = inter.get("codigoSolicitacao", "")
-        item.inter_status = "EM_PROCESSAMENTO"
-        item.canal = "inter"
-        if item.inter_codigo:
-            boleto = _inter_request("GET", f"/cobranca/v3/cobrancas/{item.inter_codigo}/pdf", scope="boleto-cobranca.read")
-            boleto_pdf_bytes = base64.b64decode(boleto.get("pdf", "")) if boleto.get("pdf") else None
-            if boleto_pdf_bytes:
-                boleto_pdf_name = f"Boleto_{medicao.numero}.pdf"
-                with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tf:
-                    tf.write(boleto_pdf_bytes)
-                    boleto_pdf_path = tf.name
-                enviado = True
+        empresa = db.session.get(Empresa, medicao.empresa_id) if medicao.empresa_id else None
+        pdf_resp = _build_pdf(
+            {**medicao.to_dict(), "empresa": empresa.to_dict() if empresa else {}}
+        )
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tf:
+            tf.write(pdf_resp.get_data())
+            pdf_path = tf.name
+
+        anexos = [
+            {"path": boleto_path, "name": os.path.basename(boleto_path)},
+            {"path": nf_path, "name": os.path.basename(nf_path)},
+            {
+                "path": pdf_path,
+                "name": f"Relatorio_Medicao_{medicao.numero}.pdf",
+            },
+        ]
+        if any(not os.path.isfile(anexo["path"]) for anexo in anexos):
+            raise RuntimeError(
+                "Não foi possível localizar todos os anexos (boleto, NF e medição)."
+            )
+
+        corpo = (
+            f"Prezado cliente,\n\n"
+            f"Segue o faturamento referente à competência {item.competencia}.\n"
+            f"Valor bruto: R$ {item.valor:.2f}\n"
+            f"Desconto: R$ {item.desconto:.2f}\n"
+            f"Valor a pagar: R$ {valor_liquido:.2f}\n\n"
+            "Anexamos o boleto, a nota fiscal e o PDF da medição.\n\n"
+            f"{item.observacoes or ''}\n\n"
+            "Atenciosamente,\nRM Facilities"
+        )
+        enviado_email = False
+        enviado_whatsapp = 0
+        if emails:
+            try:
+                smtp_send_text(
+                    ", ".join(emails),
+                    f"Faturamento {medicao.numero} - RM Facilities",
+                    corpo,
+                    anexos=anexos,
+                )
+                enviado_email = True
+            except Exception as ex:
+                erros.append(f"E-mail: {ex}")
+
+        if item.cliente_telefone:
+            mensagem = (
+                f"Olá, {item.cliente_nome}! Segue o faturamento {medicao.numero} "
+                f"da competência {item.competencia}, no valor de R$ {valor_liquido:.2f}. "
+                "Estou enviando o boleto, a nota fiscal e a medição em anexo."
+            )
+            if item.observacoes:
+                mensagem += f"\n\n{item.observacoes}"
+            try:
+                wa_send_pdf(item.cliente_telefone, boleto_path, os.path.basename(boleto_path), mensagem)
+                enviado_whatsapp += 1
+            except Exception as ex:
+                erros.append(f"WhatsApp (boleto): {ex}")
+            try:
+                with open(nf_path, "rb") as nf_file:
+                    wa_send_media_bytes(
+                        item.cliente_telefone,
+                        nf_file.read(),
+                        os.path.basename(nf_path),
+                        mimetypes.guess_type(nf_path)[0] or "application/octet-stream",
+                        "Nota fiscal",
+                    )
+                enviado_whatsapp += 1
+            except Exception as ex:
+                erros.append(f"WhatsApp (nota fiscal): {ex}")
+            try:
+                wa_send_pdf(
+                    item.cliente_telefone,
+                    pdf_path,
+                    f"Relatorio_Medicao_{medicao.numero}.pdf",
+                    "Relatório de medição",
+                )
+                enviado_whatsapp += 1
+            except Exception as ex:
+                erros.append(f"WhatsApp (medição): {ex}")
+
+        enviado = enviado_email or enviado_whatsapp == 3
     except Exception as ex:
-        item.inter_erro = str(ex)[:500]
-        erros = [f"Inter: {ex}"]
-    enviado = False
-    erros = locals().get("erros", [])
-    try:
-        if emails or item.cliente_telefone:
-            emp = db.session.get(Empresa, getattr(medicao, "empresa_id", None)) if item.medicao_id else None
-            pdf_resp = _build_pdf({**medicao.to_dict(), "empresa": emp.to_dict() if emp else {}})
-            with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tf:
-                tf.write(pdf_resp.get_data())
-                pdf_path = tf.name
-            anexos = [{"path": pdf_path, "name": f"Relatorio_Medicao_{medicao.numero}.pdf"}]
-            if boleto_pdf_path:
-                anexos.insert(0, {"path": boleto_pdf_path, "name": boleto_pdf_name})
-            if item.nf_caminho:
-                nf_path = os.path.join(UPLOAD_ROOT, item.nf_caminho)
-                if os.path.exists(nf_path):
-                    anexos.append({"path": nf_path, "name": os.path.basename(nf_path)})
-            corpo = (f"Prezado cliente,\n\nSegue o faturamento referente à competência {item.competencia}.\n"
-                     f"Valor bruto: R$ {item.valor:.2f}\nDesconto: R$ {item.desconto:.2f}\nValor a pagar: R$ {valor_liquido:.2f}\n\n"
-                     f"Anexos: boleto, nota fiscal e relatório de medição.\n\n{item.observacoes or ''}\n\nAtenciosamente,\nRM Facilities")
-            if emails:
-                smtp_send_text(", ".join(emails), f"Faturamento {medicao.numero} - RM Facilities", corpo, anexos=anexos)
-                enviado = True
-    except Exception as ex:
-        erros.append(f"E-mail: {ex}")
-    try:
-        if item.cliente_telefone and pdf_path:
-            mensagem = (f"Olá, {item.cliente_nome}! Segue o faturamento {medicao.numero} da competência {item.competencia}. "
-                        f"Valor a pagar: R$ {valor_liquido:.2f}. Boleto, NF e relatório de medição estão anexados.")
-            if boleto_pdf_path:
-                wa_send_pdf(item.cliente_telefone, boleto_pdf_path, boleto_pdf_name, mensagem)
-            if item.nf_caminho:
-                nf_path = os.path.join(UPLOAD_ROOT, item.nf_caminho)
-                if os.path.exists(nf_path):
-                    with open(nf_path, "rb") as nf_file:
-                        wa_send_media_bytes(item.cliente_telefone, nf_file.read(), os.path.basename(nf_path), mimetypes.guess_type(nf_path)[0] or "application/octet-stream", "Nota fiscal")
-            wa_send_pdf(item.cliente_telefone, pdf_path, f"Relatorio_Medicao_{medicao.numero}.pdf", "Relatório de medição")
-            enviado = True
-    except Exception as ex:
-        erros.append(f"WhatsApp: {ex}")
+        erros.append(f"Preparação dos anexos: {ex}")
+        enviado = False
     finally:
         if pdf_path:
-            try: os.remove(pdf_path)
-            except OSError: pass
-        if boleto_pdf_path:
-            try: os.remove(boleto_pdf_path)
-            except OSError: pass
+            try:
+                os.remove(pdf_path)
+            except OSError:
+                pass
+
     item.status = "enviado" if enviado else "erro"
     item.data_envio = utcnow() if enviado else None
     db.session.commit()
-    audit_event("faturamento_enviado", "usuario", session.get("uid"), "faturamento_envio", item.id, enviado, {"medicao_id": item.medicao_id, "inter_codigo": item.inter_codigo})
-    return jsonify({"ok": enviado, "item": item.to_dict(), "erros": erros}), (200 if enviado else 502)
+    audit_event(
+        "faturamento_enviado",
+        "usuario",
+        session.get("uid"),
+        "faturamento_envio",
+        item.id,
+        enviado,
+        {"medicao_id": item.medicao_id, "inter_codigo": item.inter_codigo},
+    )
+    return jsonify(
+        {
+            "ok": enviado,
+            "item": item.to_dict(),
+            "medicao_id": medicao.id,
+            "medicao_numero": medicao.numero,
+            "erros": erros,
+        }
+    ), (200 if enviado else 502)
 
 
 @app.route("/api/cobranca/faturamento/<int:id>", methods=["GET"])
 @lr
 def api_cobranca_faturamento_detalhe(id):
     item = db.get_or_404(FaturamentoEnvio, id)
-    return jsonify({"ok": True, "item": item.to_dict()})
+    payload = item.to_dict()
+    medicao = db.session.get(Medicao, item.medicao_id) if item.medicao_id else None
+    payload["medicao_numero"] = medicao.numero if medicao else ""
+    return jsonify({"ok": True, "item": payload})
 
 
 @app.route("/api/cobranca/faturamento/<int:id>", methods=["PUT"])
@@ -1961,6 +2210,7 @@ def api_cobranca_faturamento_cancelar(id):
         resposta = _inter_request("POST", f"/cobranca/v3/cobrancas/{item.inter_codigo}/cancelar", {"motivoCancelamento": motivo})
         item.status = "cancelado"
         item.inter_status = "CANCELADO"
+        item.boleto_caminho = ""
         db.session.commit()
         audit_event("boleto_cancelado_inter", "usuario", session.get("uid"), "faturamento_envio", item.id, True, {"inter_codigo": item.inter_codigo})
         return jsonify({"ok": True, "item": item.to_dict(), "resposta": resposta})
@@ -3473,6 +3723,7 @@ class FaturamentoEnvio(db.Model):
     nf_chave = db.Column(db.String(60), default="")
     nf_valor = db.Column(db.Float, default=0)
     nf_caminho = db.Column(db.String(500), default="")
+    boleto_caminho = db.Column(db.String(500), default="")
     descricao_servico = db.Column(db.String(500), default="Serviços conforme contrato")
     observacoes = db.Column(db.Text, default="")
     criado_em = db.Column(db.DateTime, default=utcnow)
@@ -3482,6 +3733,8 @@ class FaturamentoEnvio(db.Model):
         d = {c.name: getattr(self, c.name) for c in self.__table__.columns}
         d["data_envio"] = self.data_envio.strftime("%d/%m/%Y %H:%M") if self.data_envio else ""
         d["criado_em"] = self.criado_em.strftime("%d/%m/%Y %H:%M") if self.criado_em else ""
+        d["nf_anexada"] = bool(self.nf_caminho)
+        d["boleto_anexado"] = bool(self.boleto_caminho)
         return d
 
 
@@ -5259,10 +5512,13 @@ def smtp_send_text(dest, assunto, corpo, anexos=None):
     cfg = smtp_cfg()
     if not cfg["host"] or not cfg["user"]:
         raise ValueError("SMTP nao configurado")
+    recipients = [x.strip() for x in re.split(r"[,;\n]+", str(dest or "")) if x.strip()]
+    if not recipients:
+        raise ValueError("Informe ao menos um destinatário de e-mail.")
     sender = _smtp_normalize_sender(cfg.get("de", ""), cfg.get("user", ""))
     msg = MIMEMultipart()
     msg["From"] = sender["header_from"]
-    msg["To"] = dest
+    msg["To"] = ", ".join(recipients)
     msg["Subject"] = assunto
     msg.attach(MIMEText(corpo or "", "plain", "utf-8"))
     for a in anexos or []:
@@ -5283,11 +5539,11 @@ def smtp_send_text(dest, assunto, corpo, anexos=None):
             with smtplib.SMTP(cfg["host"], port, timeout=20) as s:
                 s.starttls()
                 s.login(cfg["user"], cfg["senha"])
-                s.sendmail(sender["envelope_from"], dest, msg.as_string())
+                s.sendmail(sender["envelope_from"], recipients, msg.as_string())
         else:
             with smtplib.SMTP_SSL(cfg["host"], port, timeout=20) as s:
                 s.login(cfg["user"], cfg["senha"])
-                s.sendmail(sender["envelope_from"], dest, msg.as_string())
+                s.sendmail(sender["envelope_from"], recipients, msg.as_string())
 
     _smtp_exec_with_retry(_do_send)
 
@@ -41033,6 +41289,7 @@ with app.app_context(), _StartupSchemaLock():
             'nf_data_emissao VARCHAR(10) DEFAULT ""',
             'nf_chave VARCHAR(60) DEFAULT ""',
             "nf_valor FLOAT DEFAULT 0",
+            'boleto_caminho VARCHAR(500) DEFAULT ""',
             'descricao_servico VARCHAR(500) DEFAULT "Serviços conforme contrato"',
             'observacoes TEXT DEFAULT ""',
         ],
