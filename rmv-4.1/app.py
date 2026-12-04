@@ -1458,11 +1458,25 @@ def _faturamento_item_cliente(cliente, contrato=None, competencia=None, data_pre
     return FaturamentoEnvio(
         cliente_id=cliente.id if cliente else None,
         contrato_id=contrato.id if contrato else None,
+        empresa_id=cliente.empresa_id if cliente else None,
         cliente_nome=(cliente.nome if cliente else "").strip(),
         cliente_cnpj=norm_doc(cliente.cnpj if cliente else ""),
         cliente_email=(cliente.email if cliente else "").strip(),
         cliente_telefone=(cliente.telefone if cliente else "").strip(),
-        cliente_endereco=_faturamento_endereco_cliente(cliente),
+        cliente_endereco=", ".join(
+            filter(
+                None,
+                [
+                    cliente.logradouro if cliente else "",
+                    cliente.numero_end if cliente else "",
+                    cliente.complemento if cliente else "",
+                ],
+            )
+        ),
+        cliente_bairro=cliente.bairro if cliente else "",
+        cliente_cidade=cliente.cidade if cliente else "",
+        cliente_estado=cliente.estado if cliente else "",
+        cliente_cep=cliente.cep if cliente else "",
         competencia=competencia,
         data_prevista=data_prevista,
         valor=_faturamento_valor_cliente(cliente, contrato),
@@ -1512,22 +1526,32 @@ def api_cobranca_faturamento_avulso():
     d = request.json or {}
     cliente_id = to_num(d.get("cliente_id"))
     cliente = db.session.get(Cliente, cliente_id) if cliente_id else None
+    requested_empresa_id = to_num(d.get("empresa_id")) or None
+    if requested_empresa_id and not db.session.get(Empresa, requested_empresa_id):
+        return jsonify({"erro": "A empresa selecionada não foi encontrada."}), 400
     cnpj = norm_doc(d.get("cliente_cnpj"))
     if not cliente and cnpj:
         cliente = Cliente.query.filter(Cliente.cnpj == cnpj).first()
     if cliente:
         contrato = db.session.get(Contrato, to_num(d.get("contrato_id"))) if d.get("contrato_id") else None
         item = _faturamento_item_cliente(cliente, contrato, d.get("competencia"), d.get("data_prevista"))
+        if not item.empresa_id:
+            item.empresa_id = requested_empresa_id
     else:
         nome = (d.get("cliente_nome") or "").strip()
         if not nome or not cnpj:
             return jsonify({"erro": "Informe o nome e o CNPJ do cliente avulso."}), 400
         item = FaturamentoEnvio(
+            empresa_id=requested_empresa_id,
             cliente_nome=nome,
             cliente_cnpj=cnpj,
             cliente_email=(d.get("cliente_email") or "").strip(),
             cliente_telefone=(d.get("cliente_telefone") or "").strip(),
             cliente_endereco=(d.get("cliente_endereco") or "").strip(),
+            cliente_bairro=(d.get("cliente_bairro") or "").strip(),
+            cliente_cidade=(d.get("cliente_cidade") or "").strip(),
+            cliente_estado=(d.get("cliente_estado") or "").strip().upper(),
+            cliente_cep=norm_cep(d.get("cliente_cep") or ""),
             competencia=(d.get("competencia") or localnow().strftime("%Y-%m")),
             data_prevista=(d.get("data_prevista") or localnow().date().isoformat()),
             valor=float(d.get("valor") or 0),
@@ -1540,7 +1564,83 @@ def api_cobranca_faturamento_avulso():
     return jsonify({"ok": True, "item": item.to_dict()}), 201
 
 
+def _faturamento_inter_pagador(item, cliente, emails):
+    endereco_cliente = ", ".join(
+        filter(
+            None,
+            [
+                cliente.logradouro if cliente else "",
+                cliente.numero_end if cliente else "",
+                cliente.complemento if cliente else "",
+            ],
+        )
+    )
+    cpf_cnpj = only_digits(item.cliente_cnpj)
+    telefone = only_digits(item.cliente_telefone)
+    if telefone.startswith("55") and len(telefone) in (12, 13):
+        telefone = telefone[2:]
+    pagador = {
+        "email": emails[0] if emails else (item.cliente_email or "").strip(),
+        "cpfCnpj": cpf_cnpj,
+        "tipoPessoa": "FISICA" if len(cpf_cnpj) == 11 else "JURIDICA",
+        "nome": (item.cliente_nome or "").strip(),
+        "endereco": (item.cliente_endereco or endereco_cliente).strip(),
+        "bairro": (item.cliente_bairro or getattr(cliente, "bairro", "") or "").strip(),
+        "cidade": (item.cliente_cidade or getattr(cliente, "cidade", "") or "").strip(),
+        "uf": (item.cliente_estado or getattr(cliente, "estado", "") or "").strip().upper(),
+        "cep": only_digits(item.cliente_cep or getattr(cliente, "cep", "") or ""),
+    }
+    if len(cpf_cnpj) not in (11, 14):
+        raise RuntimeError("Informe um CPF ou CNPJ válido para emitir o boleto.")
+    if not pagador["nome"]:
+        raise RuntimeError("Informe o nome do pagador para emitir o boleto.")
+    if not all(
+        (
+            pagador["endereco"],
+            pagador["bairro"],
+            pagador["cidade"],
+            len(pagador["uf"]) == 2,
+            len(pagador["cep"]) == 8,
+        )
+    ):
+        raise RuntimeError(
+            "Preencha endereço, bairro, cidade, estado e CEP do pagador antes de emitir o boleto."
+        )
+    if len(telefone) >= 10:
+        pagador["ddd"] = telefone[:2]
+        pagador["telefone"] = telefone[2:]
+    return pagador
+
+
 def _inter_config():
+    return _inter_config_for_empresa()
+
+
+def _inter_config_for_empresa(empresa_id=None):
+    empresa = db.session.get(Empresa, empresa_id) if empresa_id else None
+    if empresa:
+        company_values = {
+            "ambiente": (empresa.inter_ambiente or "").strip(),
+            "client_id": (empresa.inter_client_id or "").strip(),
+            "client_secret": (empresa.inter_client_secret or "").strip(),
+            "cert_arquivo": (empresa.inter_cert_arquivo or "").strip(),
+            "cert_senha": (empresa.inter_cert_senha or "").strip(),
+            "conta": (empresa.inter_conta_corrente or "").strip(),
+        }
+        if any(
+            company_values[field]
+            for field in ("client_id", "client_secret", "cert_arquivo", "cert_senha", "conta")
+        ):
+            ambiente = (company_values["ambiente"] or "sandbox").lower()
+            return {
+                **company_values,
+                "client_secret": _cert_decrypt_senha(company_values["client_secret"]),
+                "cert_senha": _cert_decrypt_senha(company_values["cert_senha"]),
+                "base": "https://cdpj.partners.bancointer.com.br"
+                if ambiente == "producao"
+                else "https://cdpj-sandbox.partners.uatinter.co",
+            }
+
     ambiente = (gc("inter_ambiente", os.environ.get("INTER_AMBIENTE", "sandbox")) or "sandbox").lower()
     base = "https://cdpj.partners.bancointer.com.br" if ambiente == "producao" else "https://cdpj-sandbox.partners.uatinter.co"
     return {
@@ -1553,8 +1653,8 @@ def _inter_config():
     }
 
 
-def _inter_request(method, path, body=None, scope="boleto-cobranca.write"):
-    cfg = _inter_config()
+def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empresa_id=None):
+    cfg = _inter_config_for_empresa(empresa_id)
     required = [cfg["client_id"], cfg["client_secret"], cfg["cert_arquivo"], cfg["conta"]]
     if not all(required):
         raise RuntimeError("Integração Inter não configurada: informe client ID, segredo, certificado e conta corrente.")
@@ -1583,24 +1683,55 @@ def _inter_request(method, path, body=None, scope="boleto-cobranca.write"):
             cert_path = cert_temp.name
             context.load_cert_chain(cert_path)
         except Exception as ex:
+            if cert_temp:
+                try:
+                    os.remove(cert_temp.name)
+                except OSError:
+                    pass
             raise RuntimeError(f"Não foi possível carregar o certificado PKCS#12: {ex}") from ex
     else:
-        context.load_cert_chain(cert_path, password=cfg["cert_senha"] or None)
-    token_data = urllib.parse.urlencode({"client_id": cfg["client_id"], "client_secret": cfg["client_secret"], "grant_type": "client_credentials", "scope": scope}).encode()
-    token_req = urllib.request.Request(cfg["base"] + "/oauth/v2/token", data=token_data, method="POST")
-    token_req.add_header("Content-Type", "application/x-www-form-urlencoded")
-    with urllib.request.urlopen(token_req, context=context, timeout=30) as resp:
-        token = json.loads(resp.read().decode()).get("access_token")
-    payload = json.dumps(body or {}).encode() if body is not None else None
-    req = urllib.request.Request(cfg["base"] + path, data=payload, method=method)
-    req.add_header("Authorization", f"Bearer {token}")
-    req.add_header("x-conta-corrente", cfg["conta"])
-    if payload is not None:
-        req.add_header("Content-Type", "application/json")
+        try:
+            context.load_cert_chain(cert_path, password=cfg["cert_senha"] or None)
+        except Exception:
+            if cert_temp:
+                try:
+                    os.remove(cert_temp.name)
+                except OSError:
+                    pass
+            raise
     try:
+        token_data = urllib.parse.urlencode({"client_id": cfg["client_id"], "client_secret": cfg["client_secret"], "grant_type": "client_credentials", "scope": scope}).encode()
+        token_req = urllib.request.Request(cfg["base"] + "/oauth/v2/token", data=token_data, method="POST")
+        token_req.add_header("Content-Type", "application/x-www-form-urlencoded")
+        with urllib.request.urlopen(token_req, context=context, timeout=30) as resp:
+            token = json.loads(resp.read().decode()).get("access_token")
+        if not token:
+            raise RuntimeError("O Banco Inter não retornou um token de acesso.")
+        payload = json.dumps(body or {}).encode() if body is not None else None
+        req = urllib.request.Request(cfg["base"] + path, data=payload, method=method)
+        req.add_header("Authorization", f"Bearer {token}")
+        req.add_header("x-conta-corrente", cfg["conta"])
+        if payload is not None:
+            req.add_header("Content-Type", "application/json")
         with urllib.request.urlopen(req, context=context, timeout=30) as resp:
             raw = resp.read().decode()
             return json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as ex:
+        detalhe = ex.read().decode("utf-8", errors="replace").strip()
+        try:
+            erro_api = json.loads(detalhe)
+            detalhe = (
+                erro_api.get("detail")
+                or erro_api.get("message")
+                or erro_api.get("title")
+                or detalhe
+            )
+        except (ValueError, AttributeError):
+            pass
+        raise RuntimeError(
+            f"Banco Inter retornou HTTP {ex.code}"
+            + (f": {detalhe[:500]}" if detalhe else ".")
+        ) from ex
     finally:
         if cert_temp:
             try:
@@ -1786,7 +1917,7 @@ def api_cobranca_faturamento_enviar(id):
             cliente_cnpj=item.cliente_cnpj,
             cliente_end=item.cliente_endereco,
             cliente_resp=cliente.responsavel if cliente else "",
-            empresa_id=cliente.empresa_id if cliente else None,
+            empresa_id=item.empresa_id or (cliente.empresa_id if cliente else None),
             mes_ref=item.competencia,
             dt_emissao=localnow().date().isoformat(),
             dt_vencimento=item.data_prevista,
@@ -1809,7 +1940,7 @@ def api_cobranca_faturamento_enviar(id):
         medicao.cliente_cnpj = item.cliente_cnpj
         medicao.cliente_end = item.cliente_endereco
         medicao.cliente_resp = cliente.responsavel if cliente else ""
-        medicao.empresa_id = cliente.empresa_id if cliente else None
+        medicao.empresa_id = item.empresa_id or (cliente.empresa_id if cliente else None)
         medicao.mes_ref = item.competencia
         medicao.dt_vencimento = item.data_prevista
         medicao.valor_bruto = valor_liquido
@@ -1876,12 +2007,7 @@ def api_cobranca_faturamento_enviar(id):
                 item.inter_codigo = ""
                 item.inter_status = ""
             if not item.inter_codigo:
-                pagador = {
-                    "email": emails[0] if emails else "",
-                    "cpfCnpj": only_digits(item.cliente_cnpj),
-                    "tipoPessoa": "JURIDICA",
-                    "nome": item.cliente_nome,
-                }
+                pagador = _faturamento_inter_pagador(item, cliente, emails)
                 inter = _inter_request(
                     "POST",
                     "/cobranca/v3/cobrancas",
@@ -1892,6 +2018,7 @@ def api_cobranca_faturamento_enviar(id):
                         "pagador": pagador,
                         "formasRecebimento": ["BOLETO", "PIX"],
                     },
+                    empresa_id=medicao.empresa_id,
                 )
                 item.inter_codigo = inter.get("codigoSolicitacao", "")
                 item.inter_status = "EM_PROCESSAMENTO"
@@ -1904,6 +2031,7 @@ def api_cobranca_faturamento_enviar(id):
                 "GET",
                 f"/cobranca/v3/cobrancas/{item.inter_codigo}/pdf",
                 scope="boleto-cobranca.read",
+                empresa_id=medicao.empresa_id,
             )
             boleto_pdf = base64.b64decode(boleto.get("pdf", "")) if boleto.get("pdf") else b""
             if not boleto_pdf.startswith(b"%PDF-"):
@@ -2057,6 +2185,19 @@ def api_cobranca_faturamento_enviar(id):
 def api_cobranca_faturamento_detalhe(id):
     item = db.get_or_404(FaturamentoEnvio, id)
     payload = item.to_dict()
+    cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
+    if cliente:
+        payload["empresa_id"] = item.empresa_id or cliente.empresa_id
+        payload["cliente_endereco"] = item.cliente_endereco or ", ".join(
+            filter(
+                None,
+                [cliente.logradouro, cliente.numero_end, cliente.complemento],
+            )
+        )
+        payload["cliente_bairro"] = item.cliente_bairro or cliente.bairro or ""
+        payload["cliente_cidade"] = item.cliente_cidade or cliente.cidade or ""
+        payload["cliente_estado"] = item.cliente_estado or cliente.estado or ""
+        payload["cliente_cep"] = item.cliente_cep or cliente.cep or ""
     medicao = db.session.get(Medicao, item.medicao_id) if item.medicao_id else None
     payload["medicao_numero"] = medicao.numero if medicao else ""
     return jsonify({"ok": True, "item": payload})
@@ -2067,9 +2208,31 @@ def api_cobranca_faturamento_detalhe(id):
 def api_cobranca_faturamento_editar(id):
     item = db.get_or_404(FaturamentoEnvio, id)
     d = request.json or {}
-    for campo in ("cliente_nome", "cliente_cnpj", "cliente_email", "cliente_telefone", "descricao_servico", "observacoes", "data_prevista", "competencia"):
+    for campo in (
+        "cliente_nome",
+        "cliente_email",
+        "cliente_telefone",
+        "cliente_endereco",
+        "cliente_bairro",
+        "cliente_cidade",
+        "descricao_servico",
+        "observacoes",
+        "data_prevista",
+        "competencia",
+    ):
         if campo in d:
             setattr(item, campo, (d[campo] or "").strip() if isinstance(d[campo], str) else d[campo])
+    if "cliente_cnpj" in d:
+        item.cliente_cnpj = norm_doc(d.get("cliente_cnpj"))
+    if "cliente_cep" in d:
+        item.cliente_cep = norm_cep(d.get("cliente_cep") or "")
+    if "cliente_estado" in d:
+        item.cliente_estado = (d.get("cliente_estado") or "").strip().upper()[:2]
+    if "empresa_id" in d:
+        empresa_id = to_num(d.get("empresa_id")) or None
+        if empresa_id and not db.session.get(Empresa, empresa_id):
+            return jsonify({"erro": "A empresa emissora selecionada não foi encontrada."}), 400
+        item.empresa_id = empresa_id
     if "valor" in d: item.valor = max(0, float(d.get("valor") or 0))
     if "desconto" in d: item.desconto = max(0, float(d.get("desconto") or 0))
     db.session.commit()
@@ -2207,7 +2370,19 @@ def api_cobranca_faturamento_cancelar(id):
         return jsonify({"erro": "Este faturamento não possui boleto emitido pelo Banco Inter."}), 400
     motivo = ((request.json or {}).get("motivo") or "Cancelamento solicitado pelo cliente")[:50]
     try:
-        resposta = _inter_request("POST", f"/cobranca/v3/cobrancas/{item.inter_codigo}/cancelar", {"motivoCancelamento": motivo})
+        medicao = db.session.get(Medicao, item.medicao_id) if item.medicao_id else None
+        cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
+        empresa_id = (
+            (medicao.empresa_id if medicao else None)
+            or item.empresa_id
+            or (cliente.empresa_id if cliente else None)
+        )
+        resposta = _inter_request(
+            "POST",
+            f"/cobranca/v3/cobrancas/{item.inter_codigo}/cancelar",
+            {"motivoCancelamento": motivo},
+            empresa_id=empresa_id,
+        )
         item.status = "cancelado"
         item.inter_status = "CANCELADO"
         item.boleto_caminho = ""
@@ -2359,6 +2534,12 @@ class Empresa(db.Model):
     cert_ativo = db.Column(db.Boolean, default=False)
     cert_assunto = db.Column(db.String(255))
     cert_validade_fim = db.Column(db.String(30))
+    inter_ambiente = db.Column(db.String(20), default="")
+    inter_client_id = db.Column(db.String(255), default="")
+    inter_client_secret = db.Column(db.Text, default="")
+    inter_cert_arquivo = db.Column(db.String(500), default="")
+    inter_cert_senha = db.Column(db.Text, default="")
+    inter_conta_corrente = db.Column(db.String(50), default="")
     boleto = db.Column(db.Text)
     ativa = db.Column(db.Boolean, default=True)
     ordem = db.Column(db.Integer, default=0)
@@ -2381,6 +2562,15 @@ class Empresa(db.Model):
         d["cert_assunto"] = self.cert_assunto or ""
         d["cert_validade_fim"] = self.cert_validade_fim or ""
         d.pop("cert_senha", None)
+        d["inter_configurada"] = bool(
+            self.inter_client_id
+            and self.inter_client_secret
+            and self.inter_cert_arquivo
+            and self.inter_conta_corrente
+        )
+        d["inter_cert_configurado"] = bool(self.inter_cert_arquivo)
+        d.pop("inter_client_secret", None)
+        d.pop("inter_cert_senha", None)
         return d
 
 
@@ -3702,11 +3892,16 @@ class FaturamentoEnvio(db.Model):
     cliente_id = db.Column(db.Integer, db.ForeignKey("cliente.id"), nullable=True, index=True)
     contrato_id = db.Column(db.Integer, db.ForeignKey("contrato.id"), nullable=True, index=True)
     medicao_id = db.Column(db.Integer, db.ForeignKey("medicao.id"), nullable=True, index=True)
+    empresa_id = db.Column(db.Integer, db.ForeignKey("empresa.id"), nullable=True, index=True)
     cliente_nome = db.Column(db.String(200), nullable=False, default="")
     cliente_cnpj = db.Column(db.String(30), nullable=False, default="")
     cliente_email = db.Column(db.String(250), default="")
     cliente_telefone = db.Column(db.String(30), default="")
     cliente_endereco = db.Column(db.String(400), default="")
+    cliente_bairro = db.Column(db.String(100), default="")
+    cliente_cidade = db.Column(db.String(100), default="")
+    cliente_estado = db.Column(db.String(2), default="")
+    cliente_cep = db.Column(db.String(10), default="")
     competencia = db.Column(db.String(7), nullable=False, default="")
     data_prevista = db.Column(db.String(10), nullable=False, default="")
     data_envio = db.Column(db.DateTime)
@@ -12050,7 +12245,9 @@ def api_criar_empresa():
     cols = [
         c.name
         for c in Empresa.__table__.columns
-        if c.name not in ["id", "criado_em"] and hasattr(Empresa, c.name)
+        if c.name not in ["id", "criado_em"]
+        and not c.name.startswith("inter_")
+        and hasattr(Empresa, c.name)
     ]
     e = Empresa(**{k: d[k] for k in cols if k in d})
     db.session.add(e)
@@ -12078,7 +12275,9 @@ def api_editar_empresa(id):
     cols = [
         c.name
         for c in Empresa.__table__.columns
-        if c.name not in ["id", "criado_em"] and hasattr(Empresa, c.name)
+        if c.name not in ["id", "criado_em"]
+        and not c.name.startswith("inter_")
+        and hasattr(Empresa, c.name)
     ]
     for k in cols:
         if k in d:
@@ -12124,6 +12323,62 @@ def api_empresa_cert_delete(id):
         except Exception:
             pass
     return jsonify({"ok": True, "empresa": e.to_dict()})
+
+
+@app.route("/api/empresas/<int:id>/inter", methods=["POST"])
+@dr
+def api_empresa_inter_save(id):
+    empresa = db.get_or_404(Empresa, id)
+    ambiente = (request.form.get("ambiente") or "sandbox").strip().lower()
+    if ambiente not in ("sandbox", "producao"):
+        return jsonify({"erro": "Ambiente do Inter inválido."}), 400
+
+    empresa.inter_ambiente = ambiente
+    empresa.inter_client_id = (request.form.get("client_id") or "").strip()
+    empresa.inter_conta_corrente = (request.form.get("conta_corrente") or "").strip()
+    client_secret = (request.form.get("client_secret") or "").strip()
+    cert_senha = (request.form.get("cert_senha") or "").strip()
+    if client_secret:
+        empresa.inter_client_secret = _cert_encrypt_senha(client_secret)
+    if cert_senha:
+        empresa.inter_cert_senha = _cert_encrypt_senha(cert_senha)
+
+    certificado = request.files.get("certificado")
+    if certificado and certificado.filename:
+        extensao = os.path.splitext(secure_filename(certificado.filename))[1].lower()
+        if extensao not in (".p12", ".pfx"):
+            return jsonify({"erro": "Certificado do Inter inválido. Envie um arquivo .p12 ou .pfx."}), 400
+        senha_validacao = cert_senha or _cert_decrypt_senha(empresa.inter_cert_senha or "")
+        try:
+            from cryptography.hazmat.primitives.serialization import pkcs12
+
+            certificado.stream.seek(0)
+            chave, cert, _ = pkcs12.load_key_and_certificates(
+                certificado.stream.read(),
+                senha_validacao.encode() if senha_validacao else None,
+            )
+            if not chave or not cert:
+                raise ValueError("O arquivo não contém certificado e chave privada.")
+            certificado.stream.seek(0)
+            caminho, _ = _cert_store_file(certificado, "inter", empresa.id)
+        except Exception as ex:
+            db.session.rollback()
+            return jsonify({"erro": f"Não foi possível validar o certificado do Inter: {ex}"}), 400
+        empresa.inter_cert_arquivo = caminho
+        if cert_senha:
+            empresa.inter_cert_senha = _cert_encrypt_senha(cert_senha)
+
+    db.session.commit()
+    audit_event(
+        "config_inter_empresa_salva",
+        "usuario",
+        session.get("uid"),
+        "empresa",
+        empresa.id,
+        True,
+        {"ambiente": ambiente, "certificado": bool(empresa.inter_cert_arquivo)},
+    )
+    return jsonify({"ok": True, "empresa": empresa.to_dict()})
 
 
 @app.route("/api/config", methods=["GET"])
@@ -41285,13 +41540,29 @@ with app.app_context(), _StartupSchemaLock():
     ensure_cols(
         "faturamento_envio",
         [
+            "empresa_id INTEGER REFERENCES empresa(id)",
             'desconto FLOAT DEFAULT 0',
+            'cliente_bairro VARCHAR(100) DEFAULT ""',
+            'cliente_cidade VARCHAR(100) DEFAULT ""',
+            'cliente_estado VARCHAR(2) DEFAULT ""',
+            'cliente_cep VARCHAR(10) DEFAULT ""',
             'nf_data_emissao VARCHAR(10) DEFAULT ""',
             'nf_chave VARCHAR(60) DEFAULT ""',
             "nf_valor FLOAT DEFAULT 0",
             'boleto_caminho VARCHAR(500) DEFAULT ""',
             'descricao_servico VARCHAR(500) DEFAULT "Serviços conforme contrato"',
             'observacoes TEXT DEFAULT ""',
+        ],
+    )
+    ensure_cols(
+        "empresa",
+        [
+            'inter_ambiente VARCHAR(20) DEFAULT ""',
+            'inter_client_id VARCHAR(255) DEFAULT ""',
+            'inter_client_secret TEXT DEFAULT ""',
+            'inter_cert_arquivo VARCHAR(500) DEFAULT ""',
+            'inter_cert_senha TEXT DEFAULT ""',
+            'inter_conta_corrente VARCHAR(50) DEFAULT ""',
         ],
     )
     _ensure_medicao_stamp_cols_runtime(force=True)
