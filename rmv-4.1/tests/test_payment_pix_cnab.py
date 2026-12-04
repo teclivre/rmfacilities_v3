@@ -31,9 +31,37 @@ class PixCnabInfoTests(unittest.TestCase):
         key = "55457401391"
         self.assertEqual(_cnab240_pix_info(key), ("03", key))
 
+    def test_explicit_cpf_and_email_types_use_employee_registration_values(self):
+        cpf = "55457401391"
+        self.assertEqual(
+            _cnab240_pix_info("valor antigo", "Funcionario Teste", "cpf", cpf=cpf),
+            ("03", cpf),
+        )
+        self.assertEqual(
+            _cnab240_pix_info(
+                "Pessoa@empresa.com", "Funcionario Teste", "email"
+            ),
+            ("02", "pessoa@empresa.com"),
+        )
+
+    def test_explicit_phone_and_random_types_use_entered_key(self):
+        self.assertEqual(
+            _cnab240_pix_info("11987654321", "Funcionario Teste", "telefone"),
+            ("01", "11987654321"),
+        )
+        random_key = "a4b8fc5e-2f79-4ea2-b45f-913b36e41311"
+        self.assertEqual(
+            _cnab240_pix_info(random_key, "Funcionario Teste", "aleatoria"),
+            ("04", random_key),
+        )
+
     def test_preserves_pix_copy_and_paste_payload(self):
         payload = "000201abcXYZ"
         self.assertEqual(_cnab240_pix_info(payload), ("05", payload))
+        self.assertEqual(
+            _cnab240_pix_info(payload, "Funcionario Teste", "qr_code"),
+            ("05", payload),
+        )
 
     def test_rejects_payload_longer_than_cnab_field(self):
         with self.assertRaisesRegex(ValueError, "99 caracteres"):
@@ -89,8 +117,8 @@ class PixCnabInfoTests(unittest.TestCase):
             id=1, cnpj="12345678000199", agencia="12345-6", conta="123456789012-3",
         )
         employee = SimpleNamespace(
-            empresa_id=1, nome="Benedita Luciana", cpf="12345678901",
-            banco_pix="55457401391", banco_codigo="", banco_agencia="",
+            empresa_id=1, nome="Benedita Luciana", cpf="55457401391",
+            banco_pix="valor antigo", banco_pix_tipo="cpf", banco_codigo="", banco_agencia="",
             banco_conta="", banco_tipo_conta="",
         )
         payment = SimpleNamespace(id=7, funcionario_id=3, total_pagar=100.00)

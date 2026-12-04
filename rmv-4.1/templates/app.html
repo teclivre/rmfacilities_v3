@@ -4674,10 +4674,10 @@ document.addEventListener('DOMContentLoaded',()=>{
       <div class="g4">
         <div class="f"><label>RE</label><input id="fre" type="number" min="1" step="1" placeholder="Automático"></div>
         <div class="f s2"><label>Nome *</label><input id="fnome"></div>
-        <div class="f"><label>CPF</label><input id="fcpf" placeholder="000.000.000-00" oninput="maskCPF(this)" onblur="buscarFuncionarioPorCPF()"><div id="fcpf-st" class="hint" style="display:none"></div></div>
+        <div class="f"><label>CPF</label><input id="fcpf" placeholder="000.000.000-00" oninput="maskCPF(this);rhFuncionarioPixSync()" onblur="buscarFuncionarioPorCPF()"><div id="fcpf-st" class="hint" style="display:none"></div></div>
       </div>
       <div class="g4">
-        <div class="f"><label>E-mail</label><input id="femail" type="email"></div>
+        <div class="f"><label>E-mail</label><input id="femail" type="email" oninput="rhFuncionarioPixSync()"></div>
         <div class="f"><label>Telefone</label><div style="display:flex;gap:8px;align-items:center"><select id="fddi" style="flex:0 0 132px;max-width:132px"><option value="55">🇧🇷 +55 Brasil</option><option value="1">🇺🇸 +1 EUA/Canadá</option><option value="351">🇵🇹 +351 Portugal</option><option value="34">🇪🇸 +34 Espanha</option><option value="44">🇬🇧 +44 Reino Unido</option><option value="49">🇩🇪 +49 Alemanha</option><option value="39">🇮🇹 +39 Itália</option><option value="54">🇦🇷 +54 Argentina</option><option value="56">🇨🇱 +56 Chile</option><option value="57">🇨🇴 +57 Colômbia</option><option value="58">🇻🇪 +58 Venezuela</option><option value="52">🇲🇽 +52 México</option><option value="593">🇪🇨 +593 Equador</option><option value="595">🇵🇾 +595 Paraguai</option><option value="598">🇺🇾 +598 Uruguai</option><option value="591">🇧🇴 +591 Bolívia</option></select><input id="ftel" placeholder="(00) 00000-0000" oninput="maskTelefone(this)" style="flex:1 1 auto;min-width:0"></div></div>
         <div class="f"><label>Admissão</label><input id="fadmissao" type="date"></div>
         <div class="f"><label>Status</label><select id="fstatus"><option>Ativo</option><option>Férias</option><option>Afastado</option><option>Aviso prévio</option><option>Demitido</option><option>Inativo</option></select></div>
@@ -4756,7 +4756,10 @@ document.addEventListener('DOMContentLoaded',()=>{
         <div class="f"><label>Agência</label><input id="fbanco-agencia" placeholder="0001"></div>
         <div class="f"><label>Conta</label><input id="fbanco-conta" placeholder="12345-6"></div>
         <div class="f"><label>Tipo de conta</label><select id="fbanco-tipo"><option value="">Selecione...</option><option value="corrente">Corrente</option><option value="poupanca">Poupança</option><option value="salario">Salário</option><option value="pagamento">Pagamento</option></select></div>
-        <div class="f"><label>Chave PIX</label><input id="fbanco-pix" placeholder="cpf, e-mail, telefone ou aleatória"></div>
+        <div class="f"><label>Tipo de chave PIX</label><select id="fbanco-pix-tipo" onchange="rhFuncionarioPixTipoChange()"><option value="">Selecione...</option><option value="cpf">CPF do funcionário</option><option value="email">E-mail</option><option value="telefone">Celular/telefone</option><option value="aleatoria">Chave aleatória</option><option value="qr_code">QR Code (copia e cola)</option></select></div>
+      </div>
+      <div class="g4">
+        <div class="f s2"><label>Chave PIX</label><input id="fbanco-pix" placeholder="Escolha o tipo da chave PIX"><div id="fbanco-pix-hint" class="hint"></div></div>
       </div>
       <div class="g4">
         <div class="f"><label>CEP</label><input id="fcep" placeholder="00000-000" oninput="maskCEPFuncionario(this)" onblur="buscarCEPFuncionario()"><div id="fcep-st" class="hint" style="display:none"></div></div>
@@ -8461,6 +8464,27 @@ function rhFuncionarioHashPayload(id,payload){
   return JSON.stringify({id:id||'',payload:payload||{},escala:rhFuncionarioEscalaSnapshot()});
 }
 
+function rhFuncionarioPixSync(){
+  const tipo=document.getElementById('fbanco-pix-tipo').value;
+  const chave=document.getElementById('fbanco-pix');
+  const hint=document.getElementById('fbanco-pix-hint');
+  if(tipo==='cpf'){
+    chave.value=document.getElementById('fcpf').value.trim();
+    chave.readOnly=true;
+    chave.placeholder='Usando o CPF cadastrado';
+    hint.textContent='A chave será obtida do campo CPF do funcionário.';
+  }else{
+    chave.readOnly=false;
+    chave.placeholder=tipo==='email'?'Informe o e-mail usado como chave PIX':tipo==='telefone'?'Informe o celular com DDD (ou +55)':tipo==='aleatoria'?'Informe a chave aleatória':tipo==='qr_code'?'Cole o código PIX completo':'Escolha o tipo da chave PIX';
+    hint.textContent=tipo?'Digite a chave PIX exatamente como cadastrada no banco.':'Selecione o tipo de chave PIX.';
+  }
+}
+
+function rhFuncionarioPixTipoChange(){
+  document.getElementById('fbanco-pix').value='';
+  rhFuncionarioPixSync();
+}
+
 function rhFuncionarioMontarPayload(requireNome=false){
   const nome=document.getElementById('fnome').value.trim();
   if(requireNome && !nome) return null;
@@ -8492,6 +8516,7 @@ function rhFuncionarioMontarPayload(requireNome=false){
     banco_agencia:(document.getElementById('fbanco-agencia').value||'').trim(),
     banco_conta:(document.getElementById('fbanco-conta').value||'').trim(),
     banco_tipo_conta:(document.getElementById('fbanco-tipo').value||'').trim(),
+    banco_pix_tipo:document.getElementById('fbanco-pix-tipo').value,
     banco_pix:(document.getElementById('fbanco-pix').value||'').trim(),
     cep:document.getElementById('fcep').value,
     endereco:(document.getElementById('fend').value||'').trim(),
@@ -8700,6 +8725,8 @@ function openModalFunc(modo,id){
   _rhFuncAutoLastHash='';
   document.getElementById('fid').value='';
   ['fre','fnome','fcpf','femail','ftel','fsenha-app','fsenha-app-confirmar','fcargo','ffuncao','fcbo','fsetor','fadmissao','ftipo-contrato','fjornada','fferias-inicio','fferias-fim','fferias-obs','fposto','fescala','fescala-data-ini','fbanco-busca','fbanco-codigo','fbanco-nome','fbanco-agencia','fbanco-conta','fbanco-pix','fcep','fend','fnum-end','fcompl','fbairro','fcidade','festado','frg','forgao','fnascimento','fpis','fctps','ftitulo-eleitor','freservista','fcnh','fexame-adm','fdocs-obs','fobs'].forEach(k=>document.getElementById(k).value='');
+  document.getElementById('fbanco-pix-tipo').value='';
+  rhFuncionarioPixSync();
   document.getElementById('fbanco-tipo').value='';
   document.getElementById('fddi').value='55';
   const st=document.getElementById('fcpf-st'); if(st){st.style.display='none';st.textContent='';}
@@ -8786,7 +8813,9 @@ function preencherFormFuncionario(f,titulo='Editar funcionário'){
   document.getElementById('fbanco-agencia').value=f.banco_agencia||'';
   document.getElementById('fbanco-conta').value=f.banco_conta||'';
   document.getElementById('fbanco-tipo').value=f.banco_tipo_conta||'';
+  document.getElementById('fbanco-pix-tipo').value=f.banco_pix_tipo||'';
   document.getElementById('fbanco-pix').value=f.banco_pix||'';
+  rhFuncionarioPixSync();
   document.getElementById('fbanco-busca').value=[f.banco_codigo||'',f.banco_nome||''].filter(Boolean).join(' - ');
   document.getElementById('fcep').value=f.cep||'';
   maskCEP(document.getElementById('fcep'));
@@ -8998,6 +9027,7 @@ async function buscarFuncionarioPorCPF(){
     const d=r.dados||{};
     if(d.nome) document.getElementById('fnome').value=d.nome;
     if(d.cpf) document.getElementById('fcpf').value=d.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4');
+    rhFuncionarioPixSync();
     if(d.cep){
       document.getElementById('fcep').value=d.cep;
       maskCEP(document.getElementById('fcep'));

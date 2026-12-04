@@ -2503,6 +2503,7 @@ class Funcionario(db.Model):
     banco_conta = db.Column(db.String(40))
     banco_tipo_conta = db.Column(db.String(20))
     banco_pix = db.Column(db.String(150))
+    banco_pix_tipo = db.Column(db.String(20), default="")
     rg = db.Column(db.String(30))
     orgao_emissor = db.Column(db.String(30))
     pis = db.Column(db.String(30))
@@ -2558,6 +2559,14 @@ class Funcionario(db.Model):
             d["areas"] = json.loads(self.areas or "[]")
         except Exception:
             d["areas"] = []
+        if not d.get("banco_pix_tipo") and self.banco_pix:
+            d["banco_pix_tipo"] = {
+                "01": "telefone",
+                "02": "email",
+                "03": "cpf",
+                "04": "aleatoria",
+                "05": "qr_code",
+            }.get(_cnab240_pix_key_type(self.banco_pix), "")
         if self.data_nascimento:
             d["data_nascimento"] = self.data_nascimento.isoformat()
         # Resolve empresa_nome a partir do relacionamento para que o frontend
@@ -12590,6 +12599,7 @@ def api_funcionarios_modelo():
         "banco_conta",
         "banco_tipo_conta",
         "banco_pix",
+        "banco_pix_tipo",
         "rg",
         "orgao_emissor",
         "pis",
@@ -12636,6 +12646,7 @@ def api_funcionarios_modelo():
         "12345-6",
         "corrente",
         "joao@pix.com",
+        "email",
         "1234567",
         "SSP/SP",
         "12345678901",
@@ -12755,6 +12766,10 @@ def api_funcionarios_import():
                         row.get("banco_tipo_conta", "") or ""
                     ).strip()
                     f.banco_pix = str(row.get("banco_pix", "") or "").strip()
+                    if "banco_pix_tipo" in row:
+                        f.banco_pix_tipo = str(
+                            row.get("banco_pix_tipo", "") or ""
+                        ).strip().lower()
                     f.rg = str(row.get("rg", "") or "").strip()
                     f.orgao_emissor = str(row.get("orgao_emissor", "") or "").strip()
                     f.pis = str(row.get("pis", "") or "").strip()
@@ -12833,6 +12848,7 @@ def api_funcionarios_import():
                             row.get("banco_tipo_conta", "") or ""
                         ).strip(),
                         banco_pix=str(row.get("banco_pix", "") or "").strip(),
+                        banco_pix_tipo=str(row.get("banco_pix_tipo", "") or "").strip().lower(),
                         rg=str(row.get("rg", "") or "").strip(),
                         orgao_emissor=str(row.get("orgao_emissor", "") or "").strip(),
                         pis=str(row.get("pis", "") or "").strip(),
@@ -13785,6 +13801,9 @@ def api_criar_funcionario():
     d = request.json or {}
     if not d.get("nome"):
         return jsonify({"erro": "Nome obrigatorio"}), 400
+    banco_pix_tipo = (d.get("banco_pix_tipo") or "").strip().lower()
+    if banco_pix_tipo not in ("", "cpf", "email", "telefone", "aleatoria", "qr_code"):
+        return jsonify({"erro": "Tipo de chave PIX inválido."}), 400
     ars = [a for a in d.get("areas", []) if a in ALLOWED_AREAS]
     mat = next_func_matricula()
     f = Funcionario(
@@ -13828,6 +13847,7 @@ def api_criar_funcionario():
         banco_conta=d.get("banco_conta", "").strip(),
         banco_tipo_conta=d.get("banco_tipo_conta", "").strip(),
         banco_pix=d.get("banco_pix", "").strip(),
+        banco_pix_tipo=banco_pix_tipo,
         rg=d.get("rg", "").strip(),
         orgao_emissor=d.get("orgao_emissor", "").strip(),
         pis=d.get("pis", "").strip(),
@@ -14047,6 +14067,7 @@ def api_atualizar_funcionario(id):
         "banco_conta",
         "banco_tipo_conta",
         "banco_pix",
+        "banco_pix_tipo",
         "rg",
         "orgao_emissor",
         "pis",
@@ -14076,6 +14097,11 @@ def api_atualizar_funcionario(id):
                 setattr(f, k, norm_uf(d.get(k)))
             elif k == "banco_codigo":
                 setattr(f, k, norm_bank_code(d.get(k)))
+            elif k == "banco_pix_tipo":
+                tipo = (d.get(k) or "").strip().lower()
+                if tipo not in ("", "cpf", "email", "telefone", "aleatoria", "qr_code"):
+                    return jsonify({"erro": "Tipo de chave PIX inválido."}), 400
+                setattr(f, k, tipo)
             # BUG-FIX 9 (PUT): validar formato ISO de datas de férias antes de
             # persistir, igual ao tratamento já feito no POST.
             elif k in ("ferias_inicio", "ferias_fim"):
@@ -20746,6 +20772,7 @@ def api_app_funcionario_solicitar_alteracao():
         "banco_conta",
         "banco_tipo_conta",
         "banco_pix",
+        "banco_pix_tipo",
     }
     payload = {}
     for k, v in campos.items():
@@ -35529,7 +35556,44 @@ def _cnab240_phone_key_is_valid(digits):
     return subscriber[0] == "9" if len(subscriber) == 9 else subscriber[0] in "2-9"
 
 
-def _cnab240_pix_info(pix_key, funcionario_nome=""):
+def _cnab240_pix_info(
+    pix_key, funcionario_nome="", pix_type="", cpf=""
+):
+    pix_type = (pix_type or "").strip().lower()
+    if pix_type:
+        tipos_cnab = {
+            "cpf": "03",
+            "email": "02",
+            "telefone": "01",
+            "aleatoria": "04",
+            "qr_code": "05",
+        }
+        tipo_chave = tipos_cnab.get(pix_type)
+        if not tipo_chave:
+            raise ValueError(f"tipo de chave PIX inválido de {funcionario_nome}")
+        if pix_type == "cpf":
+            key = re.sub(r"\D", "", str(cpf or ""))
+            if len(key) != 11 or not _valida_cpf(key):
+                raise ValueError(f"cadastre um CPF válido para a chave PIX de {funcionario_nome}")
+        elif pix_type == "email":
+            key = (pix_key or "").strip().lower()
+            if "@" not in key:
+                raise ValueError(f"cadastre um e-mail válido para a chave PIX de {funcionario_nome}")
+        else:
+            key = (pix_key or "").strip()
+        if not key:
+            raise ValueError(f"informe a chave PIX de {funcionario_nome}")
+        if len(key) > 99:
+            raise ValueError("a chave PIX deve ter no máximo 99 caracteres")
+        if pix_type == "telefone" and not _cnab240_phone_key_is_valid(
+            re.sub(r"\D", "", key)
+        ):
+            raise ValueError(
+                f"chave PIX telefone inválida de {funcionario_nome}: {key}. "
+                "Informe o telefone completo com DDD."
+            )
+        return tipo_chave, key
+
     key = (pix_key or "").strip()
     if not key:
         raise ValueError("informe a chave PIX cadastrada do favorecido")
@@ -35579,7 +35643,7 @@ def _cnab240_conta_remessa(folha, empresa, data_pagamento):
         if func.empresa_id != empresa.id:
             raise ValueError(f"{func.nome} pertence a outra empresa e não pode entrar nesta remessa")
         conta_completa = bool(func.banco_codigo and func.banco_agencia and func.banco_conta and func.banco_tipo_conta)
-        if (func.banco_pix or "").strip():
+        if getattr(func, "banco_pix_tipo", "") or (func.banco_pix or "").strip():
             grupos["pix"].append((item, func))
         elif conta_completa:
             grupos["conta"].append((item, func))
@@ -35631,7 +35695,12 @@ def _cnab240_conta_remessa(folha, empresa, data_pagamento):
                     (103, 117, func.cidade, False), (118, 125, func.cep, True), (126, 127, func.estado, False),
                 ]))
             else:
-                tipo_chave, chave = _cnab240_pix_info(func.banco_pix, func.nome)
+                tipo_chave, chave = _cnab240_pix_info(
+                    func.banco_pix,
+                    func.nome,
+                    pix_type=getattr(func, "banco_pix_tipo", ""),
+                    cpf=func.cpf,
+                )
                 registros.append(_cnab240_record([
                     (1, 3, "077", True), (4, 7, lote, True), (8, 8, "3", True), (9, 13, seq_a, True),
                     (14, 14, "A", False), (15, 17, "0", True), (18, 20, "000", True),
@@ -41034,6 +41103,7 @@ with app.app_context(), _StartupSchemaLock():
             "banco_conta VARCHAR(40)",
             "banco_tipo_conta VARCHAR(20)",
             "banco_pix VARCHAR(150)",
+            "banco_pix_tipo VARCHAR(20)",
             "posto_operacional VARCHAR(150)",
             "posto_cliente_id INTEGER",
             "opta_vt BOOLEAN DEFAULT 1",
