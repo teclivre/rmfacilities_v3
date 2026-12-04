@@ -17,6 +17,20 @@ class PixCnabInfoTests(unittest.TestCase):
         key = "11987654321"
         self.assertEqual(_cnab240_pix_info(key), ("01", key))
 
+    def test_accepts_international_phone_pix_key(self):
+        key = "+5511998765432"
+        self.assertEqual(_cnab240_pix_info(key), ("01", key))
+
+    def test_rejects_invalid_phone_pix_key_with_employee_context(self):
+        with self.assertRaisesRegex(
+            ValueError, r"chave PIX telefone inválida de Funcionario Teste: 0012345678"
+        ):
+            _cnab240_pix_info("0012345678", "Funcionario Teste")
+
+    def test_classifies_unformatted_cpf_as_cpf_key(self):
+        key = "55457401391"
+        self.assertEqual(_cnab240_pix_info(key), ("03", key))
+
     def test_preserves_pix_copy_and_paste_payload(self):
         payload = "000201abcXYZ"
         self.assertEqual(_cnab240_pix_info(payload), ("05", payload))
@@ -69,6 +83,30 @@ class PixCnabInfoTests(unittest.TestCase):
         pix_record = next(record for record in records if record[7:8] == "3" and record[13:14] == "B")
         self.assertEqual(pix_record[14:17].strip(), "01")
         self.assertEqual(pix_record[127:226].rstrip(), "11987654321")
+
+    def test_unformatted_cpf_key_is_exported_as_cpf(self):
+        company = SimpleNamespace(
+            id=1, cnpj="12345678000199", agencia="12345-6", conta="123456789012-3",
+        )
+        employee = SimpleNamespace(
+            empresa_id=1, nome="Benedita Luciana", cpf="12345678901",
+            banco_pix="55457401391", banco_codigo="", banco_agencia="",
+            banco_conta="", banco_tipo_conta="",
+        )
+        payment = SimpleNamespace(id=7, funcionario_id=3, total_pagar=100.00)
+        items = SimpleNamespace(order_by=lambda _: SimpleNamespace(all=lambda: [payment]))
+        payroll = SimpleNamespace(id=9, itens=items)
+
+        with patch("app.db.session.get", return_value=employee):
+            content = _cnab240_conta_remessa(payroll, company, date(2026, 10, 10))
+
+        pix_record = next(
+            record for record in content.splitlines()
+            if record[7:8] == "3" and record[13:14] == "B"
+        )
+        self.assertEqual(pix_record[14:17].strip(), "03")
+        self.assertEqual(pix_record[127:226].rstrip(), "55457401391")
+
 
 class CnpjLookupFallbackTests(unittest.TestCase):
     def test_returns_local_supplier_when_cnpj_already_exists(self):

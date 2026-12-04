@@ -13174,13 +13174,33 @@ function fpExportar(fmt){
   window.open(url, '_blank');
 }
 
-function fpExportarCnab(){
+async function fpExportarCnab(){
   const f = FP_STATE.folhaSelecionada;
   if(!f){ toast('Selecione uma folha.','e'); return; }
   const hoje = new Date().toISOString().slice(0,10);
   const data = prompt('Data de pagamento (AAAA-MM-DD):', f.data_pagamento || hoje);
   if(!data) return;
-  window.open(`/api/folhas/${f.id}/export.cnab240?data_pagamento=${encodeURIComponent(data)}`, '_blank');
+  try{
+    const resp=await fetch(`/api/folhas/${f.id}/export.cnab240?data_pagamento=${encodeURIComponent(data)}`,{credentials:'same-origin'});
+    if(!resp.ok){
+      const erro=await resp.json().catch(()=>({}));
+      toast(erro.error||'Não foi possível gerar o CNAB240.','e');
+      return;
+    }
+    const arquivo=await resp.blob();
+    const url=URL.createObjectURL(arquivo);
+    const link=document.createElement('a');
+    const nome=resp.headers.get('Content-Disposition')?.match(/filename="?([^"]+)"?/i)?.[1];
+    link.href=url;
+    link.download=nome||'CNAB240_REMESSA.REM';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(error){
+    console.error('Falha ao gerar CNAB240:',error);
+    toast('Erro ao gerar o CNAB240. Verifique a conexão e tente novamente.','e');
+  }
 }
 
 async function fpImportarRetornoCnab(){

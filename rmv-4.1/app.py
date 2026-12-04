@@ -35505,22 +35505,45 @@ def _cnab240_pix_key_type(key):
         return "02"
     if re.fullmatch(r"\d{3}\.\d{3}\.\d{3}-\d{2}", raw):
         return "03"
-    if raw.startswith("+") or len(digits) in (10, 11):
-        return "01"
-    if len(digits) == 14:
+    if len(digits) == 11 and _valida_cpf(digits):
         return "03"
     if raw.startswith("000201"):
         return "05"
+    if raw.startswith("+") or len(digits) in (10, 11) or (
+        digits.startswith("55") and len(digits) in (12, 13)
+    ):
+        return "01"
+    if len(digits) == 14:
+        return "03"
     return "04"
 
 
-def _cnab240_pix_info(pix_key):
+def _cnab240_phone_key_is_valid(digits):
+    if len(digits) in (12, 13) and digits.startswith("55"):
+        digits = digits[2:]
+    if len(digits) not in (10, 11):
+        return False
+    ddd, subscriber = digits[:2], digits[2:]
+    if not (11 <= int(ddd) <= 99):
+        return False
+    return subscriber[0] == "9" if len(subscriber) == 9 else subscriber[0] in "2-9"
+
+
+def _cnab240_pix_info(pix_key, funcionario_nome=""):
     key = (pix_key or "").strip()
     if not key:
         raise ValueError("informe a chave PIX cadastrada do favorecido")
     if len(key) > 99:
         raise ValueError("a chave PIX deve ter no máximo 99 caracteres")
-    return _cnab240_pix_key_type(key), key
+    tipo_chave = _cnab240_pix_key_type(key)
+    digits = re.sub(r"\D", "", key)
+    if tipo_chave == "01" and not _cnab240_phone_key_is_valid(digits):
+        favorecido = f" de {funcionario_nome}" if funcionario_nome else ""
+        raise ValueError(
+            f"chave PIX telefone inválida{favorecido}: {key}. "
+            "Confira o campo Chave PIX no cadastro e informe o telefone completo com DDD."
+        )
+    return tipo_chave, key
 
 
 def _cnab240_lote_header(cnpj, empresa, agencia, conta, agencia_dv, conta_dv, lote, forma):
@@ -35608,7 +35631,7 @@ def _cnab240_conta_remessa(folha, empresa, data_pagamento):
                     (103, 117, func.cidade, False), (118, 125, func.cep, True), (126, 127, func.estado, False),
                 ]))
             else:
-                tipo_chave, chave = _cnab240_pix_info(func.banco_pix)
+                tipo_chave, chave = _cnab240_pix_info(func.banco_pix, func.nome)
                 registros.append(_cnab240_record([
                     (1, 3, "077", True), (4, 7, lote, True), (8, 8, "3", True), (9, 13, seq_a, True),
                     (14, 14, "A", False), (15, 17, "0", True), (18, 20, "000", True),
