@@ -36146,25 +36146,19 @@ def api_folhas_funcionarios_disponiveis():
     posto_filtro = (request.args.get("posto") or "").strip().lower()
     q_str = (request.args.get("q") or "").strip().lower()
     from sqlalchemy import or_ as _or_
+    from sqlalchemy import func as _func
 
-    # Rescisão: inclui demitidos; demais tipos: apenas ativos
-    if tipo_folha == "rescisao":
-        q = Funcionario.query.filter(
-            _or_(
-                Funcionario.status == "Ativo",
-                Funcionario.status.is_(None),
-                Funcionario.status == "",
-                Funcionario.status == "Demitido",
-            )
+    situacao = (request.args.get("situacao") or "").strip().lower()
+    try:
+        status_values = _folha_status_values(situacao, tipo_folha)
+    except ValueError as ex:
+        return jsonify({"erro": str(ex)}), 400
+    q = Funcionario.query
+    if status_values is not None:
+        status_normalizado = _func.lower(
+            _func.trim(_func.coalesce(Funcionario.status, ""))
         )
-    else:
-        q = Funcionario.query.filter(
-            _or_(
-                Funcionario.status == "Ativo",
-                Funcionario.status.is_(None),
-                Funcionario.status == "",
-            )
-        )
+        q = q.filter(status_normalizado.in_(status_values))
     if emp:
         q = q.filter(Funcionario.empresa_id == emp)
     ja = set()
@@ -36206,6 +36200,21 @@ def api_folhas_funcionarios_disponiveis():
             }
         )
     return jsonify(out)
+
+
+def _folha_status_values(situacao, tipo_folha=""):
+    """Statuses visíveis no seletor de funcionários da folha."""
+    ativos = ("ativo", "férias", "ferias", "")
+    inativos = ("inativo", "demitido")
+    if situacao == "todos":
+        return None
+    if situacao == "inativos":
+        return inativos
+    if situacao in ("", "ativos"):
+        if not situacao and tipo_folha == "rescisao":
+            return (*ativos, "demitido")
+        return ativos
+    raise ValueError("Situação inválida. Use ativos, inativos ou todos.")
 
 
 @app.route("/api/folhas/<int:fid>/export.xlsx", methods=["GET"])

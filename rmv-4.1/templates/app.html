@@ -1045,6 +1045,11 @@ document.addEventListener('DOMContentLoaded',()=>{
           <div class="card-header" style="flex-direction:column;align-items:stretch;gap:6px">
             <span class="card-title">Funcionários disponíveis</span>
             <input id="fp-busca-func" type="text" placeholder="Buscar por nome, RE, cargo…" oninput="fpFiltrarDisponiveis()" style="width:100%;padding:6px 8px;font-size:13px">
+            <select id="fp-situacao-func" onchange="fpCarregarDisponiveis()" style="width:100%;padding:6px 8px;font-size:13px">
+              <option value="ativos" selected>Ativos (inclui funcionários em férias)</option>
+              <option value="inativos">Inativos e demitidos</option>
+              <option value="todos">Ativos e inativos</option>
+            </select>
             <select id="fp-posto-func" onchange="fpFiltrarDisponiveis()" style="width:100%;padding:6px 8px;font-size:13px"><option value="">Todos os postos</option></select>
             <div style="font-size:11px;color:var(--text-muted)">Arraste para a folha à direita para incluir.</div>
           </div>
@@ -12988,6 +12993,8 @@ async function fpCarregarDisponiveis(){
   p.set('folha_id', f.id);
   if(f.empresa_id) p.set('empresa_id', f.empresa_id);
   if(f.tipo) p.set('tipo', f.tipo);
+  const situacao = document.getElementById('fp-situacao-func')?.value || 'ativos';
+  p.set('situacao', situacao);
   if(FP_STATE.filtroDispText) p.set('q', FP_STATE.filtroDispText);
   const r = await api('/api/folhas/disponiveis-funcionarios?'+p.toString());
   FP_STATE.disponiveis = Array.isArray(r) ? r : [];
@@ -13016,8 +13023,12 @@ function fpRenderDisponiveis(){
     return;
   }
   cont.innerHTML = lista.map(f=>{
-    const isDemitido = (f.status||'').toLowerCase()==='demitido';
-    const statusBadge = isDemitido ? '<span style="font-size:10px;background:var(--verm-cl);color:var(--verm);padding:1px 6px;border-radius:99px;font-weight:700;margin-left:4px">Demitido</span>' : '';
+    const status = (f.status||'Ativo').trim().toLowerCase();
+    const statusBadge = status==='férias'||status==='ferias'
+      ? '<span style="font-size:10px;background:var(--azul-light,rgba(0,100,220,.1));color:var(--azul);padding:1px 6px;border-radius:99px;font-weight:700;margin-left:4px">Férias · ativo</span>'
+      : (status==='demitido'||status==='inativo'
+        ? `<span style="font-size:10px;background:var(--verm-cl);color:var(--verm);padding:1px 6px;border-radius:99px;font-weight:700;margin-left:4px">${fpEsc(f.status)}</span>`
+        : '');
     return `
     <div class="fp-disp-item" data-func-id="${f.id}"
          style="border:1px solid var(--borda);border-radius:8px;padding:8px 10px;margin-bottom:6px;${editavel?'cursor:grab':'cursor:default;opacity:.7'};display:flex;align-items:center;gap:8px;background:var(--bg-card);color:var(--preto);transition:transform .12s,box-shadow .12s">
