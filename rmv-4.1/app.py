@@ -19589,28 +19589,21 @@ def _get_min_version_from_file():
     return 808 # Fallback
 
 def _app_version_policy():
-    # Agora lê direto do arquivo de versão do Android
-    versao_minima = _get_min_version_from_file()
+    versao_gerada = _get_min_version_from_file()
     
-    min_cfg = gc("app_version_minima", str(versao_minima))
+    min_cfg = gc("app_version_minima", str(versao_gerada))
     cur_cfg = gc("app_version_atual", "")
     dl_cfg = (gc("app_download_url", "") or "").strip()
 
-    versao_minima = _to_int_safe(min_cfg, versao_minima)
-    versao_atual = _to_int_safe(
-        cur_cfg if str(cur_cfg or "").strip() else os.environ.get("APP_VERSION_ATUAL", str(versao_minima)),
-        versao_minima,
+    versao_minima = max(0, _to_int_safe(min_cfg, versao_gerada))
+    valor_atual_configurado = _to_int_safe(
+        cur_cfg if str(cur_cfg or "").strip() else os.environ.get("APP_VERSION_ATUAL"),
+        versao_gerada,
     )
-    # cooldown_h definido para 36 horas conforme solicitado
-    cooldown_h = max(
-        36,
-        _to_int_safe(
-            gc("app_version_notif_cooldown_h", "36"),
-            36,
-        ),
-    )
+    versao_atual = max(versao_gerada, valor_atual_configurado, versao_minima)
+    cooldown_h = max(0, _to_int_safe(gc("app_version_notif_cooldown_h", "36"), 36))
     return {
-        "versao_minima": max(0, versao_minima),
+        "versao_minima": versao_minima,
         "versao_atual": max(0, versao_atual),
         "download_url": dl_cfg,
         "cooldown_h": cooldown_h,
@@ -19669,33 +19662,28 @@ def _app_extract_version_info(payload=None):
 
 def _app_notify_outdated_version(funcionario, pol):
     code = _to_int_safe(getattr(funcionario, "app_versao_code", None), -1)
-    if code < 0 or code >= pol["versao_minima"]:
+    versao_disponivel = max(pol["versao_minima"], pol["versao_atual"])
+    if code < 0 or code >= versao_disponivel:
         return False
 
     agora = utcnow()
-    desatualizada_desde = getattr(
-        funcionario, "app_versao_desatualizada_desde", None
-    )
-    if not desatualizada_desde or agora - desatualizada_desde < timedelta(hours=6):
-        return False
-
     ultimo = getattr(funcionario, "app_versao_notificado_em", None)
-    ultimo_code = _to_int_safe(getattr(funcionario, "app_versao_notificado_code", None), -1)
-    if ultimo and ultimo_code == code:
-        delta_h = (agora - ultimo).total_seconds() / 3600.0
-        if delta_h < float(pol["cooldown_h"]):
-            return False
+    ultimo_code = _to_int_safe(
+        getattr(funcionario, "app_versao_notificado_code", None), -1
+    )
+    if ultimo and ultimo_code == versao_disponivel:
+        return False
 
     versao_txt = (getattr(funcionario, "app_versao_nome", None) or f"build {code}").strip()
     titulo = "Atualize o aplicativo RM Facilities"
     corpo = (
         f"Sua versão ({versao_txt}) está desatualizada. "
-        f"Atualize para continuar usando o app com segurança."
+        f"A versão {versao_disponivel} já está disponível para atualização."
     )
     data_push = {
         "tipo": "app_update_required",
-        "versao_minima": pol["versao_minima"],
-        "versao_atual": pol["versao_atual"],
+        "versao_minima": str(pol["versao_minima"]),
+        "versao_atual": str(versao_disponivel),
     }
     if pol["download_url"]:
         data_push["download_url"] = pol["download_url"]
@@ -19723,7 +19711,7 @@ def _app_notify_outdated_version(funcionario, pol):
 
     if enviado:
         funcionario.app_versao_notificado_em = agora
-        funcionario.app_versao_notificado_code = code
+        funcionario.app_versao_notificado_code = versao_disponivel
     return bool(enviado)
 
 
@@ -19747,7 +19735,8 @@ def _app_track_version(funcionario, payload=None, notificar=False):
         funcionario.app_versao_atualizado_em = utcnow()
 
     code_eff = _to_int_safe(getattr(funcionario, "app_versao_code", None), -1)
-    desat = bool(code_eff >= 0 and code_eff < pol["versao_minima"])
+    versao_disponivel = max(pol["versao_minima"], pol["versao_atual"])
+    desat = bool(code_eff >= 0 and code_eff < versao_disponivel)
     desatualizada_desde = getattr(
         funcionario, "app_versao_desatualizada_desde", None
     )
@@ -29825,6 +29814,22 @@ def api_rh_extrair_competencia():
     )
 
 
+def _parse_rh_lote_selected_ids(raw):
+    if raw is None:
+        raise ValueError("Pré-visualize o PDF e selecione os funcionários destinatários.")
+    ids = set()
+    for token in raw.split(","):
+        token = token.strip()
+        if not token:
+            continue
+        if not token.isdigit():
+            raise ValueError("A seleção de funcionários contém um ID inválido.")
+        ids.add(int(token))
+    if not ids:
+        raise ValueError("Selecione ao menos um funcionário para enviar o documento.")
+    return ids
+
+
 @app.route("/api/funcionarios/holerites/upload", methods=["POST"])
 @lr
 def api_holerites_upload():
@@ -29834,6 +29839,12 @@ def api_holerites_upload():
         return jsonify({"erro": "PDF nao enviado"}), 400
     if not _upload_is_pdf(fs):
         return jsonify({"erro": "Arquivo invalido. Envie um PDF valido."}), 400
+    try:
+        selected_ids = _parse_rh_lote_selected_ids(
+            request.form.get("funcionario_ids")
+        )
+    except ValueError as exc:
+        return jsonify({"erro": str(exc)}), 400
     canal_ass = (request.form.get("canal_assinatura") or "nao").strip().lower()
     if canal_ass not in ("nao", "whatsapp", "link", "app"):
         canal_ass = "nao"
@@ -29857,6 +29868,8 @@ def api_holerites_upload():
     funcs = Funcionario.query.all()
     if not funcs:
         return jsonify({"erro": "Cadastre funcionarios antes do upload"}), 400
+    if not selected_ids.issubset({func.id for func in funcs}):
+        return jsonify({"erro": "A seleção contém funcionário não encontrado."}), 400
     reader = PdfReader(fs)
     texto_amostra = _extract_pdf_competencia_text(reader, max_pages=30)
     comp, comp_origem = _resolver_competencia_envio(
@@ -29864,6 +29877,7 @@ def api_holerites_upload():
     )
     enviados = 0
     sem_match = []
+    paginas_nao_selecionadas = []
     assinaturas_auto = 0
     sem_tel = []
     erro_ass = []
@@ -29872,6 +29886,9 @@ def api_holerites_upload():
         alvo = find_funcionario_in_text(txt, funcs)
         if not alvo:
             sem_match.append(idx)
+            continue
+        if alvo.id not in selected_ids:
+            paginas_nao_selecionadas.append(idx)
             continue
         ano = infer_doc_year(comp)
         prepare_func_doc_dirs(alvo.id, ano)
@@ -29895,8 +29912,10 @@ def api_holerites_upload():
         db.session.add(a)
         db.session.commit()
         enviados += 1
-        solicitar_ass = (canal_ass != "nao") and (
-            not ids_ass_sel or alvo.id in ids_ass_sel
+        solicitar_ass = (
+            canal_ass != "nao"
+            and alvo.id in ids_ass_sel
+            and alvo.id in selected_ids
         )
         if solicitar_ass and canal_ass == "app":
             a.ass_status = "pendente"
@@ -29945,6 +29964,7 @@ def api_holerites_upload():
             "ok": True,
             "arquivos_gerados": enviados,
             "paginas_sem_funcionario": sem_match,
+            "paginas_nao_selecionadas": paginas_nao_selecionadas,
             "assinaturas_auto": assinaturas_auto,
             "sem_telefone": sem_tel,
             "falhas_assinatura": erro_ass,
@@ -29964,6 +29984,12 @@ def api_folhas_ponto_upload():
         return jsonify({"erro": "PDF nao enviado"}), 400
     if not _upload_is_pdf(fs):
         return jsonify({"erro": "Arquivo invalido. Envie um PDF valido."}), 400
+    try:
+        selected_ids = _parse_rh_lote_selected_ids(
+            request.form.get("funcionario_ids")
+        )
+    except ValueError as exc:
+        return jsonify({"erro": str(exc)}), 400
     canal_ass = (request.form.get("canal_assinatura") or "nao").strip().lower()
     if canal_ass not in ("nao", "whatsapp", "link", "app"):
         canal_ass = "nao"
@@ -29981,6 +30007,8 @@ def api_folhas_ponto_upload():
     funcs = Funcionario.query.all()
     if not funcs:
         return jsonify({"erro": "Cadastre funcionarios antes do upload"}), 400
+    if not selected_ids.issubset({func.id for func in funcs}):
+        return jsonify({"erro": "A seleção contém funcionário não encontrado."}), 400
     reader = PdfReader(fs)
     texto_amostra = _extract_pdf_competencia_text(reader, max_pages=30)
     comp, comp_origem = _resolver_competencia_envio(
@@ -29988,6 +30016,7 @@ def api_folhas_ponto_upload():
     )
     enviados = 0
     sem_match = []
+    paginas_nao_selecionadas = []
     assinaturas_auto = 0
     sem_tel = []
     erro_ass = []
@@ -29997,6 +30026,9 @@ def api_folhas_ponto_upload():
         alvo = find_funcionario_in_text(txt, funcs)
         if not alvo:
             sem_match.append(idx)
+            continue
+        if alvo.id not in selected_ids:
+            paginas_nao_selecionadas.append(idx)
             continue
         ano = infer_doc_year(comp)
         prepare_func_doc_dirs(alvo.id, ano)
@@ -30027,8 +30059,10 @@ def api_folhas_ponto_upload():
         db.session.add(a)
         db.session.commit()
         enviados += 1
-        solicitar_ass = (canal_ass != "nao") and (
-            not ids_ass_sel or alvo.id in ids_ass_sel
+        solicitar_ass = (
+            canal_ass != "nao"
+            and alvo.id in ids_ass_sel
+            and alvo.id in selected_ids
         )
         if solicitar_ass and canal_ass == "app":
             a.ass_status = "pendente"
@@ -30077,6 +30111,7 @@ def api_folhas_ponto_upload():
             "ok": True,
             "arquivos_gerados": enviados,
             "paginas_sem_funcionario": sem_match,
+            "paginas_nao_selecionadas": paginas_nao_selecionadas,
             "assinaturas_auto": assinaturas_auto,
             "sem_telefone": sem_tel,
             "falhas_assinatura": erro_ass,
@@ -30098,6 +30133,12 @@ def api_documentos_rh_upload():
         return jsonify({"erro": "PDF nao enviado"}), 400
     if not _upload_is_pdf(fs):
         return jsonify({"erro": "Arquivo invalido. Envie um PDF valido."}), 400
+    try:
+        selected_ids = _parse_rh_lote_selected_ids(
+            request.form.get("funcionario_ids")
+        )
+    except ValueError as exc:
+        return jsonify({"erro": str(exc)}), 400
 
     canal_ass = (request.form.get("canal_assinatura") or "nao").strip().lower()
     if canal_ass not in ("nao", "whatsapp", "link", "app"):
@@ -30123,6 +30164,8 @@ def api_documentos_rh_upload():
     funcs = Funcionario.query.all()
     if not funcs:
         return jsonify({"erro": "Cadastre funcionarios antes do upload"}), 400
+    if not selected_ids.issubset({func.id for func in funcs}):
+        return jsonify({"erro": "A seleção contém funcionário não encontrado."}), 400
 
     reader = PdfReader(fs)
     texto_amostra = _extract_pdf_competencia_text(reader, max_pages=30)
@@ -30131,6 +30174,7 @@ def api_documentos_rh_upload():
     )
     enviados = 0
     sem_match = []
+    paginas_nao_selecionadas = []
     assinaturas_auto = 0
     sem_tel = []
     erro_ass = []
@@ -30140,6 +30184,9 @@ def api_documentos_rh_upload():
         alvo = find_funcionario_in_text(txt, funcs)
         if not alvo:
             sem_match.append(idx)
+            continue
+        if alvo.id not in selected_ids:
+            paginas_nao_selecionadas.append(idx)
             continue
 
         ano = infer_doc_year(comp)
@@ -30180,8 +30227,10 @@ def api_documentos_rh_upload():
         db.session.add(a)
         db.session.commit()
         enviados += 1
-        solicitar_ass = (canal_ass != "nao") and (
-            not ids_ass_sel or alvo.id in ids_ass_sel
+        solicitar_ass = (
+            canal_ass != "nao"
+            and alvo.id in ids_ass_sel
+            and alvo.id in selected_ids
         )
         if solicitar_ass and canal_ass == "app":
             a.ass_status = "pendente"
@@ -30231,6 +30280,7 @@ def api_documentos_rh_upload():
             "ok": True,
             "arquivos_gerados": enviados,
             "paginas_sem_funcionario": sem_match,
+            "paginas_nao_selecionadas": paginas_nao_selecionadas,
             "assinaturas_auto": assinaturas_auto,
             "sem_telefone": sem_tel,
             "falhas_assinatura": erro_ass,

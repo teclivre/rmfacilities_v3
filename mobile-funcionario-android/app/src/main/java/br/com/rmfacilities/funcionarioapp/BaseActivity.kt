@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
@@ -63,8 +64,6 @@ abstract class BaseActivity : AppCompatActivity() {
     }
 
     private var appUpdateDialogShown = false
-    private var appVersionCheckInProgress = false
-    private var appVersionChecked = false
     private var updateDialog: AlertDialog? = null
 
     override fun onResume() {
@@ -99,8 +98,12 @@ abstract class BaseActivity : AppCompatActivity() {
     }
 
     private fun checkAppVersionIfNeeded(session: SessionManager) {
-        if (appUpdateDialogShown || appVersionCheckInProgress || appVersionChecked) return
-        appVersionCheckInProgress = true
+        if (
+            appUpdateDialogShown ||
+            AppVersionCheckState.inProgress ||
+            AppVersionCheckState.checked
+        ) return
+        AppVersionCheckState.inProgress = true
         lifecycleScope.launch {
             try {
                 val versao = withContext(Dispatchers.IO) {
@@ -109,27 +112,43 @@ abstract class BaseActivity : AppCompatActivity() {
                 val atualizacaoDisponivel = versao.versao_atual > BuildConfig.VERSION_CODE
                 val atualizacaoObrigatoria = versao.versao_minima > 0 && BuildConfig.VERSION_CODE < versao.versao_minima
                 if (atualizacaoDisponivel || atualizacaoObrigatoria) {
-                    appUpdateDialogShown = true
-                    appVersionChecked = false
-                    if (!isFinishing && !isDestroyed) {
-                        showAppUpdateDialog(versao.download_url, atualizacaoObrigatoria)
+                    if (
+                        lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+                        !isFinishing && !isDestroyed
+                    ) {
+                        AppVersionCheckState.checked = true
+                        appUpdateDialogShown = true
+                        showAppUpdateDialog(
+                            versao.download_url,
+                            atualizacaoObrigatoria,
+                            maxOf(versao.versao_atual, versao.versao_minima),
+                        )
                     }
                 } else {
-                    appVersionChecked = true
+                    AppVersionCheckState.checked = true
                 }
-            } catch (_: Exception) {
-                // Falha na verificação de versão: revalida em próximo onResume.
+            } catch (e: Exception) {
+                TelemetryLogger.e("AppVersion", "Falha ao consultar versão disponível", e)
             } finally {
-                appVersionCheckInProgress = false
+                AppVersionCheckState.inProgress = false
             }
         }
     }
 
-    protected fun showAppUpdateDialog(downloadUrl: String?, obrigatoria: Boolean = false) {
+    protected fun showAppUpdateDialog(
+        downloadUrl: String?,
+        obrigatoria: Boolean = false,
+        versaoDisponivel: Int = 0,
+    ) {
         if (updateDialog?.isShowing == true) return
+        val mensagem = if (versaoDisponivel > 0) {
+            "Versão instalada: ${BuildConfig.VERSION_CODE}. Nova versão disponível: $versaoDisponivel."
+        } else {
+            "Há uma versão mais nova do app disponível. Deseja atualizar agora?"
+        }
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("Nova versão disponível")
-            .setMessage("Há uma versão mais nova do app disponível. Deseja atualizar agora?")
+            .setMessage(mensagem)
             .setCancelable(!obrigatoria)
             .setPositiveButton("Atualizar") { _, _ ->
                 val url = downloadUrl?.takeIf { it.isNotBlank() }

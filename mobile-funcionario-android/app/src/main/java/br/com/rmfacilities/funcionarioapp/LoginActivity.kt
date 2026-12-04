@@ -13,6 +13,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButton
@@ -38,8 +39,6 @@ class LoginActivity : AppCompatActivity() {
     private var biometricPromptShown = false
     private var silentAuthInProgress = false
     private var appUpdateDialogShown = false
-    private var appVersionCheckInProgress = false
-    private var appVersionChecked = false
     private var updateDialog: AlertDialog? = null
     private var loginImeVisible = false
 
@@ -52,8 +51,12 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private fun checkAppVersionIfNeeded() {
-        if (appUpdateDialogShown || appVersionCheckInProgress || appVersionChecked) return
-        appVersionCheckInProgress = true
+        if (
+            appUpdateDialogShown ||
+            AppVersionCheckState.inProgress ||
+            AppVersionCheckState.checked
+        ) return
+        AppVersionCheckState.inProgress = true
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val versao = api.getVersaoApp()
@@ -61,12 +64,18 @@ class LoginActivity : AppCompatActivity() {
                 val atualizacaoObrigatoria = versao.versao_minima > 0 && BuildConfig.VERSION_CODE < versao.versao_minima
                 if (atualizacaoDisponivel || atualizacaoObrigatoria) {
                     withContext(Dispatchers.Main) {
-                        appVersionChecked = false
-                        appUpdateDialogShown = true
-                        if (!isFinishing && !isDestroyed) {
+                        if (
+                            lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+                            !isFinishing && !isDestroyed
+                        ) {
+                            AppVersionCheckState.checked = true
+                            appUpdateDialogShown = true
                             val dialog = AlertDialog.Builder(this@LoginActivity)
                                 .setTitle("Nova versão disponível")
-                                .setMessage("Há uma versão mais nova do app disponível. Deseja atualizar agora?")
+                                .setMessage(
+                                    "Versão instalada: ${BuildConfig.VERSION_CODE}. " +
+                                        "Nova versão disponível: ${maxOf(versao.versao_atual, versao.versao_minima)}."
+                                )
                                 .setCancelable(!atualizacaoObrigatoria)
                                 .setPositiveButton("Atualizar") { _, _ ->
                                     val baseUrl = session.apiBaseUrl.ifBlank { BuildConfig.DEFAULT_API_BASE_URL }.trimEnd('/')
@@ -88,12 +97,12 @@ class LoginActivity : AppCompatActivity() {
                         }
                     }
                 } else {
-                    appVersionChecked = true
+                    AppVersionCheckState.checked = true
                 }
-            } catch (_: Exception) {
-                // Ignore failures here.
+            } catch (e: Exception) {
+                TelemetryLogger.e("AppVersion", "Falha ao consultar versão disponível", e)
             } finally {
-                appVersionCheckInProgress = false
+                AppVersionCheckState.inProgress = false
             }
         }
     }

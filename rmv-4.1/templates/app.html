@@ -2263,7 +2263,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             </select>
           </div>
           <div class="f"><label>Competência (ex: 04/2026)</label><input id="rh-lote-comp"></div>
-          <div class="f"><label>Funcionário específico (opcional)</label><select id="rh-lote-func"><option value="">Separar automaticamente pelo PDF</option></select></div>
+          <div class="f"><label>Funcionário específico (opcional)</label><select id="rh-lote-func" onchange="resetRHLotePreview()"><option value="">Separar automaticamente pelo PDF</option></select></div>
           <div class="f"><label>Solicitação de assinatura</label>
             <select id="rh-lote-ass">
               <option value="nao">Não solicitar assinatura</option>
@@ -2272,9 +2272,9 @@ document.addEventListener('DOMContentLoaded',()=>{
               <option value="link">Apenas gerar link</option>
             </select>
           </div>
-          <div class="f s2"><label>Arquivo PDF único (com várias páginas)</label><input type="file" id="rh-lote-arq" accept="application/pdf" onchange="autoPreencherCompetencia(this,'rh-lote-comp')"></div>
+          <div class="f s2"><label>Arquivo PDF único (com várias páginas)</label><input type="file" id="rh-lote-arq" accept="application/pdf" onchange="autoPreencherCompetencia(this,'rh-lote-comp');resetRHLotePreview()"></div>
         </div>
-        <div class="hint" style="margin-top:8px">Para holerites, envie o PDF único com várias páginas sem selecionar um funcionário: o sistema separa cada página pelo colaborador identificado. A assinatura pode ser solicitada no app, por WhatsApp ou por link.</div>
+        <div class="hint" style="margin-top:8px">Para envio em massa, faça a prévia e mantenha marcados somente os funcionários que receberão o documento; páginas dos desmarcados serão ignoradas. O PDF é separado automaticamente pelo colaborador identificado. A assinatura pode ser solicitada no app, por WhatsApp ou por link.</div>
         <div class="brow" style="justify-content:flex-start">
           <button class="btn b-gh" type="button" onclick="previewDocumentoRHLote()">Pré-visualizar destinatários</button>
           <button class="btn b-ghv" type="button" onclick="uploadDocumentoRHLote()">Enviar arquivo</button>
@@ -14271,13 +14271,13 @@ async function uploadDocumentoRHLote(){
   const comp=(document.getElementById('rh-lote-comp').value||'').trim()||_compMesAtual();
   const canalAss=document.getElementById('rh-lote-ass')?.value||'nao';
 
-  if(!funcionarioId && canalAss!=='nao'){
+  if(!funcionarioId){
     if(!_rhLotePreview || !_rhLotePreview.ready){
-      showSt('st-rh','Faça a pré-visualização para confirmar os destinatários antes de enviar.',true);
+      showSt('st-rh','Faça a pré-visualização e confirme os destinatários antes de enviar.',true);
       return;
     }
     if(!_rhLotePreview.selectedIds || !_rhLotePreview.selectedIds.length){
-      showSt('st-rh','Selecione ao menos um destinatário para solicitar assinatura.',true);
+      showSt('st-rh','Selecione ao menos um destinatário para enviar o documento.',true);
       return;
     }
   }
@@ -14287,6 +14287,9 @@ async function uploadDocumentoRHLote(){
   fd.append('competencia',comp);
   fd.append('canal_assinatura',canalAss);
   fd.append('categoria',tipo);
+  if(!funcionarioId){
+    fd.append('funcionario_ids',_rhLotePreview.selectedIds.join(','));
+  }
   const DOC_TIPO_LABEL={
     holerite:'holerite',
     holerite_adiantamento:'holerite de adiantamento de salário',
@@ -14346,6 +14349,7 @@ async function uploadDocumentoRHLote(){
   if(canalAss==='link') msg+=` Links gerados: ${assinaturasAuto}.`;
   showSt('st-rh',msg,false);
   if(d.paginas_sem_funcionario?.length) alert('Páginas sem funcionário identificado: '+d.paginas_sem_funcionario.join(', '));
+  if(d.paginas_nao_selecionadas?.length) alert('Páginas ignoradas porque o funcionário não foi selecionado: '+d.paginas_nao_selecionadas.join(', '));
   if(d.duplicadas?.length) alert('Competências já existentes (sem duplicar): '+d.duplicadas.join(', '));
   document.getElementById('rh-lote-arq').value='';
   document.getElementById('rh-lote-comp').value='';
@@ -14454,6 +14458,7 @@ async function previewDocumentoRHLote(){
     showSt('st-rh','Selecione o arquivo PDF para pré-visualizar os destinatários.',true);
     return;
   }
+  resetRHLotePreview();
   const fd=new FormData();
   fd.append('arquivo',f);
   fd.append('competencia',comp);

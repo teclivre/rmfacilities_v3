@@ -887,12 +887,18 @@ class ApiClient(private val session: SessionManager) {
             .url(url("/api/app/versao"))
             .get()
             .build()
-        return try {
-            http.newCall(req).execute().use { resp ->
-                val raw = resp.body?.string().orEmpty()
-                gson.fromJson(raw, VersaoAppResponse::class.java)
+        http.newCall(req).execute().use { resp ->
+            val raw = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) {
+                throw IOException("Falha ao consultar versão do app: HTTP ${resp.code}")
             }
-        } catch (_: Exception) { VersaoAppResponse(versao_minima = 0, versao_atual = 0) }
+            val versao = gson.fromJson(raw, VersaoAppResponse::class.java)
+                ?: throw IOException("Resposta vazia ao consultar versão do app.")
+            if (versao.versao_atual <= 0 && versao.versao_minima <= 0) {
+                throw IOException("Servidor não informou uma versão válida para o app.")
+            }
+            return versao
+        }
     }
 
     fun historicoAssinaturas(): HistoricoAssinaturasResponse {
