@@ -26774,6 +26774,11 @@ def api_rh_assinaturas_painel():
                 "ass_canal": a.ass_canal_envio or "",
                 "criado_em": (a.criado_em.isoformat() if a.criado_em else None),
                 "criado_fmt": (a.criado_em.strftime("%d/%m/%Y") if a.criado_em else ""),
+                "enviado_fmt": (
+                    a.ass_enviado_em.strftime("%d/%m/%Y %H:%M")
+                    if a.ass_enviado_em
+                    else (a.criado_em.strftime("%d/%m/%Y %H:%M") if a.criado_em else "")
+                ),
                 "ass_em": (a.ass_em.isoformat() if a.ass_em else None),
                 "ass_em_fmt": (a.ass_em.strftime("%d/%m/%Y %H:%M") if a.ass_em else ""),
                 "prazo_em": (a.ass_prazo_em.isoformat() if a.ass_prazo_em else None),
@@ -29919,6 +29924,8 @@ def api_holerites_upload():
         )
         if solicitar_ass and canal_ass == "app":
             a.ass_status = "pendente"
+            a.ass_canal_envio = "app"
+            a.ass_enviado_em = utcnow()
             db.session.commit()
             assinaturas_auto += 1
             _push_notify_funcionario(
@@ -30066,6 +30073,8 @@ def api_folhas_ponto_upload():
         )
         if solicitar_ass and canal_ass == "app":
             a.ass_status = "pendente"
+            a.ass_canal_envio = "app"
+            a.ass_enviado_em = utcnow()
             db.session.commit()
             assinaturas_auto += 1
             _push_notify_funcionario(
@@ -30234,6 +30243,8 @@ def api_documentos_rh_upload():
         )
         if solicitar_ass and canal_ass == "app":
             a.ass_status = "pendente"
+            a.ass_canal_envio = "app"
+            a.ass_enviado_em = utcnow()
             db.session.commit()
             assinaturas_auto += 1
             _push_notify_funcionario(
