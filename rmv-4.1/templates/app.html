@@ -548,7 +548,7 @@ function fatKanbanCard(i){
   const cls=enviado?'ok':(i.atrasado?'atr':(i.hoje?'hj':''));
   const badges=(enviado?'<span class="pill p-vd">Enviado</span>':(_fatKanbanEnviando.has(Number(i.id))?'<span class="pill p-az">Enviando...</span>':''))+(i.atrasado&&!enviado?` <span class="pill p-vm">Atrasado${i.data_prevista?' · '+fatEnvioEsc(i.data_prevista):''}</span>`:'')+(i.hoje&&!enviado?' <span class="pill p-lj">Hoje</span>':'')+(i.status==='erro'?' <span class="pill p-vm">Erro</span>':'');
   const nf=i.nf_numero?'NF '+fatEnvioEsc(i.nf_numero):(i.nf_anexada?'NF anexada':'NF não anexada');
-  return `<div class="fat-card ${cls}" draggable="${enviado?'false':'true'}" data-id="${i.id}"><div class="n">${fatEnvioEsc(i.cliente_nome)}</div><div class="m">${fatEnvioEsc(i.cliente_cnpj)} · ${fatEnvioEsc(i.cliente_email||'sem e-mail')}</div><div class="m">${fatEnvioEsc(i.descricao_servico||'Serviços conforme contrato')}${i.medicao_id?' · Medição #'+fatEnvioEsc(i.medicao_id):''}</div><div class="m">${nf}${i.boleto_anexado?' · Boleto anexado':''}${i.inter_codigo?' · Inter '+fatEnvioEsc(i.inter_codigo):''}</div><div class="r"><b>${brl(i.valor)}</b><span>${badges}</span></div><div class="r"><button class="btn b-az b-sm" onclick="fatEnvioAbrirNovaAba(${i.id})">Abrir faturamento</button>${enviado?'':`${i.contrato_id?`<button class="btn b-gh b-sm" onclick="fatEnvioEditarContrato(${i.cliente_id},${i.contrato_id})">Editar contrato</button>`:''}<button class="btn b-gh b-sm" onclick="fatEnvioExcluir(${i.id})">Excluir</button>`}</div></div>`;
+  return `<div class="fat-card ${cls}" draggable="${enviado?'false':'true'}" data-id="${i.id}"><div class="n">${fatEnvioEsc(i.cliente_nome)}</div><div class="m">${fatEnvioEsc(i.cliente_cnpj)} · ${fatEnvioEsc(i.cliente_email||'sem e-mail')}</div><div class="m">${fatEnvioEsc(i.descricao_servico||'Serviços conforme contrato')}${i.contrato_numero?' · Contrato '+fatEnvioEsc(i.contrato_numero):''}${i.medicao_id?' · Medição #'+fatEnvioEsc(i.medicao_id):''}</div><div class="m">${nf}${i.boleto_anexado?' · Boleto anexado':''}${i.inter_codigo?' · Inter '+fatEnvioEsc(i.inter_codigo):''}</div><div class="r"><b>${brl(i.valor)}</b><span>${badges}</span></div><div class="r"><button class="btn b-az b-sm" onclick="fatEnvioAbrirNovaAba(${i.id})">Abrir faturamento</button>${enviado?'':(i.contrato_id?`<button class="btn b-gh b-sm" onclick="fatEnvioEditarContrato(${i.cliente_id},${i.contrato_id})">Editar contrato</button>`:'')}<button class="btn b-gh b-sm" onclick="fatEnvioExcluir(${i.id})">Excluir</button></div></div>`;
 }
 function fatKanbanRender(){
   ['pendente','hoje','enviar'].forEach(e=>{
@@ -585,7 +585,7 @@ async function fatEnvioEditarContrato(clienteId,contratoId){
 }
 async function fatEnvioExcluir(id){
   const item=_fatKanbanItens.find(i=>Number(i.id)===id);
-  if(!confirm('Excluir o faturamento de '+(item?.cliente_nome||'este cliente')+' desta competência? Ele não será enviado.'))return;
+  if(!confirm('Excluir o faturamento de '+(item?.cliente_nome||'este cliente')+' desta competência?'+(item?.status==='enviado'?' Ele já foi enviado; o boleto, se registrado no Banco Inter, não será cancelado automaticamente.':' Ele não será enviado.')))return;
   const r=await api('/api/cobranca/faturamento/'+id+'/excluir','POST',{});
   if(r?.erro){fatEnvioStatus(r.erro);return;}
   fatEnvioStatus('Faturamento excluído.',true);fatEnvioCarregar();
@@ -649,6 +649,7 @@ async function fatDetalheCarregar(id){
   document.getElementById('fat-det-cnpj').value=i.cliente_cnpj||'';
   document.getElementById('fat-det-comp').value=i.competencia||'';
   document.getElementById('fat-det-data').value=i.data_prevista||'';
+  document.getElementById('fat-det-venc').value=i.data_vencimento||i.data_prevista||'';
   document.getElementById('fat-det-email').value=i.cliente_email||'';
   document.getElementById('fat-det-telefone').value=i.cliente_telefone||'';
   document.getElementById('fat-det-endereco').value=i.cliente_endereco||'';
@@ -685,7 +686,7 @@ async function fatDetalheCarregar(id){
   document.getElementById('fat-det-cancelar').style.display=i.inter_codigo&&i.status!=='cancelado'?'inline-flex':'none';
   fatDetalheAtualizarLiquido();
 }
-function fatDetalheDados(){return {empresa_id:parseInt(document.getElementById('fat-det-empresa').value||'0',10)||null,cliente_nome:document.getElementById('fat-det-nome').value.trim(),cliente_cnpj:document.getElementById('fat-det-cnpj').value.trim(),competencia:document.getElementById('fat-det-comp').value,data_prevista:document.getElementById('fat-det-data').value,cliente_email:document.getElementById('fat-det-email').value.trim(),cliente_telefone:document.getElementById('fat-det-telefone').value.trim(),cliente_endereco:document.getElementById('fat-det-endereco').value.trim(),cliente_bairro:document.getElementById('fat-det-bairro').value.trim(),cliente_cidade:document.getElementById('fat-det-cidade').value.trim(),cliente_estado:document.getElementById('fat-det-estado').value.trim().toUpperCase(),cliente_cep:document.getElementById('fat-det-cep').value.trim(),valor:parseFloat(document.getElementById('fat-det-valor').value||0),desconto:parseFloat(document.getElementById('fat-det-desconto').value||0),descricao_servico:document.getElementById('fat-det-descricao').value.trim(),observacoes:document.getElementById('fat-det-obs').value.trim()};}
+function fatDetalheDados(){return {empresa_id:parseInt(document.getElementById('fat-det-empresa').value||'0',10)||null,cliente_nome:document.getElementById('fat-det-nome').value.trim(),cliente_cnpj:document.getElementById('fat-det-cnpj').value.trim(),competencia:document.getElementById('fat-det-comp').value,data_prevista:document.getElementById('fat-det-data').value,data_vencimento:document.getElementById('fat-det-venc').value,cliente_email:document.getElementById('fat-det-email').value.trim(),cliente_telefone:document.getElementById('fat-det-telefone').value.trim(),cliente_endereco:document.getElementById('fat-det-endereco').value.trim(),cliente_bairro:document.getElementById('fat-det-bairro').value.trim(),cliente_cidade:document.getElementById('fat-det-cidade').value.trim(),cliente_estado:document.getElementById('fat-det-estado').value.trim().toUpperCase(),cliente_cep:document.getElementById('fat-det-cep').value.trim(),valor:parseFloat(document.getElementById('fat-det-valor').value||0),desconto:parseFloat(document.getElementById('fat-det-desconto').value||0),descricao_servico:document.getElementById('fat-det-descricao').value.trim(),observacoes:document.getElementById('fat-det-obs').value.trim()};}
 async function fatDetalheSalvar(){const r=await api('/api/cobranca/faturamento/'+_fatDetalheId,'PUT',fatDetalheDados());if(r?.erro){fatDetalheStatus(r.erro);return false;}fatDetalheStatus('Alterações salvas.',true);return true;}
 async function fatDetalheAnexar(tipo,atualizar=true){const el=document.getElementById('fat-det-'+tipo),file=el?.files?.[0];if(!file){fatDetalheStatus(tipo==='nf'?'Selecione a NF em PDF ou XML.':'Selecione o boleto em PDF.');return false;}const fd=new FormData();fd.append('arquivo',file);try{const resp=await fetch('/api/cobranca/faturamento/'+_fatDetalheId+'/'+tipo,{method:'POST',body:fd,credentials:'same-origin'});const r=await resp.json();if(!resp.ok||r?.erro){fatDetalheStatus(r?.erro||'Não foi possível anexar o arquivo.');return false;}el.value='';if(atualizar){await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus(tipo==='nf'?'NF anexada com sucesso.':'Boleto anexado com sucesso.',true);fatEnvioCarregar();}return true;}catch(e){fatDetalheStatus('Não foi possível enviar o arquivo. Verifique a conexão e tente novamente.');return false;}}
 async function fatDetalheAnexarNF(){if(await fatDetalheSalvar())return fatDetalheAnexar('nf');}
@@ -1714,7 +1715,8 @@ document.addEventListener('DOMContentLoaded',()=>{
         </div>
         <div class="g3">
           <div class="f"><label>Competência</label><input id="fat-det-comp" type="month"></div>
-          <div class="f"><label>Data prevista / vencimento</label><input id="fat-det-data" type="date"></div>
+          <div class="f"><label>Data de faturamento</label><input id="fat-det-data" type="date"></div>
+          <div class="f"><label>Vencimento do boleto</label><input id="fat-det-venc" type="date"></div>
           <div class="f"><label>Valor bruto</label><input id="fat-det-valor" type="number" min="0" step="0.01"></div>
           <div class="f"><label>Desconto</label><input id="fat-det-desconto" type="number" min="0" step="0.01" value="0"></div>
           <div class="f"><label>Valor líquido</label><input id="fat-det-liquido" readonly></div>
@@ -5195,8 +5197,22 @@ document.addEventListener('DOMContentLoaded',()=>{
           <input type="number" id="mdia-fat" min="1" max="31" placeholder="1" oninput="calcVencimentoContrato()">
         </div>
         <div class="f">
+          <label>Forma de vencimento do boleto</label>
+          <select id="mtipo-venc" onchange="toggleTipoVencimento()">
+            <option value="dias">Dias após o faturamento (D+)</option>
+            <option value="dia">Dia fixo do mês (1 a 31)</option>
+          </select>
+        </div>
+      </div>
+      <div class="g2">
+        <div class="f" id="mf-dias-venc">
           <label>Dias para vencimento (D+)</label>
           <input type="number" id="mdias-fat" min="0" placeholder="21" oninput="calcVencimentoContrato()">
+        </div>
+        <div class="f" id="mf-dia-venc" style="display:none">
+          <label>Dia do vencimento</label>
+          <select id="mdia-venc" onchange="calcVencimentoContrato()"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option><option value="27">27</option><option value="28">28</option><option value="29">29</option><option value="30">30</option><option value="31">31</option></select>
+          <div style="font-size:11px;color:var(--text-muted)">Se o dia já tiver passado na data do faturamento, vence no mês seguinte.</div>
         </div>
       </div>
       <div id="prev-vencimento" style="font-size:12px;color:var(--azul);margin:-6px 0 6px 2px;display:none"></div>
@@ -7679,7 +7695,7 @@ async function renderContratosCli(){
       <td style="font-size:11px">${ct.numero||'—'}</td>
       <td style="font-size:12px">${Math.max(0,parseInt(ct.qtd_funcionarios_posto||0,10)||0)}</td>
       <td style="font-size:11px">Limpeza ${brl(ct.limpeza||0)} · Jardinagem ${brl(ct.jardinagem||0)} · Portaria ${brl(ct.portaria||0)} · Mat/Equip/Loc ${brl(ct.materiais_equip_locacao||0)}<br><strong style="color:var(--verde)">Total: ${brl(total)}</strong></td>
-      <td style="font-size:11px">${ct.dia_faturamento?'Fat. dia '+ct.dia_faturamento+(ct.dias_faturamento?' · Vence +'+ct.dias_faturamento+'d':''):'—'}</td>
+      <td style="font-size:11px">${ct.dia_faturamento?'Fat. dia '+ct.dia_faturamento+(ct.tipo_vencimento==='dia'?' · Vence dia '+(ct.dia_vencimento||1):(ct.dias_faturamento?' · Vence +'+ct.dias_faturamento+'d':'')):'—'}</td>
       <td style="font-size:11px">${ct.dt_vencimento||'—'}</td>
       <td><span class="pill ${pc}">${ct.status||'Ativo'}</span></td>
       <td><div class="tac">
@@ -7884,17 +7900,28 @@ async function closeModal(t,force=false){
   if(MODAL_FORM_IDS.includes(t)) setModalClean(t);
 }
 
+function toggleTipoVencimento(){
+  const fixo=document.getElementById('mtipo-venc').value==='dia';
+  document.getElementById('mf-dias-venc').style.display=fixo?'none':'';
+  document.getElementById('mf-dia-venc').style.display=fixo?'':'none';
+  calcVencimentoContrato();
+}
+
 function calcVencimentoContrato(){
   const dia=parseInt(document.getElementById('mdia-fat').value)||0;
-  const dias=parseInt(document.getElementById('mdias-fat').value)||0;
   const prev=document.getElementById('prev-vencimento');
+  if(document.getElementById('mtipo-venc').value==='dia'){
+    const dv=parseInt(document.getElementById('mdia-venc').value)||1;
+    prev.textContent=dia>0&&dv<dia?`Vencimento: dia ${dv} do mês seguinte (faturamento dia ${dia})`:`Vencimento: dia ${dv}${dia>0?` (faturamento dia ${dia})`:''}`;
+    prev.style.display='block';
+    return;
+  }
+  const dias=parseInt(document.getElementById('mdias-fat').value)||0;
   if(dia>0&&dias>0){
-    // compute: starting from billing day, add "dias" days
-    const base=new Date(2000,0,dia); // use a fixed month for day arithmetic
+    const base=new Date(2000,0,dia);
     base.setDate(base.getDate()+dias);
     const diaVenc=base.getDate();
-    const mesesApos=base.getMonth(); // 0=same month, 1=next month
-    const label=mesesApos>0?`dia ${diaVenc} do mês seguinte`:`dia ${diaVenc}`;
+    const label=base.getMonth()>0?`dia ${diaVenc} do mês seguinte`:`dia ${diaVenc}`;
     prev.textContent=`Vencimento: ${label} (faturamento dia ${dia} + ${dias} dias)`;
     prev.style.display='block';
   } else { prev.style.display='none'; }
@@ -7952,6 +7979,9 @@ function openModalContrato(clienteId, contratoId){
   document.getElementById('mmel').value='0';
   document.getElementById('mdia-fat').value='';
   document.getElementById('mdias-fat').value='';
+  document.getElementById('mtipo-venc').value='dias';
+  document.getElementById('mdia-venc').value='1';
+  toggleTipoVencimento();
   document.getElementById('mct-obs').value='';
   document.getElementById('mct-emails-fat').value='';
   document.getElementById('mct-status').value='Ativo';
@@ -7978,6 +8008,9 @@ function openModalContrato(clienteId, contratoId){
       document.getElementById('mmel').value=ct.materiais_equip_locacao||0;
       document.getElementById('mdia-fat').value=ct.dia_faturamento||'';
       document.getElementById('mdias-fat').value=ct.dias_faturamento||'';
+      document.getElementById('mtipo-venc').value=ct.tipo_vencimento||'dias';
+      document.getElementById('mdia-venc').value=String(ct.dia_vencimento||1);
+      toggleTipoVencimento();
       document.getElementById('mct-obs').value=ct.obs||'';
       document.getElementById('mct-emails-fat').value=ct.emails_faturamento||'';
       calcVencimentoContrato();
@@ -8014,6 +8047,8 @@ async function salvarContratoCliente(){
     materiais_equip_locacao:numBR(document.getElementById('mmel').value),
     dia_faturamento:parseInt(document.getElementById('mdia-fat').value)||1,
     dias_faturamento:parseInt(document.getElementById('mdias-fat').value)||30,
+    tipo_vencimento:document.getElementById('mtipo-venc').value,
+    dia_vencimento:parseInt(document.getElementById('mdia-venc').value)||1,
     emails_faturamento:(document.getElementById('mct-emails-fat').value||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).join('; '),
     obs:document.getElementById('mct-obs').value||''
   };

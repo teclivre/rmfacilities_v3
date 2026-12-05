@@ -47,6 +47,7 @@ import logging
 import sqlite3
 import unicodedata
 import os, json, hashlib, hmac, secrets
+import calendar
 from datetime import datetime, timedelta, date
 from zoneinfo import ZoneInfo
 from ponto_module import (
@@ -1452,6 +1453,39 @@ def _faturamento_previsao(cliente, contrato=None):
     return hoje.replace(day=min(dia, ultimo_dia)).isoformat()
 
 
+def _faturamento_vencimento(data_prevista, contrato=None):
+    """Calcula o vencimento do boleto: dia fixo do mês (passando para o mês seguinte se já
+    passou) ou D+ dias após a data de faturamento."""
+    try:
+        base = date.fromisoformat(data_prevista)
+    except (TypeError, ValueError):
+        return data_prevista or ""
+    if contrato is not None and (getattr(contrato, "tipo_vencimento", "") or "dias") == "dia":
+        dia = max(1, min(31, int(getattr(contrato, "dia_vencimento", 0) or 0) or 1))
+        ano, mes = base.year, base.month
+        for _ in range(2):
+            ultimo = calendar.monthrange(ano, mes)[1]
+            alvo = date(ano, mes, min(dia, ultimo))
+            if alvo >= base:
+                return alvo.isoformat()
+            ano, mes = (ano + 1, 1) if mes == 12 else (ano, mes + 1)
+        return alvo.isoformat()
+    dias = getattr(contrato, "dias_faturamento", None)
+    dias = 0 if dias is None else max(0, int(dias))
+    return (base + timedelta(days=dias)).isoformat() if contrato is not None else base.isoformat()
+
+
+def _fat_venc(item):
+    return item.data_vencimento or item.data_prevista
+
+
+def _fat_valor_boleto(item):
+    liquido = round(max(0, (item.valor or 0) - (item.desconto or 0)), 2)
+    if item.nf_caminho and (item.nf_valor or 0) > 0:
+        return round(float(item.nf_valor), 2)
+    return liquido
+
+
 def _faturamento_emails_destino(cliente, contrato=None):
     contrato_emails = (getattr(contrato, "emails_faturamento", "") or "").strip()
     return contrato_emails or ((cliente.email if cliente else "") or "").strip()
@@ -1467,7 +1501,7 @@ def _faturamento_item_cliente(cliente, contrato=None, competencia=None, data_pre
         cliente_nome=(cliente.nome if cliente else "").strip(),
         cliente_cnpj=norm_doc(cliente.cnpj if cliente else ""),
         cliente_email=_faturamento_emails_destino(cliente, contrato),
-        cliente_telefone=(cliente.telefone if cliente else "").strip(),
+        cliente_telefone=((cliente.telefone if cliente else "") or "").strip(),
         cliente_endereco=", ".join(
             filter(
                 None,
@@ -1484,6 +1518,7 @@ def _faturamento_item_cliente(cliente, contrato=None, competencia=None, data_pre
         cliente_cep=cliente.cep if cliente else "",
         competencia=competencia,
         data_prevista=data_prevista,
+        data_vencimento=_faturamento_vencimento(data_prevista, contrato),
         valor=_faturamento_valor_cliente(cliente, contrato),
         descricao_servico="Serviços conforme contrato",
     )
@@ -1501,18 +1536,23 @@ def api_cobranca_faturamento():
     itens = FaturamentoEnvio.query.filter_by(competencia=competencia).all()
     ativos = Cliente.query.filter_by(status="Ativo").all()
     contratos = Contrato.query.filter_by(status="Ativo").all()
-    contrato_por_cliente = {}
+    contratos_do_cliente = {}
     for contrato in contratos:
-        contrato_por_cliente.setdefault(contrato.cliente_id, contrato)
-    existentes = {i.cliente_id for i in itens if i.cliente_id and i.status in ("enviado", "processando")}
+        contratos_do_cliente.setdefault(contrato.cliente_id, []).append(contrato)
+    existentes = {(i.cliente_id, i.contrato_id) for i in itens if i.cliente_id}
+    clientes_com_item = {i.cliente_id for i in itens if i.cliente_id}
     for cliente in ativos:
-        if cliente.id in existentes:
-            continue
-        contrato = contrato_por_cliente.get(cliente.id)
-        item = _faturamento_item_cliente(cliente, contrato, competencia)
-        if not FaturamentoEnvio.query.filter_by(cliente_id=cliente.id, competencia=competencia).first():
+        alvos = contratos_do_cliente.get(cliente.id) or [None]
+        for contrato in alvos:
+            chave = (cliente.id, contrato.id if contrato else None)
+            if chave in existentes:
+                continue
+            if contrato is None and cliente.id in clientes_com_item:
+                continue
+            item = _faturamento_item_cliente(cliente, contrato, competencia)
             db.session.add(item)
             itens.append(item)
+            existentes.add(chave)
     contratos_por_id = {c.id: c for c in contratos}
     clientes_por_id = {c.id: c for c in ativos}
     for item in itens:
@@ -1526,6 +1566,8 @@ def api_cobranca_faturamento():
             and (item.cliente_email or "").strip() in ("", (cliente.email or "").strip() if cliente else "")
         ):
             item.cliente_email = emails
+        if contrato and not item.data_vencimento and item.status in ("pendente", "erro"):
+            item.data_vencimento = _faturamento_vencimento(item.data_prevista, contrato)
     db.session.commit()
     out = []
     for item in sorted(itens, key=lambda x: (x.data_prevista or "9999", (x.cliente_nome or "").lower())):
@@ -1545,6 +1587,8 @@ def api_cobranca_faturamento():
         d = item.to_dict()
         d["atrasado"] = bool(item.status != "enviado" and item.data_prevista and item.data_prevista < hoje)
         d["hoje"] = item.data_prevista == hoje
+        ct_item = contratos_por_id.get(item.contrato_id)
+        d["contrato_numero"] = (ct_item.numero or f"#{ct_item.id}") if ct_item else ""
         out.append(d)
     return jsonify({"ok": True, "competencia": competencia, "hoje": hoje, "itens": out})
 
@@ -1876,7 +1920,12 @@ def _extrair_nf_metadata(path, nome_arquivo=""):
             resultado["nf_serie"] = valores.get("serie", "")
             resultado["nf_data_emissao"] = (valores.get("dhEmi", "") or valores.get("dEmi", ""))[:10]
             resultado["nf_chave"] = "".join(ch for ch in valores.get("chNFe", "") if ch.isdigit())
-            resultado["nf_valor"] = _to_float_safe(valores.get("vNF"), 0) or 0
+            resultado["nf_valor"] = (
+                _to_float_safe(valores.get("vLiq"), 0)
+                or _to_float_safe(valores.get("ValorLiquidoNfse"), 0)
+                or _to_float_safe(valores.get("vNF"), 0)
+                or 0
+            )
             return resultado
         except Exception:
             pass
@@ -1884,7 +1933,9 @@ def _extrair_nf_metadata(path, nome_arquivo=""):
     numero = re.search(r"(?:n[úu]mero|n[ºo]|NF-e)\s*[:#-]?\s*(\d{1,12})", texto, re.I)
     serie = re.search(r"s[ée]rie\s*[:#-]?\s*(\d{1,6})", texto, re.I)
     data = re.search(r"(?:data\s*de\s*emiss[aã]o|emiss[aã]o)\s*[:#-]?\s*(\d{2}/\d{2}/\d{4}|\d{4}-\d{2}-\d{2})", texto, re.I)
-    valor = re.search(r"(?:valor\s*total\s*da\s*nota|valor\s*total|vNF)\s*[:R$\s]*([\d.,]+)", texto, re.I)
+    valor = re.search(r"valor\s*l[ií]quido(?:\s*d[ae]\s*(?:nota|nfs-?e))?\s*[:R$\s]*([\d.,]+)", texto, re.I) or re.search(
+        r"(?:valor\s*total\s*da\s*nota|valor\s*total|vNF)\s*[:R$\s]*([\d.,]+)", texto, re.I
+    )
     if chave:
         resultado["nf_chave"] = chave.group(0)
     if numero:
@@ -1992,7 +2043,7 @@ def _faturamento_obter_medicao(item, cliente):
             empresa_id=item.empresa_id or (cliente.empresa_id if cliente else None),
             mes_ref=item.competencia,
             dt_emissao=localnow().date().isoformat(),
-            dt_vencimento=item.data_prevista,
+            dt_vencimento=_fat_venc(item),
             valor_bruto=item.valor,
             desconto=item.desconto,
             servicos=json.dumps(servicos_med, ensure_ascii=False),
@@ -2055,6 +2106,7 @@ def api_cobranca_faturamento_enviar(id):
         return jsonify({"erro": "O valor deve ser igual ou superior a R$ 2,50."}), 400
     if not item.data_prevista:
         return jsonify({"erro": "Informe a data de faturamento."}), 400
+    valor_boleto = _fat_valor_boleto(item)
     if item.status == "enviado" and not d.get("reenviar"):
         return jsonify({"erro": "Este faturamento já foi enviado."}), 409
 
@@ -2065,6 +2117,8 @@ def api_cobranca_faturamento_enviar(id):
         medicao = _faturamento_obter_medicao(item, cliente)
     except ValueError as ex:
         return jsonify({"erro": str(ex)}), 409
+    if medicao.dt_vencimento != _fat_venc(item):
+        medicao.dt_vencimento = _fat_venc(item)
     item.status = "processando"
     db.session.commit()
 
@@ -2081,7 +2135,6 @@ def api_cobranca_faturamento_enviar(id):
     empresa_id = item.empresa_id or (cliente.empresa_id if cliente else None)
     if (
         abs(total_medicao - valor_liquido) > 0.01
-        or medicao.dt_vencimento != item.data_prevista
         or only_digits(medicao.cliente_cnpj or "") != only_digits(item.cliente_cnpj or "")
         or medicao.empresa_id != empresa_id
     ):
@@ -2140,8 +2193,8 @@ def api_cobranca_faturamento_enviar(id):
                     "/cobranca/v3/cobrancas",
                     {
                         "seuNumero": str(medicao.numero)[:15],
-                        "valorNominal": valor_liquido,
-                        "dataVencimento": item.data_prevista,
+                        "valorNominal": valor_boleto,
+                        "dataVencimento": _fat_venc(item),
                         "pagador": pagador,
                         "formasRecebimento": ["BOLETO", "PIX"],
                     },
@@ -2219,7 +2272,8 @@ def api_cobranca_faturamento_enviar(id):
             f"Segue o faturamento referente à competência {item.competencia}.\n"
             f"Valor bruto: R$ {item.valor:.2f}\n"
             f"Desconto: R$ {item.desconto:.2f}\n"
-            f"Valor a pagar: R$ {valor_liquido:.2f}\n\n"
+            f"Valor a pagar: R$ {valor_boleto:.2f}\n"
+            f"Vencimento: {(_fat_venc(item) or '')[8:10]}/{(_fat_venc(item) or '')[5:7]}/{(_fat_venc(item) or '')[0:4]}\n\n"
             f"Anexamos {lista_docs}.\n\n"
             f"Acesse todos os documentos pelo link: {_fat_docs_link(item)}\n\n"
             f"{item.observacoes or ''}\n\n"
@@ -2244,7 +2298,7 @@ def api_cobranca_faturamento_enviar(id):
         if item.cliente_telefone:
             mensagem = (
                 f"Olá, {item.cliente_nome}! Segue o faturamento {medicao.numero} "
-                f"da competência {item.competencia}, no valor de R$ {valor_liquido:.2f}. "
+                f"da competência {item.competencia}, no valor de R$ {valor_boleto:.2f}. "
                 f"Estou enviando {lista_docs} em anexo.\n"
                 f"Todos os documentos: {_fat_docs_link(item)}"
             )
@@ -2342,9 +2396,9 @@ def api_cobranca_faturamento_detalhe(id):
 @lr
 def api_cobranca_faturamento_excluir(id):
     item = db.get_or_404(FaturamentoEnvio, id)
-    if item.status in ("enviado", "processando"):
-        return jsonify({"erro": "Faturamento já enviado ou em envio não pode ser excluído."}), 409
-    if item.inter_codigo and item.inter_status != "CANCELADO":
+    if item.status == "processando":
+        return jsonify({"erro": "Faturamento em envio não pode ser excluído."}), 409
+    if item.status != "enviado" and item.inter_codigo and item.inter_status != "CANCELADO":
         return jsonify({"erro": "Cancele o boleto no Banco Inter antes de excluir este faturamento."}), 409
     # Mantém o registro para o faturamento automático da competência não recriá-lo.
     item.status = "excluido"
@@ -2390,9 +2444,9 @@ def faturamento_documentos_publico(token):
 
     empresa = db.session.get(Empresa, item.empresa_id) if item.empresa_id else None
     empresa_nome = escape((empresa.nome if empresa else "") or "RM Facilities")
-    valor_liquido = max(0, (item.valor or 0) - (item.desconto or 0))
+    valor_liquido = _fat_valor_boleto(item)
     valor_fmt = f"R$ {valor_liquido:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    venc = item.data_prevista or ""
+    venc = _fat_venc(item) or ""
     if len(venc) == 10:
         venc = f"{venc[8:10]}/{venc[5:7]}/{venc[0:4]}"
     comp = item.competencia or ""
@@ -2501,7 +2555,7 @@ def api_cobranca_faturamento_editar(id):
             or novo_desconto != item.desconto
             or only_digits(novo_cnpj or "") != only_digits(item.cliente_cnpj or "")
             or nova_empresa != empresa_inter
-            or ("data_prevista" in d and d["data_prevista"] != item.data_prevista)
+            or ("data_vencimento" in d and (d["data_vencimento"] or item.data_prevista) != _fat_venc(item))
         ):
             return jsonify({"erro": "O boleto já foi registrado no Inter. Cancele-o antes de alterar valor, vencimento, CPF/CNPJ ou empresa."}), 409
     desconto_alterado = novo_desconto != item.desconto
@@ -2515,6 +2569,7 @@ def api_cobranca_faturamento_editar(id):
         "descricao_servico",
         "observacoes",
         "data_prevista",
+        "data_vencimento",
         "competencia",
     ):
         if campo in d:
@@ -2624,8 +2679,8 @@ def api_cobranca_cnab400_remessa():
         _cnab400_set(record, 63, 65, "001")
         _cnab400_set(record, 109, 110, "01")
         _cnab400_set(record, 111, 120, item.medicao_id or item.id)
-        _cnab400_set(record, 121, 126, _cnab400_date(item.data_prevista))
-        _cnab400_set(record, 127, 139, _cnab400_num(max(0, item.valor - item.desconto), 13, 2))
+        _cnab400_set(record, 121, 126, _cnab400_date(_fat_venc(item)))
+        _cnab400_set(record, 127, 139, _cnab400_num(_fat_valor_boleto(item), 13, 2))
         _cnab400_set(record, 140, 141, "60")
         _cnab400_set(record, 148, 149, "01")
         _cnab400_set(record, 150, 150, "N")
@@ -2633,7 +2688,7 @@ def api_cobranca_cnab400_remessa():
         if item.desconto > 0:
             _cnab400_set(record, 184, 184, "1")
             _cnab400_set(record, 185, 197, _cnab400_num(item.desconto, 13, 2))
-            _cnab400_set(record, 202, 207, _cnab400_date(item.data_prevista))
+            _cnab400_set(record, 202, 207, _cnab400_date(_fat_venc(item)))
         _cnab400_set(record, 221, 222, "02")
         _cnab400_set(record, 223, 236, only_digits(item.cliente_cnpj).zfill(14))
         _cnab400_set(record, 237, 276, item.cliente_nome)
@@ -3056,6 +3111,8 @@ class Contrato(db.Model):
     ultimo_reajuste_em = db.Column(db.String(10))
     obs = db.Column(db.Text, default="")
     emails_faturamento = db.Column(db.Text, default="")
+    tipo_vencimento = db.Column(db.String(10), default="dias")
+    dia_vencimento = db.Column(db.Integer, default=0)
     criado_em = db.Column(db.DateTime, default=utcnow)
 
     def to_dict(self):
@@ -4203,6 +4260,7 @@ class FaturamentoEnvio(db.Model):
     cliente_cep = db.Column(db.String(10), default="")
     competencia = db.Column(db.String(7), nullable=False, default="")
     data_prevista = db.Column(db.String(10), nullable=False, default="")
+    data_vencimento = db.Column(db.String(10), default="")
     data_envio = db.Column(db.DateTime)
     valor = db.Column(db.Float, nullable=False, default=0)
     desconto = db.Column(db.Float, nullable=False, default=0)
@@ -4227,6 +4285,7 @@ class FaturamentoEnvio(db.Model):
         d = {c.name: getattr(self, c.name) for c in self.__table__.columns}
         d["data_envio"] = self.data_envio.strftime("%d/%m/%Y %H:%M") if self.data_envio else ""
         d["criado_em"] = self.criado_em.strftime("%d/%m/%Y %H:%M") if self.criado_em else ""
+        d["data_vencimento"] = self.data_vencimento or self.data_prevista
         d["nf_anexada"] = bool(self.nf_caminho)
         d["boleto_anexado"] = bool(self.boleto_caminho)
         return d
@@ -41875,6 +41934,7 @@ with app.app_context(), _StartupSchemaLock():
             'boleto_caminho VARCHAR(500) DEFAULT ""',
             'descricao_servico VARCHAR(500) DEFAULT "Serviços conforme contrato"',
             'observacoes TEXT DEFAULT ""',
+            'data_vencimento VARCHAR(10) DEFAULT ""',
         ],
     )
     ensure_cols(
@@ -42039,7 +42099,14 @@ with app.app_context(), _StartupSchemaLock():
             "empresa_id INTEGER",
         ],
     )
-    ensure_cols("contrato", ["emails_faturamento TEXT DEFAULT ''"])
+    ensure_cols(
+        "contrato",
+        [
+            "emails_faturamento TEXT DEFAULT ''",
+            "tipo_vencimento VARCHAR(10) DEFAULT 'dias'",
+            "dia_vencimento INTEGER DEFAULT 0",
+        ],
+    )
     ensure_cols(
         "cliente",
         [

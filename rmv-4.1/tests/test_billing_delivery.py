@@ -255,6 +255,21 @@ class BillingDeliveryTests(unittest.TestCase):
         self.assertEqual(json.loads(added[0].servicos)[0]["vtot"], 100)
         self.assertEqual(added[0].desconto, 10)
 
+    def test_due_date_fixed_day_rolls_to_next_month_and_days_mode_adds_days(self):
+        fixo = SimpleNamespace(tipo_vencimento="dia", dia_vencimento=10, dias_faturamento=30)
+        self.assertEqual(app_module._faturamento_vencimento("2026-12-05", fixo), "2026-12-10")
+        self.assertEqual(app_module._faturamento_vencimento("2026-12-20", fixo), "2027-01-10")
+        fim = SimpleNamespace(tipo_vencimento="dia", dia_vencimento=31, dias_faturamento=0)
+        self.assertEqual(app_module._faturamento_vencimento("2027-02-05", fim), "2027-02-28")
+        dias = SimpleNamespace(tipo_vencimento="dias", dia_vencimento=0, dias_faturamento=21)
+        self.assertEqual(app_module._faturamento_vencimento("2026-12-05", dias), "2026-12-26")
+
+    def test_boleto_value_uses_nf_value_when_attached_else_full_measurement(self):
+        item = SimpleNamespace(valor=1000.0, desconto=0.0, nf_caminho="", nf_valor=0)
+        self.assertEqual(app_module._fat_valor_boleto(item), 1000.0)
+        item.nf_caminho, item.nf_valor = "x.pdf", 870.5
+        self.assertEqual(app_module._fat_valor_boleto(item), 870.5)
+
     def test_registered_inter_boleto_prevents_changing_its_amount(self):
         item = app_module.FaturamentoEnvio(
             id=1, valor=100, desconto=0, cliente_cnpj="12345678000195",
