@@ -38,7 +38,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from cryptography.fernet import Fernet
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import text, event, or_
+from sqlalchemy import text, event, or_, func
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import OperationalError, IntegrityError
 import re
@@ -1743,7 +1743,7 @@ def _inter_config():
     return _inter_config_for_empresa()
 
 
-def _inter_config_for_empresa(empresa_id=None):
+def _inter_config_for_empresa(empresa_id=None, permitir_global=True):
     empresa = db.session.get(Empresa, empresa_id) if empresa_id else None
     if empresa:
         company_values = {
@@ -1768,6 +1768,8 @@ def _inter_config_for_empresa(empresa_id=None):
                 else "https://cdpj-sandbox.partners.uatinter.co",
             }
 
+    if not permitir_global:
+        return {}
     ambiente = (gc("inter_ambiente", os.environ.get("INTER_AMBIENTE", "sandbox")) or "sandbox").lower()
     base = "https://cdpj.partners.bancointer.com.br" if ambiente == "producao" else "https://cdpj-sandbox.partners.uatinter.co"
     return {
@@ -1780,9 +1782,9 @@ def _inter_config_for_empresa(empresa_id=None):
     }
 
 
-def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empresa_id=None):
-    cfg = _inter_config_for_empresa(empresa_id)
-    required = [cfg["client_id"], cfg["client_secret"], cfg["cert_arquivo"], cfg["conta"]]
+def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empresa_id=None, permitir_global=True):
+    cfg = _inter_config_for_empresa(empresa_id, permitir_global=permitir_global)
+    required = [cfg.get(k) for k in ("client_id", "client_secret", "cert_arquivo", "conta")]
     if not all(required):
         raise RuntimeError("Integração Inter não configurada: informe client ID, segredo, certificado e conta corrente.")
     cert_path = _cert_rel_to_abs(cfg["cert_arquivo"])
@@ -1805,6 +1807,8 @@ def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empre
                 raise RuntimeError("O certificado PKCS#12 não contém chave privada e certificado válidos.")
             cert_temp = tempfile.NamedTemporaryFile(delete=False, suffix=".pem")
             cert_temp.write(certificate.public_bytes(Encoding.PEM))
+            for intermediate in chain or ():
+                cert_temp.write(intermediate.public_bytes(Encoding.PEM))
             cert_temp.write(key.private_bytes(Encoding.PEM, PrivateFormat.TraditionalOpenSSL, NoEncryption()))
             cert_temp.close()
             cert_path = cert_temp.name
@@ -1834,6 +1838,8 @@ def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empre
             token = json.loads(resp.read().decode()).get("access_token")
         if not token:
             raise RuntimeError("O Banco Inter não retornou um token de acesso.")
+        if path is None:
+            return {}
         payload = json.dumps(body or {}).encode() if body is not None else None
         req = urllib.request.Request(cfg["base"] + path, data=payload, method=method)
         req.add_header("Authorization", f"Bearer {token}")
@@ -2398,7 +2404,10 @@ def api_cobranca_faturamento_enviar(id):
     erros = []
     if not boleto_path or not os.path.isfile(boleto_path):
         boleto_path = ""
-        cfg_inter = _inter_config_for_empresa(medicao.empresa_id)
+        empresa_inter = None if item.inter_codigo and item.inter_origem == "global" else medicao.empresa_id
+        cfg_inter = _inter_config_for_empresa(
+            empresa_inter, permitir_global=bool(item.inter_codigo)
+        )
         inter_configurado = all(
             cfg_inter.get(k) for k in ("client_id", "client_secret", "cert_arquivo", "conta")
         )
@@ -2422,8 +2431,11 @@ def api_cobranca_faturamento_enviar(id):
                         "formasRecebimento": ["BOLETO", "PIX"],
                     },
                     empresa_id=medicao.empresa_id,
+                    permitir_global=False,
                 )
                 item.inter_codigo = inter.get("codigoSolicitacao", "")
+                item.inter_origem = "empresa"
+                empresa_inter = medicao.empresa_id
                 item.inter_status = "EM_PROCESSAMENTO"
                 item.canal = "inter"
                 db.session.commit()
@@ -2434,7 +2446,8 @@ def api_cobranca_faturamento_enviar(id):
                 "GET",
                 f"/cobranca/v3/cobrancas/{item.inter_codigo}/pdf",
                 scope="boleto-cobranca.read",
-                empresa_id=medicao.empresa_id,
+                empresa_id=empresa_inter,
+                permitir_global=item.inter_origem != "empresa",
             )
             boleto_pdf = base64.b64decode(boleto.get("pdf", "")) if boleto.get("pdf") else b""
             if not boleto_pdf.startswith(b"%PDF-"):
@@ -2617,11 +2630,16 @@ def _faturamento_cancelar_boleto_inter(item, motivo):
         or item.empresa_id
         or (cliente.empresa_id if cliente else None)
     )
+    if item.inter_origem == "global":
+        empresa_id = None
+    inter_kwargs = {"empresa_id": empresa_id}
+    if item.inter_origem == "empresa":
+        inter_kwargs["permitir_global"] = False
     resposta = _inter_request(
         "POST",
         f"/cobranca/v3/cobrancas/{item.inter_codigo}/cancelar",
         {"motivoCancelamento": motivo},
-        empresa_id=empresa_id,
+        **inter_kwargs,
     )
     item.inter_status = "CANCELADO"
     item.inter_erro = ""
@@ -4675,6 +4693,7 @@ class FaturamentoEnvio(db.Model):
     status = db.Column(db.String(30), nullable=False, default="pendente")
     canal = db.Column(db.String(20), nullable=False, default="email")
     inter_codigo = db.Column(db.String(80), default="")
+    inter_origem = db.Column(db.String(20), default="")
     inter_status = db.Column(db.String(40), default="")
     inter_erro = db.Column(db.Text, default="")
     nf_numero = db.Column(db.String(40), default="")
@@ -5410,9 +5429,14 @@ def _cert_store_file(fs, scope, obj_id):
         raise ValueError("Formato inválido. Envie certificado .p12 ou .pfx.")
     base = os.path.join(_certs_base_dir(), scope, str(obj_id))
     os.makedirs(base, exist_ok=True)
-    final_name = f"certificado{ext}"
+    final_name = f"certificado_{secrets.token_hex(16)}{ext}" if scope == "inter" else f"certificado{ext}"
     abs_path = os.path.join(base, final_name)
-    fs.save(abs_path)
+    if scope == "inter":
+        with open(abs_path, "xb") as arquivo:
+            os.fchmod(arquivo.fileno(), 0o600)
+            fs.save(arquivo)
+    else:
+        fs.save(abs_path)
     rel = os.path.relpath(abs_path, UPLOAD_ROOT).replace("\\", "/")
     return rel, name
 
@@ -13104,45 +13128,95 @@ def api_empresa_cert_delete(id):
 @dr
 def api_empresa_inter_save(id):
     empresa = db.get_or_404(Empresa, id)
+    tinha_config_propria = any(
+        getattr(empresa, field) for field in (
+            "inter_client_id", "inter_client_secret", "inter_cert_arquivo",
+            "inter_cert_senha", "inter_conta_corrente",
+        )
+    )
     ambiente = (request.form.get("ambiente") or "sandbox").strip().lower()
     if ambiente not in ("sandbox", "producao"):
         return jsonify({"erro": "Ambiente do Inter inválido."}), 400
 
+    client_secret = (request.form.get("client_secret") or "").strip()
+    cert_senha = (request.form.get("cert_senha") or "").strip()
+    sem_senha = request.form.get("cert_sem_senha") == "1"
+    certificado = request.files.get("certificado")
+    chave_privada = request.files.get("chave_privada")
+    tem_certificado = bool(certificado and certificado.filename)
+    if sem_senha and cert_senha:
+        return jsonify({"erro": "Informe a senha ou selecione certificado sem senha, não ambos."}), 400
+    if (cert_senha or sem_senha or (chave_privada and chave_privada.filename)) and not tem_certificado:
+        return jsonify({"erro": "Envie o certificado para alterar a senha ou a chave privada."}), 400
+    if certificado and certificado.filename:
+        extensao = os.path.splitext(secure_filename(certificado.filename))[1].lower()
+        if extensao not in (".p12", ".pfx", ".crt", ".pem"):
+            return jsonify({"erro": "Envie um certificado .p12/.pfx ou .crt/.pem com a chave privada."}), 400
+        senha_validacao = "" if sem_senha else cert_senha or _cert_decrypt_senha(empresa.inter_cert_senha or "")
+        try:
+            from cryptography import x509
+            from cryptography.hazmat.primitives import serialization
+            from cryptography.hazmat.primitives.serialization import pkcs12
+            from werkzeug.datastructures import FileStorage
+
+            dados_cert = certificado.stream.read(1024 * 1024 + 1)
+            if len(dados_cert) > 1024 * 1024:
+                raise ValueError("O certificado excede o limite de 1 MB.")
+            senha_bytes = senha_validacao.encode() if senha_validacao else None
+            if extensao in (".p12", ".pfx"):
+                if chave_privada and chave_privada.filename:
+                    raise ValueError("Não envie chave separada com certificado .p12/.pfx.")
+                chave, cert, _ = pkcs12.load_key_and_certificates(dados_cert, senha_bytes)
+                if not chave or not cert:
+                    raise ValueError("O arquivo não contém certificado e chave privada.")
+                arquivo = FileStorage(stream=io.BytesIO(dados_cert), filename="certificado" + extensao)
+            else:
+                if not chave_privada or not chave_privada.filename:
+                    raise ValueError("Envie também a chave privada .key/.pem.")
+                if os.path.splitext(secure_filename(chave_privada.filename))[1].lower() not in (".key", ".pem"):
+                    raise ValueError("A chave privada deve ser .key ou .pem.")
+                dados_chave = chave_privada.stream.read(1024 * 1024 + 1)
+                if len(dados_chave) > 1024 * 1024:
+                    raise ValueError("A chave privada excede o limite de 1 MB.")
+                cert = x509.load_pem_x509_certificate(dados_cert)
+                chave = serialization.load_pem_private_key(dados_chave, senha_bytes)
+                formato = (serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+                if cert.public_key().public_bytes(*formato) != chave.public_key().public_bytes(*formato):
+                    raise ValueError("O certificado e a chave privada não correspondem.")
+                protecao = serialization.BestAvailableEncryption(senha_bytes) if senha_bytes else serialization.NoEncryption()
+                pacote = pkcs12.serialize_key_and_certificates(b"inter", chave, cert, None, protecao)
+                arquivo = FileStorage(stream=io.BytesIO(pacote), filename="certificado.p12")
+        except (ValueError, TypeError) as ex:
+            db.session.rollback()
+            return jsonify({"erro": f"Não foi possível validar o certificado do Inter: {ex}"}), 400
+        caminho, _ = _cert_store_file(arquivo, "inter", empresa.id)
+        empresa.inter_cert_arquivo = caminho
+        empresa.inter_cert_senha = _cert_encrypt_senha(senha_validacao)
+
     empresa.inter_ambiente = ambiente
     empresa.inter_client_id = (request.form.get("client_id") or "").strip()
     empresa.inter_conta_corrente = (request.form.get("conta_corrente") or "").strip()
-    client_secret = (request.form.get("client_secret") or "").strip()
-    cert_senha = (request.form.get("cert_senha") or "").strip()
     if client_secret:
         empresa.inter_client_secret = _cert_encrypt_senha(client_secret)
-    if cert_senha:
-        empresa.inter_cert_senha = _cert_encrypt_senha(cert_senha)
-
-    certificado = request.files.get("certificado")
-    if certificado and certificado.filename:
-        extensao = os.path.splitext(secure_filename(certificado.filename))[1].lower()
-        if extensao not in (".p12", ".pfx"):
-            return jsonify({"erro": "Certificado do Inter inválido. Envie um arquivo .p12 ou .pfx."}), 400
-        senha_validacao = cert_senha or _cert_decrypt_senha(empresa.inter_cert_senha or "")
-        try:
-            from cryptography.hazmat.primitives.serialization import pkcs12
-
-            certificado.stream.seek(0)
-            chave, cert, _ = pkcs12.load_key_and_certificates(
-                certificado.stream.read(),
-                senha_validacao.encode() if senha_validacao else None,
-            )
-            if not chave or not cert:
-                raise ValueError("O arquivo não contém certificado e chave privada.")
-            certificado.stream.seek(0)
-            caminho, _ = _cert_store_file(certificado, "inter", empresa.id)
-        except Exception as ex:
-            db.session.rollback()
-            return jsonify({"erro": f"Não foi possível validar o certificado do Inter: {ex}"}), 400
-        empresa.inter_cert_arquivo = caminho
-        if cert_senha:
-            empresa.inter_cert_senha = _cert_encrypt_senha(cert_senha)
-
+    if not tinha_config_propria and any(
+        getattr(empresa, field) for field in (
+            "inter_client_id", "inter_client_secret", "inter_cert_arquivo",
+            "inter_cert_senha", "inter_conta_corrente",
+        )
+    ):
+        antigos = (
+            db.session.query(FaturamentoEnvio)
+            .outerjoin(Medicao, Medicao.id == FaturamentoEnvio.medicao_id)
+            .outerjoin(Cliente, Cliente.id == FaturamentoEnvio.cliente_id)
+            .filter(
+                func.coalesce(Medicao.empresa_id, FaturamentoEnvio.empresa_id, Cliente.empresa_id) == id,
+                FaturamentoEnvio.inter_codigo.isnot(None),
+                FaturamentoEnvio.inter_codigo != "",
+                or_(FaturamentoEnvio.inter_origem.is_(None), FaturamentoEnvio.inter_origem == ""),
+            ).all()
+        )
+        for item in antigos:
+            item.inter_origem = "global"
     db.session.commit()
     audit_event(
         "config_inter_empresa_salva",
@@ -13154,6 +13228,21 @@ def api_empresa_inter_save(id):
         {"ambiente": ambiente, "certificado": bool(empresa.inter_cert_arquivo)},
     )
     return jsonify({"ok": True, "empresa": empresa.to_dict()})
+
+
+@app.route("/api/empresas/<int:id>/inter/testar", methods=["POST"])
+@dr
+def api_empresa_inter_testar(id):
+    db.get_or_404(Empresa, id)
+    try:
+        _inter_request(
+            "POST", None, scope="boleto-cobranca.read boleto-cobranca.write",
+            empresa_id=id, permitir_global=False,
+        )
+    except Exception as ex:
+        app.logger.warning("Falha ao testar integração Inter da empresa %s: %s", id, ex)
+        return jsonify({"erro": f"Não foi possível autenticar no Inter: {ex}"}), 502
+    return jsonify({"ok": True})
 
 
 @app.route("/api/config", methods=["GET"])
@@ -42364,6 +42453,7 @@ with app.app_context(), _StartupSchemaLock():
             'observacoes TEXT DEFAULT ""',
             'data_vencimento VARCHAR(10) DEFAULT ""',
             'documentos_versao VARCHAR(80) DEFAULT ""',
+            'inter_origem VARCHAR(20) DEFAULT ""',
         ],
     )
     ensure_cols(

@@ -4,10 +4,17 @@ import email
 import json
 import os
 import tempfile
+from datetime import datetime, timedelta, timezone
+from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import app as app_module
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.serialization import pkcs12
+from cryptography.x509.oid import NameOID
 
 
 class BillingDeliveryTests(unittest.TestCase):
@@ -159,6 +166,233 @@ class BillingDeliveryTests(unittest.TestCase):
         self.assertEqual(config["cert_senha"], "decrypted-encrypted-password")
         self.assertEqual(config["conta"], "123456")
 
+    def test_inter_global_config_is_not_used_for_new_company_charges(self):
+        empresa = app_module.Empresa(id=7, nome="Empresa")
+        global_values = {
+            "inter_ambiente": "producao", "inter_client_id": "global-id",
+            "inter_client_secret": "global-secret", "inter_cert_arquivo": "global.p12",
+            "inter_conta_corrente": "999",
+        }
+        with (
+            patch.object(app_module.db.session, "get", return_value=empresa),
+            patch.object(app_module, "gc", side_effect=lambda key, default="": global_values.get(key, default)),
+        ):
+            self.assertEqual(app_module._inter_config_for_empresa(7, permitir_global=False), {})
+            self.assertEqual(app_module._inter_config_for_empresa(7)["client_id"], "global-id")
+            self.assertEqual(app_module._inter_config_for_empresa(None, permitir_global=False), {})
+
+    @staticmethod
+    def inter_pem_pair():
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Empresa teste")])
+        cert = (
+            x509.CertificateBuilder().subject_name(name).issuer_name(name)
+            .public_key(key.public_key()).serial_number(x509.random_serial_number())
+            .not_valid_before(datetime.now(timezone.utc) - timedelta(days=1))
+            .not_valid_after(datetime.now(timezone.utc) + timedelta(days=30))
+            .sign(key, hashes.SHA256())
+        )
+        return (
+            cert.public_bytes(serialization.Encoding.PEM),
+            key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()),
+        )
+
+    def test_company_inter_accepts_and_securely_stores_pem_pair(self):
+        cert, key = self.inter_pem_pair()
+        empresa = app_module.Empresa(id=7, nome="Empresa")
+        with tempfile.TemporaryDirectory() as root:
+            data = {
+                "ambiente": "sandbox", "client_id": "id-7", "client_secret": "secret-7",
+                "conta_corrente": "123", "cert_sem_senha": "1",
+                "certificado": (BytesIO(cert), "inter.crt"),
+                "chave_privada": (BytesIO(key), "inter.key"),
+            }
+            with (
+                app_module.app.test_request_context(method="POST", data=data),
+                patch.object(app_module, "UPLOAD_ROOT", root),
+                patch.object(app_module.db, "get_or_404", return_value=empresa),
+                patch.object(app_module.db.session, "commit"),
+                patch.object(app_module, "audit_event"),
+            ):
+                response = app_module.api_empresa_inter_save.__wrapped__(7)
+                self.assertTrue(response.get_json()["empresa"]["inter_configurada"])
+                caminho = os.path.join(root, empresa.inter_cert_arquivo)
+                with open(caminho, "rb") as f:
+                    saved_key, saved_cert, _ = pkcs12.load_key_and_certificates(f.read(), None)
+                self.assertIsNotNone(saved_key)
+                self.assertEqual(saved_cert.subject.rfc4514_string(), "CN=Empresa teste")
+                self.assertEqual(os.stat(caminho).st_mode & 0o777, 0o600)
+                self.assertNotEqual(empresa.inter_client_secret, "secret-7")
+                self.assertEqual(app_module._cert_decrypt_senha(empresa.inter_client_secret), "secret-7")
+
+    def test_company_inter_rejects_mismatched_key_without_changing_configuration(self):
+        cert, _ = self.inter_pem_pair()
+        _, other_key = self.inter_pem_pair()
+        empresa = app_module.Empresa(id=7, nome="Empresa", inter_client_id="antigo")
+        data = {
+            "ambiente": "producao", "client_id": "novo",
+            "certificado": (BytesIO(cert), "inter.crt"),
+            "chave_privada": (BytesIO(other_key), "inter.key"),
+        }
+        with (
+            app_module.app.test_request_context(method="POST", data=data),
+            patch.object(app_module.db, "get_or_404", return_value=empresa),
+            patch.object(app_module.db.session, "rollback"),
+            patch.object(app_module.db.session, "commit") as commit,
+        ):
+            response, status = app_module.api_empresa_inter_save.__wrapped__(7)
+        self.assertEqual(status, 400)
+        self.assertIn("não correspondem", response.get_json()["erro"])
+        self.assertEqual(empresa.inter_client_id, "antigo")
+        commit.assert_not_called()
+
+    def test_company_inter_accepts_encrypted_p12_and_keeps_secret_when_blank(self):
+        cert, key = self.inter_pem_pair()
+        package = pkcs12.serialize_key_and_certificates(
+            b"inter", serialization.load_pem_private_key(key, None),
+            x509.load_pem_x509_certificate(cert), None,
+            serialization.BestAvailableEncryption(b"password"),
+        )
+        empresa = app_module.Empresa(id=7, nome="Empresa", inter_client_secret="old-secret")
+        with tempfile.TemporaryDirectory() as root:
+            data = {
+                "client_id": "id", "conta_corrente": "123", "cert_senha": "password",
+                "certificado": (BytesIO(package), "inter.pfx"),
+            }
+            with (
+                app_module.app.test_request_context(method="POST", data=data),
+                patch.object(app_module, "UPLOAD_ROOT", root),
+                patch.object(app_module.db, "get_or_404", return_value=empresa),
+                patch.object(app_module.db.session, "commit"),
+                patch.object(app_module, "audit_event"),
+            ):
+                response = app_module.api_empresa_inter_save.__wrapped__(7)
+                self.assertTrue(response.get_json()["ok"])
+                self.assertEqual(empresa.inter_client_secret, "old-secret")
+                self.assertEqual(app_module._cert_decrypt_senha(empresa.inter_cert_senha), "password")
+                with open(os.path.join(root, empresa.inter_cert_arquivo), "rb") as f:
+                    self.assertIsNotNone(pkcs12.load_key_and_certificates(f.read(), b"password")[0])
+
+    def test_company_inter_test_uses_only_saved_company_credentials(self):
+        with (
+            app_module.app.test_request_context(method="POST"),
+            patch.object(app_module.db, "get_or_404", return_value=app_module.Empresa(id=7, nome="Empresa")),
+            patch.object(app_module, "_inter_request", return_value={}) as request,
+        ):
+            response = app_module.api_empresa_inter_testar.__wrapped__(7)
+        self.assertTrue(response.get_json()["ok"])
+        request.assert_called_once_with(
+            "POST", None, scope="boleto-cobranca.read boleto-cobranca.write",
+            empresa_id=7, permitir_global=False,
+        )
+
+    def test_company_inter_test_rejects_non_owner(self):
+        client = app_module.app.test_client()
+        with client.session_transaction() as sess:
+            sess["uid"] = 1
+            sess["perfil"] = "usuario"
+        with patch.object(app_module, "is_owner_user", return_value=False):
+            response = client.post("/api/empresas/7/inter/testar", json={})
+        self.assertEqual(response.status_code, 403)
+
+    def test_inter_authentication_test_requests_token_without_creating_charge(self):
+        cert, key = self.inter_pem_pair()
+        certificate = x509.load_pem_x509_certificate(cert)
+        private_key = serialization.load_pem_private_key(key, None)
+        package = pkcs12.serialize_key_and_certificates(
+            b"inter", private_key, certificate, None, serialization.NoEncryption()
+        )
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "certificate.p12")
+            with open(path, "wb") as file:
+                file.write(package)
+            cfg = {
+                "base": "https://example.invalid", "client_id": "id", "client_secret": "secret",
+                "cert_arquivo": path, "cert_senha": "", "conta": "123",
+            }
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = b'{"access_token":"token"}'
+            with (
+                patch.object(app_module, "_inter_config_for_empresa", return_value=cfg),
+                patch.object(app_module.urllib.request, "urlopen", return_value=response) as urlopen,
+            ):
+                app_module._inter_request(
+                    "POST", None, scope="boleto-cobranca.read boleto-cobranca.write",
+                    empresa_id=7, permitir_global=False,
+                )
+            urlopen.assert_called_once()
+            sent = urlopen.call_args.args[0]
+            self.assertEqual(sent.full_url, "https://example.invalid/oauth/v2/token")
+            scope = app_module.urllib.parse.parse_qs(sent.data.decode())["scope"]
+            self.assertEqual(scope, ["boleto-cobranca.read boleto-cobranca.write"])
+
+    def test_previous_global_charge_keeps_global_cancellation(self):
+        item = app_module.FaturamentoEnvio(
+            id=1, empresa_id=7, inter_codigo="antigo", inter_origem="global",
+        )
+        with (
+            patch.object(app_module, "_inter_request", return_value={}) as inter,
+        ):
+            app_module._faturamento_cancelar_boleto_inter(item, "Cancelamento")
+        self.assertIsNone(inter.call_args.kwargs["empresa_id"])
+        self.assertEqual(item.inter_status, "CANCELADO")
+
+    def test_company_charge_cancellation_cannot_fallback_to_global(self):
+        item = app_module.FaturamentoEnvio(
+            id=1, empresa_id=7, inter_codigo="empresa", inter_origem="empresa",
+        )
+        with patch.object(app_module, "_inter_request", return_value={}) as inter:
+            app_module._faturamento_cancelar_boleto_inter(item, "Cancelamento")
+        self.assertEqual(inter.call_args.kwargs, {"empresa_id": 7, "permitir_global": False})
+
+    def test_company_setup_marks_existing_global_charges_before_switch(self):
+        empresa = app_module.Empresa(id=7, nome="Empresa")
+        antigo = app_module.FaturamentoEnvio(id=1, inter_codigo="antigo", inter_origem="")
+        query = MagicMock()
+        query.outerjoin.return_value = query
+        query.filter.return_value = query
+        query.all.return_value = [antigo]
+        with (
+            app_module.app.test_request_context(method="POST", data={"client_id": "novo"}),
+            patch.object(app_module.db, "get_or_404", return_value=empresa),
+            patch.object(app_module.db.session, "query", return_value=query),
+            patch.object(app_module.db.session, "commit"),
+            patch.object(app_module, "audit_event"),
+        ):
+            response = app_module.api_empresa_inter_save.__wrapped__(7)
+        self.assertTrue(response.get_json()["ok"])
+        self.assertEqual(antigo.inter_origem, "global")
+
+    def test_company_setup_identifies_legacy_charges_by_actual_issuer(self):
+        with app_module.app.test_request_context(method="POST", data={"client_id": "novo"}):
+            db = app_module.db
+            empresa = app_module.Empresa(nome="Empresa A")
+            outra = app_module.Empresa(nome="Empresa B")
+            db.session.add_all([empresa, outra])
+            db.session.flush()
+            cliente = app_module.Cliente(nome="Cliente", empresa_id=empresa.id)
+            medicao = app_module.Medicao(empresa_id=outra.id)
+            db.session.add_all([cliente, medicao])
+            db.session.flush()
+            historico = app_module.FaturamentoEnvio(cliente_id=cliente.id, inter_codigo="antigo")
+            outra_empresa = app_module.FaturamentoEnvio(
+                cliente_id=cliente.id, medicao_id=medicao.id, inter_codigo="outra"
+            )
+            proprio = app_module.FaturamentoEnvio(
+                empresa_id=empresa.id, inter_codigo="proprio", inter_origem="empresa"
+            )
+            db.session.add_all([historico, outra_empresa, proprio])
+            db.session.flush()
+            try:
+                with patch.object(db.session, "commit"), patch.object(app_module, "audit_event"):
+                    response = app_module.api_empresa_inter_save.__wrapped__(empresa.id)
+                self.assertTrue(response.get_json()["ok"])
+                self.assertEqual(historico.inter_origem, "global")
+                self.assertFalse(outra_empresa.inter_origem)
+                self.assertEqual(proprio.inter_origem, "empresa")
+            finally:
+                db.session.rollback()
+
     def test_empresa_payload_never_exposes_inter_secrets(self):
         empresa = app_module.Empresa(
             nome="Empresa teste",
@@ -219,14 +453,14 @@ class BillingDeliveryTests(unittest.TestCase):
                     cliente_telefone="", cliente_endereco="Rua A", cliente_bairro="Centro",
                     cliente_cidade="São Paulo", cliente_estado="SP", cliente_cep="01001000",
                     competencia="2026-12", data_prevista="2026-12-10", valor=100,
-                    desconto=10, status="pendente", nf_caminho="nota.pdf",
+                    desconto=10, status="pendente", nf_caminho="nota.pdf", empresa_id=7,
                     nf_valor=90,
                     boleto_caminho="" if automatic else "boleto.pdf",
                     descricao_servico="Descrição original", observacoes="Mensagem",
                 )
                 medicao = app_module.Medicao(
                     id=10, numero="110/2026", cliente_cnpj=item.cliente_cnpj,
-                    empresa_id=None, dt_vencimento=item.data_prevista, desconto=10,
+                    empresa_id=7, dt_vencimento=item.data_prevista, desconto=10,
                     servicos=json.dumps([{"desc": "Revisado", "vtot": 100}]),
                 )
                 pdf_data = app_module.app.response_class(b"%PDF-medicao")
@@ -245,7 +479,7 @@ class BillingDeliveryTests(unittest.TestCase):
                     app_module.app.test_request_context(json={}),
                     patch.object(app_module, "UPLOAD_ROOT", root),
                     patch.object(app_module.db, "get_or_404", return_value=item),
-                    patch.object(app_module.db.session, "get", return_value=medicao),
+                    patch.object(app_module.db.session, "get", side_effect=lambda model, _: medicao if model is app_module.Medicao else app_module.Empresa(id=7, nome="Empresa")),
                     patch.object(app_module.db.session, "commit"),
                     patch.object(app_module, "_inter_config_for_empresa", return_value={"client_id": "a", "client_secret": "b", "cert_arquivo": "c", "conta": "d"}),
                     patch.object(app_module, "_inter_request", side_effect=bank) as inter,
@@ -255,12 +489,16 @@ class BillingDeliveryTests(unittest.TestCase):
                 ):
                     response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
 
-                self.assertEqual(status, 200)
+                self.assertEqual(status, 200, response.get_json())
                 self.assertTrue(response.get_json()["ok"])
                 self.assertEqual(attachments, [b"%PDF-boleto", b"%PDF-nota", b"%PDF-medicao"])
                 self.assertIn("Prezado(a) <strong>Cliente</strong>", smtp.call_args.kwargs["corpo_html"])
                 self.assertEqual(pdf.call_args.args[0]["svcs"][0]["desc"], "Revisado")
                 self.assertEqual(inter.call_count, 2 if automatic else 0)
+                if automatic:
+                    self.assertEqual(inter.call_args_list[0].kwargs["empresa_id"], 7)
+                    self.assertFalse(inter.call_args_list[0].kwargs["permitir_global"])
+                    self.assertFalse(inter.call_args_list[1].kwargs["permitir_global"])
 
     def test_delivery_without_attachments_sends_only_measurement(self):
         with tempfile.TemporaryDirectory() as root:
@@ -281,7 +519,8 @@ class BillingDeliveryTests(unittest.TestCase):
                 patch.object(app_module.db, "get_or_404", return_value=item),
                 patch.object(app_module.db.session, "get", return_value=medicao),
                 patch.object(app_module.db.session, "commit"),
-                patch.object(app_module, "_inter_config_for_empresa", return_value={}),
+                patch.object(app_module, "_inter_config_for_empresa", return_value={}) as config,
+                patch.object(app_module, "_inter_request") as inter,
                 patch.object(app_module, "_build_pdf", return_value=app_module.app.response_class(b"%PDF-m")),
                 patch.object(app_module, "smtp_send_text", side_effect=lambda *a, **k: names.extend(x["name"] for x in k["anexos"])),
                 patch.object(app_module, "audit_event"),
@@ -290,6 +529,8 @@ class BillingDeliveryTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(len(names), 1)
         self.assertTrue(names[0].startswith("Relatorio_Medicao"))
+        inter.assert_not_called()
+        config.assert_called_once_with(None, permitir_global=False)
 
     def test_existing_measurement_is_reused_without_overwriting_review(self):
         item = app_module.FaturamentoEnvio(medicao_id=10, valor=100, desconto=10)

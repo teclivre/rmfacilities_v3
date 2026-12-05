@@ -744,7 +744,7 @@ async function fatEnvioCancelar(id){if(!confirm('Cancelar o boleto deste faturam
 let _fatDetalheId=0, _fatDetalheMedicaoId=0, _fatDetalheEmpresas=[], _fatDetalheEnviado=false;
 function fatDetalheStatus(text,ok=false){for(const id of ['fat-detalhe-status','fat-detalhe-status-acoes']){const el=document.getElementById(id);if(el){el.textContent=text;el.className='st '+(ok?'ok':'');}}}
 function fatDetalheAtualizarLiquido(){const v=parseFloat(document.getElementById('fat-det-valor')?.value||0),d=parseFloat(document.getElementById('fat-det-desconto')?.value||0);document.getElementById('fat-det-liquido').value=Math.max(0,v-d).toFixed(2);}
-function fatDetalheAtualizarEmpresaStatus(){const id=document.getElementById('fat-det-empresa')?.value;const empresa=_fatDetalheEmpresas.find(e=>String(e.id)===String(id));const el=document.getElementById('fat-det-inter-status');if(el)el.textContent=empresa?(empresa.inter_configurada?'API Inter configurada para '+empresa.nome+'.':'A empresa selecionada não tem credenciais próprias do Inter; será usada a configuração global, se disponível.'):'Sem empresa emissora selecionada; será usada a configuração global do Inter, se disponível.';}
+function fatDetalheAtualizarEmpresaStatus(){const id=document.getElementById('fat-det-empresa')?.value;const empresa=_fatDetalheEmpresas.find(e=>String(e.id)===String(id));const el=document.getElementById('fat-det-inter-status');if(el)el.textContent=empresa?(empresa.inter_configurada?'API Inter configurada para '+empresa.nome+'.':'Esta empresa não tem integração Inter completa. Não será emitido boleto automático; anexe um boleto ou configure a empresa.'):'Selecione uma empresa com integração Inter para emitir boleto automaticamente, ou anexe um boleto.';}
 async function fatDetalheCarregar(id){
   _fatDetalheId=Number(id)||0;
   const r=await api('/api/cobranca/faturamento/'+_fatDetalheId);
@@ -4840,7 +4840,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
       <div class="card">
         <div class="card-header"><span class="card-title">Banco Inter — Cobrança V3</span></div>
-        <div class="hint" style="margin-bottom:10px">Use o ambiente Sandbox para homologação. A integração exige aplicação criada no Internet Banking, escopos <code>boleto-cobranca.write</code> e <code>boleto-cobranca.read</code>, certificado mTLS e conta corrente.</div>
+        <div class="hint" style="margin-bottom:10px">Configuração global mantida para cobranças anteriores. Novos boletos exigem integração própria no cadastro da empresa. Não altere estas credenciais enquanto houver cobranças antigas que dependam delas.</div>
         <div class="g3">
           <div class="f"><label>Ambiente</label><select id="cfg-inter-ambiente"><option value="sandbox">Sandbox</option><option value="producao">Produção</option></select></div>
           <div class="f"><label>Client ID</label><input id="cfg-inter-client-id"></div>
@@ -5420,9 +5420,10 @@ document.addEventListener('DOMContentLoaded',()=>{
         <div class="f"><label>Conta</label><input id="econta"></div>
         <div class="f"><label>Informações de boleto</label><input id="eboleto" placeholder="Ex: Banco, beneficiário, instruções"></div>
       </div>
+      {% if session.get('perfil') == 'dono' %}
       <div class="sep"></div>
-      <div style="font-size:12px;font-weight:700;color:var(--azul);margin-bottom:6px">Emissão de boleto — Banco Inter</div>
-      <div class="hint" style="margin-bottom:8px">As credenciais e o certificado ficam vinculados a esta empresa. Use Sandbox para homologação; a emissão automática usa a empresa vinculada ao cliente do faturamento. A aplicação Inter precisa dos escopos <code>boleto-cobranca.write</code> e <code>boleto-cobranca.read</code>.</div>
+      <div style="font-size:12px;font-weight:700;color:var(--azul);margin-bottom:6px">Cobrança Bolepix — Banco Inter</div>
+      <div class="hint" style="margin-bottom:8px">Crie e ative uma integração no Internet Banking Inter da empresa, com os escopos <code>boleto-cobranca.write</code> e <code>boleto-cobranca.read</code>. Cadastre as credenciais e o certificado dessa mesma conta. Use Sandbox para homologação. Novos boletos não usam a configuração global. <a href="https://developers.inter.co/references/cobranca-bolepix" target="_blank" rel="noopener noreferrer">Documentação Inter</a>.</div>
       <div class="g3">
         <div class="f"><label>Ambiente do Inter</label><select id="einter-ambiente"><option value="sandbox">Sandbox</option><option value="producao">Produção</option></select></div>
         <div class="f"><label>Client ID</label><input id="einter-client-id"></div>
@@ -5430,10 +5431,15 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
       <div class="g3">
         <div class="f"><label>Client Secret</label><input id="einter-secret" type="password" placeholder="Vazio mantém o atual"></div>
-        <div class="f"><label>Certificado mTLS (.p12/.pfx)</label><input id="einter-cert-file" type="file" accept=".p12,.pfx"></div>
-        <div class="f"><label>Senha do certificado</label><input id="einter-cert-pass" type="password" placeholder="Vazio mantém a atual"></div>
+        <div class="f"><label>Certificado mTLS (.p12/.pfx/.crt/.pem)</label><input id="einter-cert-file" type="file" accept=".p12,.pfx,.crt,.pem"></div>
+        <div class="f"><label>Chave privada (.key/.pem, para .crt/.pem)</label><input id="einter-key-file" type="file" accept=".key,.pem"></div>
+        <div class="f"><label>Senha do certificado ou chave</label><input id="einter-cert-pass" type="password" placeholder="Vazio mantém a atual"></div>
       </div>
+      <label class="hint"><input id="einter-cert-sem-senha" type="checkbox"> O novo certificado ou chave não possui senha</label>
       <div id="einter-status" class="hint" style="margin:0 0 8px"></div>
+      <button type="button" class="btn b-gh b-sm" onclick="testarInterEmpresa()">Testar credenciais salvas</button>
+      <div class="hint">O teste solicita autenticação com os escopos de cobrança, sem emitir boleto; não confirma a titularidade da conta. Salve a empresa antes de testar.</div>
+      {% endif %}
       <div class="sep"></div>
       <div class="f"><label>Certificado digital da empresa (A1 .p12/.pfx)</label>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -6195,6 +6201,7 @@ async function verificarNumeroMed(val){
 
 async function loadEmps(){
   emps=await api('/api/empresas');
+  _fatEnvioEmpresasCarregadas=false;
   ['emp-sel','fe','memp','femp','oc-emp','op-emp','op-posto-emp','ben-emp','ben-per-emp'].forEach(id=>{
     const el=document.getElementById(id); if(!el)return;
     const keep=el.options[0]; el.innerHTML=''; el.appendChild(keep);
@@ -8259,13 +8266,13 @@ async function renderEmps(){
 function openModalEmp(modo,id){
   document.getElementById('eid').value='';
   ['enome','erazao','ecnpj','esite','econtato','econtato-email','econtato-tel','elogo','etel','eemail','ecep','elogr','enum-end','ebairro','ecidade','estado','ecompl','epix','ebanco','eagencia','econta','eboleto'].forEach(k=>document.getElementById(k).value='');
-  document.getElementById('einter-ambiente').value='sandbox';
-  document.getElementById('einter-client-id').value='';
-  document.getElementById('einter-conta').value='';
-  document.getElementById('einter-secret').value='';
-  document.getElementById('einter-cert-file').value='';
-  document.getElementById('einter-cert-pass').value='';
-  document.getElementById('einter-status').textContent='Integração ainda não configurada.';
+  if(document.getElementById('einter-ambiente')){
+    document.getElementById('einter-ambiente').value='sandbox';
+    ['einter-client-id','einter-conta','einter-secret','einter-cert-file','einter-key-file','einter-cert-pass'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('einter-cert-sem-senha').checked=false;
+    document.getElementById('einter-status').textContent='Integração ainda não configurada.';
+    document.getElementById('einter-status').style.color='';
+  }
   document.getElementById('ecert-file').value='';
   document.getElementById('ecert-pass').value='';
   document.getElementById('ecert-info').textContent='Nenhum certificado cadastrado.';
@@ -8299,12 +8306,14 @@ function openModalEmp(modo,id){
     document.getElementById('eagencia').value=e.agencia||'';
     document.getElementById('econta').value=e.conta||'';
     document.getElementById('eboleto').value=e.boleto||'';
-    document.getElementById('einter-ambiente').value=e.inter_ambiente||'sandbox';
-    document.getElementById('einter-client-id').value=e.inter_client_id||'';
-    document.getElementById('einter-conta').value=e.inter_conta_corrente||'';
-    document.getElementById('einter-status').textContent=e.inter_configurada
-      ? 'Integração configurada'+(e.inter_cert_configurado?' com certificado.':'.')
-      : (e.inter_cert_configurado?'Certificado cadastrado; complete as credenciais.':'Integração ainda não configurada.');
+    if(document.getElementById('einter-ambiente')){
+      document.getElementById('einter-ambiente').value=e.inter_ambiente||'sandbox';
+      document.getElementById('einter-client-id').value=e.inter_client_id||'';
+      document.getElementById('einter-conta').value=e.inter_conta_corrente||'';
+      document.getElementById('einter-status').textContent=e.inter_configurada
+        ? 'Credenciais cadastradas. Teste a autenticação antes de usar.'
+        : (e.inter_cert_configurado?'Certificado cadastrado; complete as credenciais.':'Integração ainda não configurada.');
+    }
     document.getElementById('ecert-info').textContent=certInfoHtml(e);
   } else {
     document.getElementById('mod-emp-tit').textContent='Nova empresa';
@@ -8374,18 +8383,35 @@ async function salvarEmpresa(){
     : await api('/api/empresas','POST',d);
   if(empresaSalva?.erro){showSt('st-emp',empresaSalva.erro,true);return;}
   const empresaId=empresaSalva?.id||id;
-  const fd=new FormData();
-  fd.append('ambiente',document.getElementById('einter-ambiente').value||'sandbox');
-  fd.append('client_id',document.getElementById('einter-client-id').value||'');
-  fd.append('conta_corrente',document.getElementById('einter-conta').value||'');
-  fd.append('client_secret',document.getElementById('einter-secret').value||'');
-  fd.append('cert_senha',document.getElementById('einter-cert-pass').value||'');
-  const cert=document.getElementById('einter-cert-file')?.files?.[0];
-  if(cert)fd.append('certificado',cert);
-  const interResp=await fetch('/api/empresas/'+empresaId+'/inter',{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json());
-  if(interResp?.erro){showSt('st-emp',`Empresa salva, mas a configuração do Inter falhou: ${interResp.erro}`,true);return;}
+  document.getElementById('eid').value=empresaId;
+  if(document.getElementById('einter-ambiente')){
+    const fd=new FormData();
+    fd.append('ambiente',document.getElementById('einter-ambiente').value||'sandbox');
+    fd.append('client_id',document.getElementById('einter-client-id').value||'');
+    fd.append('conta_corrente',document.getElementById('einter-conta').value||'');
+    fd.append('client_secret',document.getElementById('einter-secret').value||'');
+    fd.append('cert_senha',document.getElementById('einter-cert-pass').value||'');
+    if(document.getElementById('einter-cert-sem-senha').checked)fd.append('cert_sem_senha','1');
+    const cert=document.getElementById('einter-cert-file').files?.[0],chave=document.getElementById('einter-key-file').files?.[0];
+    if(cert)fd.append('certificado',cert);
+    if(chave)fd.append('chave_privada',chave);
+    let interResp;
+    try{interResp=await apiForm('/api/empresas/'+empresaId+'/inter',fd,'POST');}
+    catch(e){interResp={erro:'Falha de conexão com o servidor.'};}
+    if(interResp?.erro){document.getElementById('einter-status').textContent=`Empresa salva, mas a configuração do Inter falhou: ${interResp.erro}`;document.getElementById('einter-status').style.color='var(--verm)';await loadEmps();return;}
+  }
   showSt('st-emp','Empresa salva!',false);
   closeModal('emp',true); await loadEmps(); renderEmps();
+}
+
+async function testarInterEmpresa(){
+  const id=document.getElementById('eid').value,st=document.getElementById('einter-status');
+  if(!id){st.textContent='Salve a empresa e as credenciais antes de testar.';return;}
+  st.style.color='';st.textContent='Testando credenciais salvas...';
+  const r=await api('/api/empresas/'+id+'/inter/testar','POST',{});
+  const erro=r?.erro||(!r?.ok?'Resposta inesperada ao testar a integração.':'');
+  st.style.color=erro?'var(--verm)':'var(--verde)';
+  st.textContent=erro||'Autenticação aceita pelo Inter. Confirme a titularidade da conta antes de emitir.';
 }
 
 async function excluirEmp(id,nome){
