@@ -1817,6 +1817,8 @@ def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empre
 @lr
 def api_cobranca_faturamento_nf(id):
     item = db.get_or_404(FaturamentoEnvio, id)
+    if item.inter_codigo and item.inter_status != "CANCELADO":
+        return jsonify({"erro": "Cancele o boleto no Banco Inter antes de substituir a nota fiscal."}), 409
     fs = request.files.get("arquivo")
     if not fs:
         return jsonify({"erro": "Arquivo da NF não enviado."}), 400
@@ -1842,8 +1844,7 @@ def api_cobranca_faturamento_nf(id):
     item.nf_serie = (request.form.get("nf_serie") or "").strip()
     metadata = _extrair_nf_metadata(os.path.join(UPLOAD_ROOT, rel), fs.filename or "")
     for campo in ("nf_numero", "nf_serie", "nf_data_emissao", "nf_chave", "nf_valor"):
-        if metadata.get(campo) not in (None, "", 0):
-            setattr(item, campo, metadata[campo])
+        setattr(item, campo, metadata.get(campo) or (0 if campo == "nf_valor" else ""))
     db.session.commit()
     return jsonify({"ok": True, "item": item.to_dict(), "nota_fiscal": metadata})
 
@@ -1900,7 +1901,8 @@ def _extrair_nf_metadata(path, nome_arquivo=""):
     ext = os.path.splitext(nome_arquivo or path)[1].lower()
     try:
         if ext == ".xml":
-            texto = open(path, "r", encoding="utf-8", errors="ignore").read()
+            with open(path, "r", encoding="utf-8", errors="ignore") as arquivo:
+                texto = arquivo.read()
         else:
             from pypdf import PdfReader
 
@@ -1919,23 +1921,27 @@ def _extrair_nf_metadata(path, nome_arquivo=""):
             resultado["nf_numero"] = valores.get("nNF", "")
             resultado["nf_serie"] = valores.get("serie", "")
             resultado["nf_data_emissao"] = (valores.get("dhEmi", "") or valores.get("dEmi", ""))[:10]
-            resultado["nf_chave"] = "".join(ch for ch in valores.get("chNFe", "") if ch.isdigit())
+            chave_xml = valores.get("chNFSe", "") or valores.get("chNFe", "")
+            if not chave_xml:
+                for no in raiz.iter():
+                    identificador = no.attrib.get("Id", "")
+                    if no.tag.rsplit("}", 1)[-1] in ("infNFSe", "infNFe") and identificador:
+                        chave_xml = identificador
+                        break
+            resultado["nf_chave"] = "".join(ch for ch in chave_xml if ch.isdigit())
             resultado["nf_valor"] = (
                 _to_float_safe(valores.get("vLiq"), 0)
                 or _to_float_safe(valores.get("ValorLiquidoNfse"), 0)
-                or _to_float_safe(valores.get("vNF"), 0)
                 or 0
             )
             return resultado
         except Exception:
             pass
-    chave = re.search(r"\b\d{44}\b", texto)
+    chave = re.search(r"\b(?:\d{50}|\d{44})\b", texto)
     numero = re.search(r"(?:n[úu]mero|n[ºo]|NF-e)\s*[:#-]?\s*(\d{1,12})", texto, re.I)
     serie = re.search(r"s[ée]rie\s*[:#-]?\s*(\d{1,6})", texto, re.I)
     data = re.search(r"(?:data\s*de\s*emiss[aã]o|emiss[aã]o)\s*[:#-]?\s*(\d{2}/\d{2}/\d{4}|\d{4}-\d{2}-\d{2})", texto, re.I)
-    valor = re.search(r"valor\s*l[ií]quido(?:\s*d[ae]\s*(?:nota|nfs-?e))?\s*[:R$\s]*([\d.,]+)", texto, re.I) or re.search(
-        r"(?:valor\s*total\s*da\s*nota|valor\s*total|vNF)\s*[:R$\s]*([\d.,]+)", texto, re.I
-    )
+    valor = re.search(r"valor\s*l[ií]quido(?:\s*d[ae]\s*(?:nota|nfs-?e))?\s*[:R$\s]*([\d.,]+)", texto, re.I)
     if chave:
         resultado["nf_chave"] = chave.group(0)
     if numero:
@@ -2091,14 +2097,17 @@ def _faturamento_email_corpos(item, medicao, valor_boleto, lista_docs, link):
     if re.fullmatch(r"\d{4}-\d{2}", competencia):
         competencia = f"{competencia[5:7]}/{competencia[:4]}"
     observacoes = (item.observacoes or "").strip()
+    chave_nf = (item.nf_chave or "").strip() if item.nf_caminho else ""
+    chave_texto = f"Chave de acesso da nota fiscal: {chave_nf or 'não identificada'}\n" if item.nf_caminho else ""
     corpo = (
         f"Prezado(a) {cliente},\n\n"
         f"Segue o faturamento referente à competência {competencia}.\n"
         f"Medição: {medicao.numero or ''}\n"
         f"Valor bruto: {dinheiro(item.valor)}\n"
         f"Desconto: {dinheiro(item.desconto)}\n"
-        f"Valor a pagar: {dinheiro(valor_boleto)}\n"
+        f"Valor líquido para pagamento: {dinheiro(valor_boleto)}\n"
         f"Vencimento: {vencimento}\n\n"
+        f"{chave_texto}"
         f"Anexamos {lista_docs}.\n\n"
         f"Acesse todos os documentos pelo link: {link}\n\n"
         + (f"{observacoes}\n\n" if observacoes else "")
@@ -2120,6 +2129,12 @@ def _faturamento_email_corpos(item, medicao, valor_boleto, lista_docs, link):
         '<strong>Observações:</strong><br>' + escape(observacoes).replace("\n", "<br>") + "</p>"
         if observacoes else ""
     )
+    chave_html = (
+        '<p style="margin:22px 0 0;color:#526477;font-size:14px;line-height:1.6">'
+        '<strong>Chave de acesso da nota fiscal:</strong><br>'
+        f'<span style="word-break:break-all">{escape(chave_nf or "não identificada")}</span></p>'
+        if item.nf_caminho else ""
+    )
     corpo_html = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="margin:0;padding:0;background-color:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#142c43">
@@ -2134,7 +2149,8 @@ def _faturamento_email_corpos(item, medicao, valor_boleto, lista_docs, link):
 <p style="margin:0 0 14px;font-size:15px;line-height:1.6">Prezado(a) <strong>{escape(cliente)}</strong>,</p>
 <p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#526477">Segue o faturamento referente à competência {escape(competencia)}. Confira os dados e acesse os documentos abaixo.</p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #e3ebf2;border-bottom:1px solid #e3ebf2">{linhas}
-<tr><td style="padding:14px 0;color:#123a5b;font-size:15px;font-weight:bold">Valor a pagar</td><td align="right" style="padding:14px 0;color:#123a5b;font-size:19px;font-weight:bold">{escape(dinheiro(valor_boleto))}</td></tr></table>
+<tr><td style="padding:14px 0;color:#123a5b;font-size:15px;font-weight:bold">Valor líquido para pagamento</td><td align="right" style="padding:14px 0;color:#123a5b;font-size:19px;font-weight:bold">{escape(dinheiro(valor_boleto))}</td></tr></table>
+{chave_html}
 <p style="margin:22px 0;font-size:14px;line-height:1.6;color:#526477">Anexamos {escape(lista_docs)}. Os documentos também estão disponíveis no link abaixo.</p>
 <table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="background-color:#176394;border-radius:4px">
 <a href="{escape(link, quote=True)}" style="display:inline-block;padding:14px 22px;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold">Acessar documentos</a>
@@ -2175,13 +2191,21 @@ def api_cobranca_faturamento_enviar(id):
         return jsonify({"erro": "O valor deve ser igual ou superior a R$ 2,50."}), 400
     if not item.data_prevista:
         return jsonify({"erro": "Informe a data de faturamento."}), 400
-    valor_boleto = _fat_valor_boleto(item)
     if item.status == "enviado" and not d.get("reenviar"):
         return jsonify({"erro": "Este faturamento já foi enviado."}), 409
 
     cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
     nf_path = os.path.join(UPLOAD_ROOT, item.nf_caminho) if item.nf_caminho else ""
     nf_disponivel = bool(nf_path and os.path.isfile(nf_path))
+    if item.nf_caminho and not nf_disponivel:
+        return jsonify({"erro": "Nota fiscal anexada não encontrada. Anexe novamente antes de enviar."}), 400
+    if nf_disponivel:
+        metadata = _extrair_nf_metadata(nf_path)
+        if metadata.get("nf_chave") and not item.nf_chave:
+            item.nf_chave = metadata["nf_chave"]
+        if not (item.nf_valor or 0):
+            return jsonify({"erro": "Informe o valor líquido da nota fiscal antes de enviar o faturamento."}), 400
+    valor_boleto = _fat_valor_boleto(item)
     try:
         medicao = _faturamento_obter_medicao(item, cliente)
     except ValueError as ex:
@@ -2474,6 +2498,52 @@ def _faturamento_cancelar_boleto_inter(item, motivo):
     return resposta
 
 
+def _faturamento_retornar_pendente(item):
+    status_anterior = item.status
+    cancelado = bool(item.inter_codigo and item.inter_status != "CANCELADO")
+    if cancelado:
+        try:
+            _faturamento_cancelar_boleto_inter(item, "Cancelamento do faturamento enviado")
+        except Exception as ex:
+            item.inter_erro = str(ex)[:500]
+            db.session.commit()
+            return jsonify({"erro": f"Não foi possível cancelar o boleto no Banco Inter. O faturamento permanece {status_anterior}: {ex}"}), 502
+    data_envio = item.data_envio.isoformat() if item.data_envio else None
+    item.status = "pendente"
+    item.data_envio = None
+    db.session.commit()
+    audit_event("faturamento_retornado_pendente", "usuario", session.get("uid"), "faturamento_envio", item.id, True, {"status_anterior": status_anterior, "data_envio_anterior": data_envio, "inter_codigo": item.inter_codigo if cancelado else None})
+    return jsonify({"ok": True, "retornado_pendente": True})
+
+
+@app.route("/api/cobranca/faturamento/restauracao", methods=["GET"])
+@lr
+def api_cobranca_faturamento_restauracao():
+    if not is_owner_user():
+        return jsonify({"erro": "Somente o usuário dono pode restaurar faturamentos em massa."}), 403
+    itens = FaturamentoEnvio.query.filter(FaturamentoEnvio.status.in_(("enviado", "excluido"))).order_by(FaturamentoEnvio.id).all()
+    return jsonify({
+        "ok": True,
+        "ids": [item.id for item in itens],
+        "enviados": sum(item.status == "enviado" for item in itens),
+        "excluidos": sum(item.status == "excluido" for item in itens),
+        "boletos_inter": sum(bool(item.inter_codigo and item.inter_status != "CANCELADO") for item in itens),
+    })
+
+
+@app.route("/api/cobranca/faturamento/<int:id>/restaurar", methods=["POST"])
+@lr
+def api_cobranca_faturamento_restaurar(id):
+    if not is_owner_user():
+        return jsonify({"erro": "Somente o usuário dono pode restaurar faturamentos em massa."}), 403
+    if (request.json or {}).get("confirmar") is not True:
+        return jsonify({"erro": "Confirme a restauração e o cancelamento dos boletos Inter."}), 400
+    item = db.get_or_404(FaturamentoEnvio, id)
+    if item.status not in ("enviado", "excluido"):
+        return jsonify({"erro": "O faturamento não está enviado nem excluído; nenhuma alteração foi feita."}), 409
+    return _faturamento_retornar_pendente(item)
+
+
 @app.route("/api/cobranca/faturamento/<int:id>/excluir", methods=["POST"])
 @lr
 def api_cobranca_faturamento_excluir(id):
@@ -2481,20 +2551,7 @@ def api_cobranca_faturamento_excluir(id):
     if item.status == "processando":
         return jsonify({"erro": "Faturamento em envio não pode ser excluído."}), 409
     if item.status == "enviado":
-        cancelado = bool(item.inter_codigo and item.inter_status != "CANCELADO")
-        if cancelado:
-            try:
-                _faturamento_cancelar_boleto_inter(item, "Cancelamento do faturamento enviado")
-            except Exception as ex:
-                item.inter_erro = str(ex)[:500]
-                db.session.commit()
-                return jsonify({"erro": f"Não foi possível cancelar o boleto no Banco Inter. O faturamento permanece enviado: {ex}"}), 502
-        data_envio = item.data_envio.isoformat() if item.data_envio else None
-        item.status = "pendente"
-        item.data_envio = None
-        db.session.commit()
-        audit_event("faturamento_retornado_pendente", "usuario", session.get("uid"), "faturamento_envio", item.id, True, {"data_envio_anterior": data_envio, "inter_codigo": item.inter_codigo if cancelado else None})
-        return jsonify({"ok": True, "retornado_pendente": True})
+        return _faturamento_retornar_pendente(item)
     if item.inter_codigo and item.inter_status != "CANCELADO":
         return jsonify({"erro": "Cancele o boleto no Banco Inter antes de excluir este faturamento."}), 409
     # Mantém o registro para o faturamento automático da competência não recriá-lo.
@@ -2638,9 +2695,13 @@ def api_cobranca_faturamento_editar(id):
     try:
         novo_valor = max(0, float(d.get("valor") or 0)) if "valor" in d else item.valor
         novo_desconto = max(0, float(d.get("desconto") or 0)) if "desconto" in d else item.desconto
+        novo_nf_valor = max(0, float(d.get("nf_valor") or 0)) if "nf_valor" in d else item.nf_valor
     except (TypeError, ValueError):
         return jsonify({"erro": "Valor ou desconto inválido."}), 400
     novo_cnpj = norm_doc(d.get("cliente_cnpj")) if "cliente_cnpj" in d else item.cliente_cnpj
+    nova_chave_nf = only_digits(d.get("nf_chave") or "") if "nf_chave" in d else item.nf_chave
+    if nova_chave_nf and len(nova_chave_nf) not in (44, 50):
+        return jsonify({"erro": "A chave de acesso da nota fiscal deve ter 44 ou 50 dígitos."}), 400
     nova_empresa = (to_num(d.get("empresa_id")) or None) if "empresa_id" in d else item.empresa_id
     if nova_empresa and not db.session.get(Empresa, nova_empresa):
         return jsonify({"erro": "A empresa emissora selecionada não foi encontrada."}), 400
@@ -2650,6 +2711,7 @@ def api_cobranca_faturamento_editar(id):
         if (
             novo_valor != item.valor
             or novo_desconto != item.desconto
+            or (novo_nf_valor or 0) != (item.nf_valor or 0)
             or only_digits(novo_cnpj or "") != only_digits(item.cliente_cnpj or "")
             or nova_empresa != empresa_inter
             or ("data_vencimento" in d and (d["data_vencimento"] or item.data_prevista) != _fat_venc(item))
@@ -2681,6 +2743,8 @@ def api_cobranca_faturamento_editar(id):
         item.empresa_id = nova_empresa
     if "valor" in d: item.valor = novo_valor
     if "desconto" in d: item.desconto = novo_desconto
+    if "nf_valor" in d: item.nf_valor = novo_nf_valor
+    if "nf_chave" in d: item.nf_chave = nova_chave_nf
     if desconto_alterado and item.medicao_id:
         medicao = db.session.get(Medicao, item.medicao_id)
         if medicao:

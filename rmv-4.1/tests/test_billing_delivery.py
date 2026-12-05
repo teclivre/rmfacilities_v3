@@ -87,17 +87,19 @@ class BillingDeliveryTests(unittest.TestCase):
         item = app_module.FaturamentoEnvio(
             cliente_nome="Cliente <Teste>", competencia="2026-12",
             data_prevista="2026-12-10", valor=5837.46, desconto=10,
-            observacoes="A & B\nObrigado",
+            observacoes="A & B\nObrigado", nf_caminho="nota.pdf", nf_chave="1" * 50,
         )
         texto, html = app_module._faturamento_email_corpos(
             item, app_module.Medicao(numero="115/2026"), 5000.12,
             "o boleto e a nota fiscal", "https://example.com/doc?a=1&b=2",
         )
         self.assertIn("Prezado(a) Cliente <Teste>", texto)
-        self.assertIn("Valor a pagar: R$ 5.000,12", texto)
+        self.assertIn("Valor líquido para pagamento: R$ 5.000,12", texto)
+        self.assertIn("Chave de acesso da nota fiscal: " + "1" * 50, texto)
         self.assertIn("Cliente &lt;Teste&gt;", html)
         self.assertIn("A &amp; B<br>Obrigado", html)
         self.assertIn("R$ 5.000,12", html)
+        self.assertIn("1" * 50, html)
         self.assertIn("10/12/2026", html)
         self.assertIn('href="https://example.com/doc?a=1&amp;b=2"', html)
 
@@ -198,6 +200,7 @@ class BillingDeliveryTests(unittest.TestCase):
                     cliente_cidade="São Paulo", cliente_estado="SP", cliente_cep="01001000",
                     competencia="2026-12", data_prevista="2026-12-10", valor=100,
                     desconto=10, status="pendente", nf_caminho="nota.pdf",
+                    nf_valor=90,
                     boleto_caminho="" if automatic else "boleto.pdf",
                     descricao_servico="Descrição original", observacoes="Mensagem",
                 )
@@ -319,6 +322,76 @@ class BillingDeliveryTests(unittest.TestCase):
         item.nf_caminho, item.nf_valor = "x.pdf", 870.5
         self.assertEqual(app_module._fat_valor_boleto(item), 870.5)
 
+    def test_extracts_nfse_access_key_and_net_value_from_pdf_text(self):
+        chave = "1234567890" * 5
+        page = SimpleNamespace(extract_text=lambda: (
+            f"CHAVE DE ACESSO DA NFS-e\n{chave}\n"
+            "VALOR TOTAL DA NFS-e\nR$ 5.834,46\n"
+            "VALOR LÍQUIDO DA NFS-e\nR$ 5.075,98\n"
+            "VALOR LÍQUIDO DA NFS-e + IBS/CBS\nR$ 0,00"
+        ))
+        with patch("pypdf.PdfReader", return_value=SimpleNamespace(pages=[page])):
+            metadata = app_module._extrair_nf_metadata("nota.pdf")
+        self.assertEqual(metadata["nf_chave"], chave)
+        self.assertEqual(metadata["nf_valor"], 5075.98)
+
+    def test_does_not_treat_invoice_gross_amount_as_net(self):
+        page = SimpleNamespace(extract_text=lambda: "VALOR TOTAL DA NOTA R$ 5.834,46")
+        with patch("pypdf.PdfReader", return_value=SimpleNamespace(pages=[page])):
+            metadata = app_module._extrair_nf_metadata("nota.pdf")
+        self.assertNotIn("nf_valor", metadata)
+
+    def test_extracts_nfse_xml_id_and_net_value(self):
+        chave = "1234567890" * 5
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "nota.xml")
+            with open(path, "w", encoding="utf-8") as file:
+                file.write(f'<NFSe><infNFSe Id="NFS{chave}"><vLiq>5075.98</vLiq></infNFSe></NFSe>')
+            metadata = app_module._extrair_nf_metadata(path)
+        self.assertEqual(metadata["nf_chave"], chave)
+        self.assertEqual(metadata["nf_valor"], 5075.98)
+
+    def test_inter_boleto_line_in_pdf_is_extracted(self):
+        linha = "07790.00116 12135.669799 09464.063149 2 16640000050759"
+        page = SimpleNamespace(extract_text=lambda: f"Inter 077-9 {linha}\nValor do Documento")
+        with patch("pypdf.PdfReader", return_value=SimpleNamespace(pages=[page])):
+            dados = app_module._boleto_dados_pdf("boleto.pdf")
+        self.assertEqual(dados["linha"], linha)
+        self.assertEqual(len(dados["barras"]), 44)
+        self.assertEqual(dados["pix"], "")
+
+    def test_delivery_requires_net_invoice_value(self):
+        with tempfile.TemporaryDirectory() as root:
+            with open(os.path.join(root, "nota.pdf"), "wb") as file:
+                file.write(b"%PDF-nota")
+            item = app_module.FaturamentoEnvio(
+                id=1, valor=100, desconto=0, status="pendente",
+                data_prevista="2026-12-10", nf_caminho="nota.pdf", nf_valor=0,
+            )
+            with (
+                app_module.app.test_request_context(json={}),
+                patch.object(app_module, "UPLOAD_ROOT", root),
+                patch.object(app_module.db, "get_or_404", return_value=item),
+                patch.object(app_module, "_extrair_nf_metadata", return_value={}),
+            ):
+                response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+        self.assertEqual(status, 400)
+        self.assertIn("valor líquido da nota fiscal", response.get_json()["erro"])
+        self.assertEqual(item.status, "pendente")
+
+    def test_registered_inter_boleto_prevents_changing_invoice_value(self):
+        item = app_module.FaturamentoEnvio(
+            id=1, valor=100, desconto=0, nf_valor=90, inter_codigo="codigo-1",
+            inter_status="BOLETO_GERADO",
+        )
+        with (
+            app_module.app.test_request_context(json={"nf_valor": 80}),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+        ):
+            response, status = app_module.api_cobranca_faturamento_editar.__wrapped__(1)
+        self.assertEqual(status, 409)
+        self.assertEqual(item.nf_valor, 90)
+
     def test_removing_sent_billing_cancels_inter_and_returns_it_to_pending(self):
         from datetime import datetime
 
@@ -397,6 +470,75 @@ class BillingDeliveryTests(unittest.TestCase):
             response, status = app_module.api_cobranca_faturamento_excluir.__wrapped__(1)
         self.assertEqual(status, 409)
         self.assertEqual(item.status, "pendente")
+
+    def test_bulk_restore_requires_owner_and_confirmation(self):
+        for owner, payload, expected in ((False, {"confirmar": True}, 403), (True, {}, 400)):
+            with (
+                self.subTest(owner=owner),
+                app_module.app.test_request_context(json=payload),
+                patch.object(app_module, "is_owner_user", return_value=owner),
+                patch.object(app_module.db, "get_or_404") as get_item,
+            ):
+                response, status = app_module.api_cobranca_faturamento_restaurar.__wrapped__(1)
+                self.assertEqual(status, expected)
+                self.assertTrue(response.get_json()["erro"])
+                get_item.assert_not_called()
+
+    def test_bulk_restore_preview_counts_sent_excluded_and_active_inter(self):
+        itens = [
+            app_module.FaturamentoEnvio(id=1, status="enviado", inter_codigo="ativo", inter_status="BOLETO_GERADO"),
+            app_module.FaturamentoEnvio(id=2, status="excluido", inter_codigo="cancelado", inter_status="CANCELADO"),
+        ]
+        with (
+            app_module.app.test_request_context(),
+            patch.object(app_module, "is_owner_user", return_value=True),
+            patch.object(app_module.FaturamentoEnvio, "query") as query,
+        ):
+            query.filter.return_value.order_by.return_value.all.return_value = itens
+            result = app_module.api_cobranca_faturamento_restauracao.__wrapped__().get_json()
+        self.assertEqual(result["ids"], [1, 2])
+        self.assertEqual((result["enviados"], result["excluidos"], result["boletos_inter"]), (1, 1, 1))
+
+    def test_bulk_restore_cancelled_invoice_preserves_contract_and_documents(self):
+        item = app_module.FaturamentoEnvio(
+            id=1, status="excluido", contrato_id=8, medicao_id=10, nf_caminho="nota.pdf",
+            boleto_caminho="faturamento/1/boleto_inter_1_123.pdf",
+            inter_codigo="codigo-1", inter_status="BOLETO_GERADO",
+        )
+        with (
+            app_module.app.test_request_context(json={"confirmar": True}),
+            patch.object(app_module, "is_owner_user", return_value=True),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+            patch.object(app_module.db.session, "get", return_value=None),
+            patch.object(app_module.db.session, "commit"),
+            patch.object(app_module, "_inter_request", return_value={}) as inter,
+            patch.object(app_module, "audit_event") as audit,
+        ):
+            response = app_module.api_cobranca_faturamento_restaurar.__wrapped__(1)
+        self.assertTrue(response.get_json()["retornado_pendente"])
+        self.assertEqual(item.status, "pendente")
+        self.assertEqual((item.contrato_id, item.medicao_id, item.nf_caminho), (8, 10, "nota.pdf"))
+        self.assertEqual(item.inter_status, "CANCELADO")
+        self.assertEqual(item.boleto_caminho, "")
+        self.assertEqual(audit.call_args.args[-1]["status_anterior"], "excluido")
+        inter.assert_called_once()
+
+    def test_bulk_restore_leaves_excluded_invoice_when_cancellation_fails(self):
+        item = app_module.FaturamentoEnvio(
+            id=1, status="excluido", inter_codigo="codigo-1", inter_status="BOLETO_GERADO",
+        )
+        with (
+            app_module.app.test_request_context(json={"confirmar": True}),
+            patch.object(app_module, "is_owner_user", return_value=True),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+            patch.object(app_module.db.session, "commit"),
+            patch.object(app_module, "_inter_request", side_effect=RuntimeError("falha no banco")),
+            patch.object(app_module, "audit_event"),
+        ):
+            response, status = app_module.api_cobranca_faturamento_restaurar.__wrapped__(1)
+        self.assertEqual(status, 502)
+        self.assertIn("permanece excluido", response.get_json()["erro"])
+        self.assertEqual(item.status, "excluido")
 
     def test_registered_inter_boleto_prevents_changing_its_amount(self):
         item = app_module.FaturamentoEnvio(

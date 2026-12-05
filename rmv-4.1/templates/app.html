@@ -583,6 +583,32 @@ async function fatEnvioEditarContrato(clienteId,contratoId){
   if(!todos.length)todos=await api('/api/clientes');
   openModalContrato(clienteId,contratoId);
 }
+async function fatRestaurarTodos(){
+  const btn=document.getElementById('fat-restaurar-todos'), detalhes=document.getElementById('fat-restaurar-erros');
+  if(btn.disabled)return;
+  btn.disabled=true;detalhes.textContent='';
+  try{
+    const previa=await api('/api/cobranca/faturamento/restauracao');
+    if(previa?.erro){fatEnvioStatus(previa.erro);return;}
+    const ids=previa.ids||[];
+    if(!ids.length){fatEnvioStatus('Não há faturamentos enviados ou excluídos para restaurar.',true);return;}
+    const resposta=prompt(`Serão restaurados ${previa.enviados} faturamento(s) enviado(s) e ${previa.excluidos} excluído(s), de TODAS as competências. ${previa.boletos_inter} boleto(s) Inter serão cancelados. Os contratos não serão alterados. Faturamentos com falha no cancelamento não serão restaurados.\n\nDigite RESTAURAR para confirmar.`);
+    if(resposta!=='RESTAURAR')return;
+    let restaurados=0;const falhas=[];
+    for(const id of ids){
+      fatEnvioStatus(`Restaurando ${restaurados+falhas.length+1} de ${ids.length}...`,true);
+      const r=await api('/api/cobranca/faturamento/'+id+'/restaurar','POST',{confirmar:true});
+      if(r?.erro){
+        falhas.push(`#${id}: ${r.erro}`);
+        if(r.erro.startsWith('Falha de conexao'))break;
+      }else if(r?.retornado_pendente)restaurados++;
+      else {falhas.push(`#${id}: resposta inesperada do servidor.`);break;}
+    }
+    detalhes.textContent=falhas.join('\n');
+    fatEnvioStatus(`${restaurados} faturamento(s) retornaram a pendente. ${falhas.length} falha(s).${restaurados+falhas.length<ids.length?' Operação interrompida; execute novamente para os restantes.':''}`,!falhas.length);
+    await fatEnvioCarregar();
+  }finally{btn.disabled=false;}
+}
 async function fatEnvioExcluir(id){
   const item=_fatKanbanItens.find(i=>Number(i.id)===id);
   if(!confirm(item?.status==='enviado'?'Retornar o faturamento de '+(item.cliente_nome||'este cliente')+' para pendente? O boleto emitido pelo Banco Inter será cancelado; a nota fiscal e a medição serão mantidas.':'Excluir o faturamento de '+(item?.cliente_nome||'este cliente')+' desta competência? Ele não será enviado.'))return;
@@ -663,8 +689,10 @@ async function fatDetalheCarregar(id){
   document.getElementById('fat-det-obs').value=i.observacoes||'';
   const nfInfo=document.getElementById('fat-det-nf-info');
   nfInfo.textContent=i.nf_anexada
-    ? `NF anexada${i.nf_numero?` — nº ${i.nf_numero}${i.nf_serie?' / série '+i.nf_serie:''}`:''}${i.nf_valor?` · ${Number(i.nf_valor).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}`:''}`
+    ? `NF anexada${i.nf_numero?` — nº ${i.nf_numero}${i.nf_serie?' / série '+i.nf_serie:''}`:''}${i.nf_chave?' · Chave: '+i.nf_chave:' · Chave não identificada'}${!i.nf_valor?' · Informe o valor líquido da nota.':''}`
     : 'Nenhuma NF anexada.';
+  document.getElementById('fat-det-nf-valor').value=i.nf_valor||'';
+  document.getElementById('fat-det-nf-chave').value=i.nf_chave||'';
   const nfDownload=document.getElementById('fat-det-nf-baixar');
   nfDownload.href=`/api/cobranca/faturamento/${_fatDetalheId}/nf/download`;
   nfDownload.style.display=i.nf_anexada?'inline-flex':'none';
@@ -686,7 +714,7 @@ async function fatDetalheCarregar(id){
   document.getElementById('fat-det-cancelar').style.display=i.inter_codigo&&i.inter_status!=='CANCELADO'?'inline-flex':'none';
   fatDetalheAtualizarLiquido();
 }
-function fatDetalheDados(){return {empresa_id:parseInt(document.getElementById('fat-det-empresa').value||'0',10)||null,cliente_nome:document.getElementById('fat-det-nome').value.trim(),cliente_cnpj:document.getElementById('fat-det-cnpj').value.trim(),competencia:document.getElementById('fat-det-comp').value,data_prevista:document.getElementById('fat-det-data').value,data_vencimento:document.getElementById('fat-det-venc').value,cliente_email:document.getElementById('fat-det-email').value.trim(),cliente_telefone:document.getElementById('fat-det-telefone').value.trim(),cliente_endereco:document.getElementById('fat-det-endereco').value.trim(),cliente_bairro:document.getElementById('fat-det-bairro').value.trim(),cliente_cidade:document.getElementById('fat-det-cidade').value.trim(),cliente_estado:document.getElementById('fat-det-estado').value.trim().toUpperCase(),cliente_cep:document.getElementById('fat-det-cep').value.trim(),valor:parseFloat(document.getElementById('fat-det-valor').value||0),desconto:parseFloat(document.getElementById('fat-det-desconto').value||0),descricao_servico:document.getElementById('fat-det-descricao').value.trim(),observacoes:document.getElementById('fat-det-obs').value.trim()};}
+function fatDetalheDados(){return {empresa_id:parseInt(document.getElementById('fat-det-empresa').value||'0',10)||null,cliente_nome:document.getElementById('fat-det-nome').value.trim(),cliente_cnpj:document.getElementById('fat-det-cnpj').value.trim(),competencia:document.getElementById('fat-det-comp').value,data_prevista:document.getElementById('fat-det-data').value,data_vencimento:document.getElementById('fat-det-venc').value,cliente_email:document.getElementById('fat-det-email').value.trim(),cliente_telefone:document.getElementById('fat-det-telefone').value.trim(),cliente_endereco:document.getElementById('fat-det-endereco').value.trim(),cliente_bairro:document.getElementById('fat-det-bairro').value.trim(),cliente_cidade:document.getElementById('fat-det-cidade').value.trim(),cliente_estado:document.getElementById('fat-det-estado').value.trim().toUpperCase(),cliente_cep:document.getElementById('fat-det-cep').value.trim(),valor:parseFloat(document.getElementById('fat-det-valor').value||0),desconto:parseFloat(document.getElementById('fat-det-desconto').value||0),nf_valor:parseFloat(document.getElementById('fat-det-nf-valor').value||0),nf_chave:document.getElementById('fat-det-nf-chave').value.trim(),descricao_servico:document.getElementById('fat-det-descricao').value.trim(),observacoes:document.getElementById('fat-det-obs').value.trim()};}
 async function fatDetalheSalvar(){const r=await api('/api/cobranca/faturamento/'+_fatDetalheId,'PUT',fatDetalheDados());if(r?.erro){fatDetalheStatus(r.erro);return false;}fatDetalheStatus('Alterações salvas.',true);return true;}
 async function fatDetalheAnexar(tipo,atualizar=true){const el=document.getElementById('fat-det-'+tipo),file=el?.files?.[0];if(!file){fatDetalheStatus(tipo==='nf'?'Selecione a NF em PDF ou XML.':'Selecione o boleto em PDF.');return false;}const fd=new FormData();fd.append('arquivo',file);try{const resp=await fetch('/api/cobranca/faturamento/'+_fatDetalheId+'/'+tipo,{method:'POST',body:fd,credentials:'same-origin'});const r=await resp.json();if(!resp.ok||r?.erro){fatDetalheStatus(r?.erro||'Não foi possível anexar o arquivo.');return false;}el.value='';if(atualizar){await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus(tipo==='nf'?'NF anexada com sucesso.':'Boleto anexado com sucesso.',true);fatEnvioCarregar();}return true;}catch(e){fatDetalheStatus('Não foi possível enviar o arquivo. Verifique a conexão e tente novamente.');return false;}}
 async function fatDetalheAnexarNF(){if(await fatDetalheSalvar())return fatDetalheAnexar('nf');}
@@ -1618,7 +1646,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     <!-- ══ RÉGUA DE COBRANÇA ══ -->
     <div id="pg-cobrancas" class="pg">
       <div class="card" style="margin-bottom:12px">
-        <div class="card-header"><span class="card-title">Envio de faturamento</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn b-gh b-sm" onclick="fatEnvioCarregar()">Atualizar</button><button class="btn b-gh b-sm" onclick="fatAbrirConfigCnab400()">Configurar CNAB400</button><button id="fat-cnab-gerar" class="btn b-az b-sm" onclick="fatGerarRemessaCnab400()">Gerar REM CNAB400</button></div></div>
+        <div class="card-header"><span class="card-title">Envio de faturamento</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn b-gh b-sm" onclick="fatEnvioCarregar()">Atualizar</button>{% if session.get('perfil') == 'dono' %}<button id="fat-restaurar-todos" class="btn b-gh b-sm" onclick="fatRestaurarTodos()">Restaurar enviados e excluídos</button>{% endif %}<button class="btn b-gh b-sm" onclick="fatAbrirConfigCnab400()">Configurar CNAB400</button><button id="fat-cnab-gerar" class="btn b-az b-sm" onclick="fatGerarRemessaCnab400()">Gerar REM CNAB400</button></div></div>
         <div style="padding:12px 0;color:var(--text-muted);font-size:13px">Clientes cadastrados entram pela data de faturamento do contrato. O envio avulso aceita um CNPJ e busca o cadastro automaticamente.</div>
         <div class="g4" style="margin-bottom:10px">
           <div class="f"><label>Buscar cliente ou CNPJ</label><input id="fat-envio-busca" placeholder="Digite o CNPJ" oninput="fatEnvioBuscarCliente()"><div id="fat-envio-sugestoes" style="font-size:11px"></div></div>
@@ -1629,6 +1657,7 @@ document.addEventListener('DOMContentLoaded',()=>{
           <div class="f"><label>Data de envio</label><input id="fat-envio-data" type="date"></div>
         </div>
         <div id="fat-envio-status" class="st"></div>
+        <div id="fat-restaurar-erros" style="white-space:pre-wrap;color:var(--verm);font-size:12px"></div>
         <div class="fat-kanban" id="fat-kanban">
           <div class="fat-col" data-etapa="pendente"><div class="fat-col-h"><b>Para faturar / Atrasados</b><span class="fat-col-s" id="fat-sum-pendente"></span></div><div class="fat-col-b" id="fat-col-pendente"></div></div>
           <div class="fat-col" data-etapa="hoje"><div class="fat-col-h"><b>Faturar hoje</b><span class="fat-col-s" id="fat-sum-hoje"></span></div><div class="fat-col-b" id="fat-col-hoje"></div></div>
@@ -1727,6 +1756,9 @@ document.addEventListener('DOMContentLoaded',()=>{
           <div style="font-weight:700;margin-bottom:8px">Nota fiscal</div>
           <input id="fat-det-nf" type="file" accept=".pdf,.xml,application/pdf,text/xml" onchange="if(this.files.length)fatDetalheAnexarNF()">
           <div id="fat-det-nf-info" style="font-size:12px;color:var(--text-muted);margin-top:6px">Nenhuma NF anexada.</div>
+          <div class="f" style="margin-top:8px"><label>Valor líquido da nota fiscal (R$)</label><input id="fat-det-nf-valor" type="number" min="0" step="0.01" placeholder="Confira o valor da nota"></div>
+          <div class="f" style="margin-top:8px"><label>Chave de acesso da nota fiscal</label><input id="fat-det-nf-chave" inputmode="numeric" placeholder="Confira a chave da nota"></div>
+          <div class="hint">Confira o valor extraído; se não for identificado, informe o valor líquido da nota.</div>
           <a id="fat-det-nf-baixar" class="btn b-gh b-sm" style="display:none;margin-top:8px" target="_blank">Baixar nota fiscal</a>
         </div>
         <div class="card" style="background:var(--cinza-cl);margin-top:12px;padding:12px">
