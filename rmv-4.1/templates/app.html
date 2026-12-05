@@ -591,6 +591,29 @@ async function fatEnvioExcluir(id){
   fatEnvioStatus('Faturamento excluído.',true);fatEnvioCarregar();
 }
 function fatEnvioAbrirNovaAba(id){window.open('/?faturamento_envio='+encodeURIComponent(id),'faturamento-'+id,'noopener');}
+let _fatAvulsoTimer=null,_fatAvulsoClientes={};
+function fatAvulsoPreencher(id){
+  const c=_fatAvulsoClientes[id];if(!c)return;
+  document.getElementById('fat-avulso-nome').value=c.nome||'';
+  document.getElementById('fat-avulso-cnpj').value=fmtDoc?fmtDoc(c.cnpj||''):(c.cnpj||'');
+  document.getElementById('fat-avulso-email').value=c.email||'';
+  if(c.empresa_id){const sel=document.getElementById('fat-avulso-empresa');if(sel)sel.value=String(c.empresa_id);}
+  document.getElementById('fat-avulso-sugestoes').innerHTML='Cliente do cadastro: <b>'+fatEnvioEsc(c.nome)+'</b>';
+}
+function fatAvulsoBuscar(campo){
+  clearTimeout(_fatAvulsoTimer);
+  const q=(document.getElementById(campo==='cnpj'?'fat-avulso-cnpj':'fat-avulso-nome').value||'').trim();
+  const box=document.getElementById('fat-avulso-sugestoes');
+  const dig=q.replace(/\D/g,'');
+  if(campo==='cnpj'?dig.length<5:q.length<3){box.innerHTML='';return;}
+  _fatAvulsoTimer=setTimeout(async()=>{
+    const lista=await api('/api/clientes?q='+encodeURIComponent(campo==='cnpj'?dig:q));
+    const itens=(Array.isArray(lista)?lista:[]).slice(0,8);
+    itens.forEach(c=>{_fatAvulsoClientes[c.id]=c;});
+    if(campo==='cnpj'&&dig.length>=14&&itens.length===1){fatAvulsoPreencher(itens[0].id);return;}
+    box.innerHTML=itens.length?itens.map(c=>`<button type="button" class="btn b-gh b-sm" style="margin:3px 3px 0 0" onclick="fatAvulsoPreencher(${c.id})">${fatEnvioEsc(c.nome)} · ${fatEnvioEsc(c.cnpj||'')}</button>`).join(''):'<span style="color:var(--text-muted)">Nenhum cliente encontrado no cadastro.</span>';
+  },250);
+}
 async function fatEnvioCriarAvulso(){
   const st=t=>{const el=document.getElementById('fat-avulso-status');if(el){el.textContent=t;el.className='st '+(t&&t.startsWith('Faturamento')?'ok':'');}};
   const hoje=new Date().toISOString().slice(0,10);
@@ -1632,11 +1655,12 @@ document.addEventListener('DOMContentLoaded',()=>{
       <div class="card" style="margin-bottom:12px">
         <div class="card-header"><span class="card-title">Envio avulso</span></div>
         <div style="padding:12px 0;color:var(--text-muted);font-size:13px">O faturamento avulso criado aqui aparece automaticamente nos blocos de cobrança. O CNPJ é buscado no cadastro.</div>
+        <div id="fat-avulso-sugestoes" style="font-size:12px;margin-bottom:8px"></div>
         <div id="fat-avulso-status" class="st"></div>
           <div class="g4">
             <div class="f"><label>Empresa emissora do boleto</label><select id="fat-avulso-empresa"><option value="">Selecione a empresa emissora</option></select></div>
-            <div class="f"><label>Nome *</label><input id="fat-avulso-nome"></div>
-            <div class="f"><label>CNPJ *</label><input id="fat-avulso-cnpj" placeholder="Será buscado no cadastro"></div>
+            <div class="f"><label>Nome *</label><input id="fat-avulso-nome" autocomplete="off" placeholder="Digite para buscar no cadastro" oninput="fatAvulsoBuscar('nome')"></div>
+            <div class="f"><label>CNPJ *</label><input id="fat-avulso-cnpj" autocomplete="off" placeholder="Digite o CNPJ para buscar no cadastro" oninput="fatAvulsoBuscar('cnpj')"></div>
             <div class="f"><label>E-mail</label><input id="fat-avulso-email" type="email"></div>
             <div class="f"><label>Valor *</label><input id="fat-avulso-valor" type="number" min="2.50" step="0.01"></div>
             <div class="f"><label>Descrição do serviço</label><input id="fat-avulso-desc" value="Serviço avulso"></div>
@@ -1699,17 +1723,15 @@ document.addEventListener('DOMContentLoaded',()=>{
         <div class="f" style="margin-top:10px"><label>Mensagem / observações para o cliente</label><textarea id="fat-det-obs" rows="4" placeholder="Mensagem que será incluída no e-mail e nas observações da medição"></textarea></div>
         <div class="card" style="background:var(--cinza-cl);margin-top:12px;padding:12px">
           <div style="font-weight:700;margin-bottom:8px">Nota fiscal</div>
-          <input id="fat-det-nf" type="file" accept=".pdf,.xml,application/pdf,text/xml">
+          <input id="fat-det-nf" type="file" accept=".pdf,.xml,application/pdf,text/xml" onchange="if(this.files.length)fatDetalheAnexarNF()">
           <div id="fat-det-nf-info" style="font-size:12px;color:var(--text-muted);margin-top:6px">Nenhuma NF anexada.</div>
           <a id="fat-det-nf-baixar" class="btn b-gh b-sm" style="display:none;margin-top:8px" target="_blank">Baixar nota fiscal</a>
-          <button class="btn b-gh b-sm" style="margin-top:8px" onclick="fatDetalheAnexarNF()">Anexar e ler NF</button>
         </div>
         <div class="card" style="background:var(--cinza-cl);margin-top:12px;padding:12px">
           <div style="font-weight:700;margin-bottom:8px">Boleto</div>
-          <input id="fat-det-boleto" type="file" accept=".pdf,application/pdf">
+          <input id="fat-det-boleto" type="file" accept=".pdf,application/pdf" onchange="if(this.files.length)fatDetalheAnexarBoleto()">
           <div id="fat-det-boleto-info" style="font-size:12px;color:var(--text-muted);margin-top:6px">Nenhum boleto anexado. Se o Banco Inter estiver configurado, o sistema tentará gerar o boleto ao enviar.</div>
           <a id="fat-det-boleto-baixar" class="btn b-gh b-sm" style="display:none;margin-top:8px" target="_blank">Baixar boleto</a>
-          <button class="btn b-gh b-sm" style="margin-top:8px" onclick="fatDetalheAnexarBoleto()">Anexar boleto PDF</button>
         </div>
         <div class="card" style="background:var(--cinza-cl);margin-top:12px;padding:12px">
           <div style="font-weight:700;margin-bottom:8px">Medição</div>
