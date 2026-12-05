@@ -541,7 +541,7 @@ class BillingDeliveryTests(unittest.TestCase):
         self.assertEqual(item.status, "excluido")
 
     def test_reset_requires_owner_and_explicit_confirmation(self):
-        for owner, payload, expected in ((False, {"confirmar": True}, 403), (True, {}, 400)):
+        for owner, payload, expected in ((False, {"confirmacao": "APAGAR"}, 403), (True, {"confirmar": True}, 400)):
             with (
                 self.subTest(owner=owner),
                 app_module.app.test_request_context(method="POST", json=payload),
@@ -554,7 +554,7 @@ class BillingDeliveryTests(unittest.TestCase):
                 self.assertTrue(response.get_json()["erro"])
                 save.assert_not_called()
 
-    def test_reset_archives_invoice_after_inter_cancellation(self):
+    def test_reset_deletes_invoice_after_inter_cancellation(self):
         item = app_module.FaturamentoEnvio(
             id=3, status="enviado", competencia="2026-12", contrato_id=8,
             medicao_id=10, nf_caminho="nota.pdf",
@@ -562,44 +562,72 @@ class BillingDeliveryTests(unittest.TestCase):
             inter_codigo="codigo-1", inter_status="BOLETO_GERADO",
         )
         with (
-            app_module.app.test_request_context(method="POST", json={"confirmar": True}),
+            app_module.app.test_request_context(method="POST", json={"confirmacao": "APAGAR"}),
             patch.object(app_module, "is_owner_user", return_value=True),
             patch.object(app_module, "_fat_config_valor", return_value="2026-12"),
             patch.object(app_module.db, "get_or_404", return_value=item),
             patch.object(app_module.db.session, "get", return_value=None),
             patch.object(app_module.db.session, "commit"),
+            patch.object(app_module.db.session, "delete") as delete,
+            patch.object(app_module.db.session, "add") as add,
             patch.object(app_module, "_inter_request", return_value={}) as inter,
-            patch.object(app_module, "audit_event"),
         ):
             response = app_module.api_cobranca_faturamento_zerar_item.__wrapped__(3)
         self.assertTrue(response.get_json()["ok"])
-        self.assertEqual(item.status, "arquivado")
+        delete.assert_called_once_with(item)
         self.assertEqual((item.contrato_id, item.medicao_id, item.nf_caminho), (8, 10, "nota.pdf"))
-        self.assertEqual(item.boleto_caminho, "faturamento/3/boleto_inter_3_123.pdf")
         self.assertEqual(item.inter_status, "CANCELADO")
+        self.assertEqual(add.call_args.args[0].evento, "faturamento_apagado_reset")
         inter.assert_called_once()
 
-    def test_reset_failure_keeps_invoice_unarchived_and_blocks_completion(self):
+    def test_reset_deletes_with_persistent_warning_when_inter_cancellation_fails(self):
         item = app_module.FaturamentoEnvio(
-            id=3, status="enviado", competencia="2026-12",
+            id=3, status="enviado", competencia="2026-12", cliente_nome="Cliente",
             inter_codigo="codigo-1", inter_status="BOLETO_GERADO",
         )
+        avisos_config = SimpleNamespace(valor="[]")
         with (
-            app_module.app.test_request_context(method="POST", json={"confirmar": True}),
+            app_module.app.test_request_context(method="POST", json={"confirmacao": "APAGAR"}),
             patch.object(app_module, "is_owner_user", return_value=True),
             patch.object(app_module, "_fat_config_valor", return_value="2026-12"),
             patch.object(app_module.db, "get_or_404", return_value=item),
             patch.object(app_module.db.session, "commit"),
+            patch.object(app_module.db.session, "delete") as delete,
+            patch.object(app_module.db.session, "add") as add,
+            patch.object(app_module.Config, "query") as config_query,
             patch.object(app_module, "_inter_request", side_effect=RuntimeError("falha no banco")),
-            patch.object(app_module, "_fat_reset_itens", return_value=[item]),
-            patch.object(app_module, "sc_cfg") as save,
         ):
-            response, status = app_module.api_cobranca_faturamento_zerar_item.__wrapped__(3)
-            self.assertEqual(status, 502)
-            self.assertEqual(item.status, "enviado")
+            config_query.filter_by.return_value.first.return_value = avisos_config
+            response = app_module.api_cobranca_faturamento_zerar_item.__wrapped__(3)
+        self.assertTrue(response.get_json()["ok"])
+        self.assertIn("cancelamento não confirmado", response.get_json()["aviso"])
+        self.assertIn("codigo-1", json.loads(avisos_config.valor)[0])
+        self.assertFalse(add.call_args.args[0].ok)
+        delete.assert_called_once_with(item)
+
+    def test_reset_cannot_finish_with_remaining_items(self):
+        item = app_module.FaturamentoEnvio(id=3, status="processando")
+        with (
+            app_module.app.test_request_context(method="POST", json={"confirmacao": "APAGAR"}),
+            patch.object(app_module, "is_owner_user", return_value=True),
+            patch.object(app_module, "_fat_config_valor", return_value="2026-12"),
+            patch.object(app_module, "_fat_reset_itens", return_value=[item]),
+            patch.object(app_module.db.session, "commit") as commit,
+        ):
             response, status = app_module.api_cobranca_faturamento_zerar_concluir.__wrapped__()
-            self.assertEqual(status, 409)
-            save.assert_not_called()
+        self.assertEqual(status, 409)
+        commit.assert_not_called()
+
+    def test_reset_invalidates_old_document_links_even_if_id_is_reused(self):
+        with app_module.app.test_request_context():
+            with patch.object(app_module, "_fat_config_valor", return_value=""):
+                old_token = app_module._fat_docs_serializer().dumps(3)
+            with (
+                patch.object(app_module, "_fat_config_valor", return_value="nova-versao"),
+                patch.object(app_module.db.session, "get") as get_item,
+            ):
+                self.assertIsNone(app_module._fat_docs_item(old_token))
+                get_item.assert_not_called()
 
     def test_old_competence_is_empty_without_creating_billing(self):
         def config(key):

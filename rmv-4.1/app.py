@@ -1555,7 +1555,7 @@ def _faturamento_bloquear_arquivados():
     if item.status == "arquivado":
         return jsonify({"erro": "Este faturamento foi arquivado e não pode ser alterado ou enviado."}), 409
     em_andamento = _fat_config_valor("faturamento_reset_em_andamento")
-    if em_andamento and item.competencia <= em_andamento and acao != "cancelar":
+    if em_andamento and acao != "cancelar":
         return jsonify({"erro": "A limpeza administrativa de faturamentos está em andamento."}), 409
     return None
 
@@ -1629,7 +1629,10 @@ def api_cobranca_faturamento():
         ct_item = contratos_por_id.get(item.contrato_id)
         d["contrato_numero"] = (ct_item.numero or f"#{ct_item.id}") if ct_item else ""
         out.append(d)
-    return jsonify({"ok": True, "competencia": competencia, "hoje": hoje, "itens": out})
+    resposta = {"ok": True, "competencia": competencia, "hoje": hoje, "itens": out}
+    if is_owner_user():
+        resposta["avisos_reset"] = json.loads(_fat_config_valor("faturamento_reset_avisos") or "[]")
+    return jsonify(resposta)
 
 
 @app.route("/api/cobranca/faturamento", methods=["POST"])
@@ -2563,11 +2566,8 @@ def _faturamento_retornar_pendente(item):
     return jsonify({"ok": True, "retornado_pendente": True})
 
 
-def _fat_reset_itens(competencia):
-    return FaturamentoEnvio.query.filter(
-        FaturamentoEnvio.competencia <= competencia,
-        FaturamentoEnvio.status != "arquivado",
-    ).order_by(FaturamentoEnvio.id).all()
+def _fat_reset_itens():
+    return FaturamentoEnvio.query.order_by(FaturamentoEnvio.id).all()
 
 
 @app.route("/api/cobranca/faturamento/zerar", methods=["GET", "POST"])
@@ -2581,19 +2581,25 @@ def api_cobranca_faturamento_zerar():
     if not _fat_competencia_valida(competencia):
         return jsonify({"erro": "Informe uma competência inicial válida."}), 400
     if request.method == "POST":
-        if dados.get("confirmar") is not True:
-            return jsonify({"erro": "Confirme a limpeza e o cancelamento dos boletos Inter."}), 400
+        if dados.get("confirmacao") != "APAGAR":
+            return jsonify({"erro": "Digite APAGAR para confirmar a exclusão definitiva."}), 400
         if not em_andamento:
-            if any(item.status == "processando" for item in _fat_reset_itens(competencia)):
+            if any(item.status == "processando" for item in _fat_reset_itens()):
                 return jsonify({"erro": "Aguarde a conclusão dos faturamentos em envio antes de iniciar a limpeza."}), 409
             sc_cfg("faturamento_reset_em_andamento", competencia)
             em_andamento = competencia
-    itens = _fat_reset_itens(competencia)
+        if not _fat_config_valor("faturamento_reset_id"):
+            reset_id = secrets.token_urlsafe(24)
+            sc_cfg("faturamento_token_version", reset_id)
+            sc_cfg("faturamento_reset_avisos", "[]")
+            sc_cfg("faturamento_reset_id", reset_id)
+    itens = _fat_reset_itens()
     return jsonify({
         "ok": True, "competencia": competencia, "em_andamento": bool(em_andamento),
         "ids": [item.id for item in itens],
         "anteriores": sum(item.competencia < competencia for item in itens),
         "mes_atual": sum(item.competencia == competencia for item in itens),
+        "posteriores": sum(item.competencia > competencia for item in itens),
         "boletos_inter": sum(bool(item.inter_codigo and item.inter_status != "CANCELADO") for item in itens),
     })
 
@@ -2604,27 +2610,39 @@ def api_cobranca_faturamento_zerar_item(id):
     if not is_owner_user():
         return jsonify({"erro": "Somente o usuário dono pode zerar faturamentos."}), 403
     competencia = _fat_config_valor("faturamento_reset_em_andamento")
-    if not competencia or (request.json or {}).get("confirmar") is not True:
+    if not competencia or not _fat_config_valor("faturamento_reset_id") or (request.json or {}).get("confirmacao") != "APAGAR":
         return jsonify({"erro": "Inicie e confirme a limpeza administrativa antes de continuar."}), 409
     item = db.get_or_404(FaturamentoEnvio, id)
-    if item.status == "arquivado":
-        return jsonify({"ok": True})
-    if item.competencia > competencia or item.status == "processando":
-        return jsonify({"erro": "Este faturamento não pode ser arquivado durante a limpeza."}), 409
-    status_anterior = item.status
+    if item.status == "processando":
+        return jsonify({"erro": "Aguarde a conclusão do envio antes de apagar este faturamento."}), 409
+    detalhe = {
+        "status_anterior": item.status, "competencia": item.competencia,
+        "cliente": item.cliente_nome, "inter_codigo": item.inter_codigo or "",
+        "reset_id": _fat_config_valor("faturamento_reset_id"),
+    }
+    aviso = ""
     if item.inter_codigo and item.inter_status != "CANCELADO":
-        boleto_anterior = item.boleto_caminho
         try:
             _faturamento_cancelar_boleto_inter(item, "Limpeza administrativa de faturamentos")
         except Exception as ex:
-            item.inter_erro = str(ex)[:500]
-            db.session.commit()
-            return jsonify({"erro": f"Não foi possível cancelar o boleto Inter; faturamento não arquivado: {ex}"}), 502
-        item.boleto_caminho = boleto_anterior
-    item.status = "arquivado"
+            aviso = f"Faturamento #{item.id} ({item.cliente_nome}), boleto Inter {item.inter_codigo}: cancelamento não confirmado: {str(ex)[:500]}"
+            avisos_config = Config.query.filter_by(chave="faturamento_reset_avisos").first()
+            if avisos_config is None:
+                raise RuntimeError("Registro de avisos da limpeza não encontrado.")
+            avisos = json.loads(avisos_config.valor or "[]")
+            avisos.append(aviso)
+            avisos_config.valor = json.dumps(avisos, ensure_ascii=False)
+    detalhe["aviso"] = aviso
+    db.session.add(AuditoriaEvento(
+        evento="faturamento_apagado_reset", ator_tipo="usuario",
+        ator_id=str(session.get("uid") or ""), alvo_tipo="faturamento_envio",
+        alvo_id=str(item.id), ok=not bool(aviso),
+        ip=(request.remote_addr or "")[:60], ua=(request.headers.get("User-Agent") or "")[:250],
+        detalhe=json.dumps(detalhe, ensure_ascii=False),
+    ))
+    db.session.delete(item)
     db.session.commit()
-    audit_event("faturamento_arquivado_reset", "usuario", session.get("uid"), "faturamento_envio", item.id, True, {"status_anterior": status_anterior, "competencia": item.competencia, "inter_codigo": item.inter_codigo or ""})
-    return jsonify({"ok": True})
+    return jsonify({"ok": True, "aviso": aviso})
 
 
 @app.route("/api/cobranca/faturamento/zerar/concluir", methods=["POST"])
@@ -2633,15 +2651,25 @@ def api_cobranca_faturamento_zerar_concluir():
     if not is_owner_user():
         return jsonify({"erro": "Somente o usuário dono pode concluir a limpeza."}), 403
     competencia = _fat_config_valor("faturamento_reset_em_andamento")
-    if not competencia:
+    if not competencia or not _fat_config_valor("faturamento_reset_id") or (request.json or {}).get("confirmacao") != "APAGAR":
         return jsonify({"erro": "Nenhuma limpeza está em andamento."}), 409
-    restantes = _fat_reset_itens(competencia)
+    restantes = _fat_reset_itens()
     if restantes:
-        return jsonify({"erro": f"Ainda há {len(restantes)} faturamento(s) sem arquivar. Resolva os erros e continue a limpeza."}), 409
-    sc_cfg("faturamento_competencia_inicial", competencia)
-    sc_cfg("faturamento_reset_em_andamento", "")
+        return jsonify({"erro": f"Ainda há {len(restantes)} faturamento(s) sem apagar. Resolva os erros e continue a limpeza."}), 409
+    avisos = json.loads(_fat_config_valor("faturamento_reset_avisos") or "[]")
+    for chave, valor in (
+        ("faturamento_competencia_inicial", competencia),
+        ("faturamento_reset_em_andamento", ""),
+        ("faturamento_reset_id", ""),
+    ):
+        config = Config.query.filter_by(chave=chave).first()
+        if config:
+            config.valor = valor
+        else:
+            db.session.add(Config(chave=chave, valor=valor))
+    db.session.commit()
     audit_event("faturamento_reset_concluido", "usuario", session.get("uid"), "faturamento_envio", "", True, {"competencia_inicial": competencia})
-    return jsonify({"ok": True, "competencia": competencia})
+    return jsonify({"ok": True, "competencia": competencia, "avisos": avisos})
 
 
 @app.route("/api/cobranca/faturamento/restauracao", methods=["GET"])
@@ -2692,7 +2720,9 @@ def api_cobranca_faturamento_excluir(id):
 def _fat_docs_serializer():
     from itsdangerous import URLSafeTimedSerializer
 
-    return URLSafeTimedSerializer(app.secret_key, salt="faturamento-documentos")
+    versao = _fat_config_valor("faturamento_token_version")
+    salt = f"faturamento-documentos-{versao}" if versao else "faturamento-documentos"
+    return URLSafeTimedSerializer(app.secret_key, salt=salt)
 
 
 def _fat_docs_link(item):

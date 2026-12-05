@@ -537,6 +537,7 @@ async function fatEnvioCarregar(){
   const p=new URLSearchParams({competencia:comp?.value||'',status:document.getElementById('fat-envio-filtro')?.value||'',dia_ini:document.getElementById('fat-envio-dia-ini')?.value||'',dia_fim:document.getElementById('fat-envio-dia-fim')?.value||''}), r=await api('/api/cobranca/faturamento?'+p.toString());
   if(r?.erro){fatEnvioStatus(r.erro);return;}
   if(!document.getElementById('fat-kanban'))return;
+  if(r?.avisos_reset?.length){document.getElementById('fat-restaurar-erros').textContent=r.avisos_reset.join('\n');fatEnvioStatus(`${r.avisos_reset.length} boleto(s) Inter podem continuar ativos após a limpeza. Confira os avisos abaixo.`);}
   _fatKanbanItens=r?.itens||[];fatKanbanRender();fatKanbanInit();
 }
 let _fatKanbanItens=[],_fatKanbanInit=false;const _fatKanbanEnviando=new Set();
@@ -605,42 +606,42 @@ async function fatRestaurarTodos(){
       }else if(r?.retornado_pendente)restaurados++;
       else {falhas.push(`#${id}: resposta inesperada do servidor.`);break;}
     }
-    async function fatZerarFaturamentos(){
-      const btn=document.getElementById('fat-zerar-todos'), detalhes=document.getElementById('fat-restaurar-erros');
-      if(btn.disabled)return;
-      btn.disabled=true;detalhes.textContent='';
-      try{
-        const mes=document.getElementById('fat-envio-comp')?.value||new Date().toISOString().slice(0,7);
-        const previa=await api('/api/cobranca/faturamento/zerar?competencia='+encodeURIComponent(mes));
-        if(previa?.erro){fatEnvioStatus(previa.erro);return;}
-        const resposta=prompt(`${previa.em_andamento?'Continuar limpeza interrompida.':'Iniciar limpeza administrativa.'}\nCompetência inicial: ${previa.competencia}. Serão arquivados ${previa.anteriores} faturamento(s) anterior(es) e ${previa.mes_atual} do mês inicial. ${previa.boletos_inter} boleto(s) Inter serão cancelados. Contratos e histórico arquivado serão preservados; boletos manuais não serão cancelados. Os contratos ativos gerarão novos faturamentos no mês inicial. As competências anteriores não serão recriadas.\n\nDigite ZERAR para confirmar.`);
-        if(resposta!=='ZERAR')return;
-        const inicio=await api('/api/cobranca/faturamento/zerar','POST',{confirmar:true,competencia:previa.competencia});
-        if(inicio?.erro){fatEnvioStatus(inicio.erro);return;}
-        const ids=inicio.ids||[], falhas=[];let processados=0;
-        for(const id of ids){
-          fatEnvioStatus(`Arquivando ${processados+falhas.length+1} de ${ids.length}...`,true);
-          const r=await api('/api/cobranca/faturamento/'+id+'/zerar','POST',{confirmar:true});
-          if(r?.erro){
-            falhas.push(`#${id}: ${r.erro}`);
-            if(r.erro.startsWith('Falha de conexao'))break;
-          }else if(r?.ok)processados++;
-          else {falhas.push(`#${id}: resposta inesperada do servidor.`);break;}
-        }
-        if(falhas.length){detalhes.textContent=falhas.join('\n');fatEnvioStatus('Limpeza incompleta. Resolva os erros e use novamente a função para continuar. O faturamento permanece bloqueado.');return;}
-        const fim=await api('/api/cobranca/faturamento/zerar/concluir','POST',{confirmar:true});
-        if(fim?.erro){fatEnvioStatus(fim.erro);return;}
-        document.getElementById('fat-envio-comp').value=fim.competencia;
-        document.getElementById('fat-envio-filtro').value='';
-        document.getElementById('fat-envio-dia-ini').value='';
-        document.getElementById('fat-envio-dia-fim').value='';
-        await fatEnvioCarregar();
-        fatEnvioStatus('Limpeza concluída. Os faturamentos do mês inicial foram recriados a partir dos contratos ativos.',true);
-      }finally{btn.disabled=false;}
-    }
     detalhes.textContent=falhas.join('\n');
     fatEnvioStatus(`${restaurados} faturamento(s) retornaram a pendente. ${falhas.length} falha(s).${restaurados+falhas.length<ids.length?' Operação interrompida; execute novamente para os restantes.':''}`,!falhas.length);
     await fatEnvioCarregar();
+  }finally{btn.disabled=false;}
+}
+async function fatZerarFaturamentos(){
+  const btn=document.getElementById('fat-zerar-todos'), detalhes=document.getElementById('fat-restaurar-erros');
+  if(btn.disabled)return;
+  btn.disabled=true;detalhes.textContent='';
+  try{
+    const mes=document.getElementById('fat-envio-comp')?.value||new Date().toISOString().slice(0,7);
+    const previa=await api('/api/cobranca/faturamento/zerar?competencia='+encodeURIComponent(mes));
+    if(previa?.erro){fatEnvioStatus(previa.erro);return;}
+    const resposta=prompt(`${previa.em_andamento?'Continuar limpeza interrompida.':'Excluir definitivamente TODOS os faturamentos de todas as competências?'}\n\n${previa.ids.length} registro(s) serão apagados, inclusive enviados, avulsos e arquivados. Os links antigos deixarão de funcionar. Contratos, medições e arquivos serão preservados. Os contratos ativos gerarão novos faturamentos em ${previa.competencia}; meses anteriores não serão recriados.\n\nO sistema tentará cancelar ${previa.boletos_inter} boleto(s) Inter. Se o cancelamento falhar, o faturamento será apagado e o boleto poderá continuar ativo. Boletos manuais não serão cancelados.\n\nEsta ação não pode ser desfeita. Digite APAGAR para confirmar.`);
+    if(resposta!=='APAGAR')return;
+    const inicio=await api('/api/cobranca/faturamento/zerar','POST',{confirmacao:resposta,competencia:previa.competencia});
+    if(inicio?.erro){fatEnvioStatus(inicio.erro);return;}
+    const ids=inicio.ids||[], falhas=[];let processados=0;
+    for(const id of ids){
+      fatEnvioStatus(`Apagando ${processados+1} de ${ids.length}...`,true);
+      const r=await api('/api/cobranca/faturamento/'+id+'/zerar','POST',{confirmacao:resposta});
+      if(r?.erro){falhas.push(`#${id}: ${r.erro}`);break;}
+      if(!r?.ok){falhas.push(`#${id}: resposta inesperada do servidor.`);break;}
+      processados++;
+    }
+    if(falhas.length){detalhes.textContent=falhas.join('\n');fatEnvioStatus('Limpeza incompleta. Resolva o erro e use novamente a função para continuar. O faturamento permanece bloqueado.');return;}
+    const fim=await api('/api/cobranca/faturamento/zerar/concluir','POST',{confirmacao:resposta});
+    if(fim?.erro){fatEnvioStatus(fim.erro);return;}
+    document.getElementById('fat-envio-comp').value=fim.competencia;
+    document.getElementById('fat-envio-filtro').value='';
+    document.getElementById('fat-envio-dia-ini').value='';
+    document.getElementById('fat-envio-dia-fim').value='';
+    await fatEnvioCarregar();
+    const avisos=fim.avisos||[];
+    detalhes.textContent=avisos.join('\n');
+    fatEnvioStatus(avisos.length?`Limpeza concluída, mas ${avisos.length} boleto(s) Inter podem continuar ativos. Confira os avisos abaixo.`:'Limpeza concluída. Os faturamentos foram recriados somente para contratos ativos.',!avisos.length);
   }finally{btn.disabled=false;}
 }
 async function fatEnvioExcluir(id){
