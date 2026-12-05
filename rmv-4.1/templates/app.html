@@ -723,7 +723,13 @@ document.addEventListener('DOMContentLoaded',()=>{
 
 <div class="mobile-nav" id="mobile-nav">
   <div class="mobile-nav-inner">
-    <label>Navegação rápida</label>
+    <div class="mobile-nav-header">
+      <label>Navegação rápida</label>
+      <button type="button" class="mobile-nav-menu-toggle" id="mobile-nav-menu-toggle"
+              aria-expanded="false" aria-controls="sidebar" onclick="toggleMobileMenu()">
+        ☰ Todos os menus
+      </button>
+    </div>
     <div class="mobile-nav-scroller" id="mobile-nav-scroller">
       <button type="button" class="mobile-nav-btn on" data-nav="dashboard" onclick="navFromMobile('dashboard')">Dashboard</button>
       <button type="button" class="mobile-nav-btn" data-nav="clientes" onclick="navFromMobile('clientes')">Clientes</button>
@@ -747,9 +753,9 @@ document.addEventListener('DOMContentLoaded',()=>{
 <div class="layout">
 
   <!-- SIDEBAR -->
-  <nav class="sidebar">
+  <nav class="sidebar" id="sidebar" aria-label="Navegação principal">
     <div class="sidebar-top">
-      <button type="button" class="sidebar-collapse" onclick="toggleSidebarCollapse()" title="Recolher/expandir menu">☰</button>
+      <button type="button" class="sidebar-collapse" onclick="toggleMobileMenu()" title="Fechar menu" aria-label="Fechar menu">✕</button>
       <div class="sidebar-brand">
         <img src="https://rmfacilities.com.br/wp-content/uploads/2023/08/logo-rm-facilities-1.png" alt="RM Facilities" onerror="this.style.display='none'">
       </div>
@@ -757,7 +763,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 
     <div class="sidebar-main">
       <div class="nav-module" id="mod-principal">
-        <button class="module-toggle" type="button" onclick="toggleSidebarModule('mod-principal')">
+        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-principal')">
           <span class="mod-icon">🏠</span><span class="module-label">Principal</span><span class="module-caret">▾</span>
         </button>
         <div class="module-panel">
@@ -769,7 +775,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
 
       <div class="nav-module" id="mod-comercial">
-        <button class="module-toggle" type="button" onclick="toggleSidebarModule('mod-comercial')">
+        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-comercial')">
           <span class="mod-icon">🧾</span><span class="module-label">Comercial</span><span class="module-caret">▾</span>
         </button>
         <div class="module-panel">
@@ -779,7 +785,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
 
       <div class="nav-module" id="mod-rh">
-        <button class="module-toggle" type="button" onclick="toggleSidebarModule('mod-rh')">
+        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-rh')">
           <span class="mod-icon">👥</span><span class="module-label">RH</span><span class="module-caret">▾</span>
         </button>
         <div class="module-panel">
@@ -790,7 +796,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
 
       <div class="nav-module" id="mod-financeiro">
-        <button class="module-toggle" type="button" onclick="toggleSidebarModule('mod-financeiro')">
+        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-financeiro')">
           <span class="mod-icon">💰</span><span class="module-label">Financeiro</span><span class="module-caret">▾</span>
         </button>
         <div class="module-panel">
@@ -800,7 +806,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
 
       <div class="nav-module" id="mod-controle-ponto">
-        <button class="module-toggle" type="button" onclick="toggleSidebarModule('mod-controle-ponto')">
+        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-controle-ponto')">
           <span class="mod-icon">⏱️</span><span class="module-label">Controle de Ponto</span><span class="module-caret">▾</span>
         </button>
         <div class="module-panel">
@@ -809,7 +815,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
 
       <div class="nav-module" id="mod-comunicacao">
-        <button class="module-toggle" type="button" onclick="toggleSidebarModule('mod-comunicacao')">
+        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-comunicacao')">
           <span class="mod-icon">💬</span><span class="module-label">Comunicacao</span><span class="module-caret">▾</span>
         </button>
         <div class="module-panel">
@@ -818,7 +824,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
 
       <div class="nav-module" id="mod-assinaturas">
-        <button class="module-toggle" type="button" onclick="toggleSidebarModule('mod-assinaturas')">
+        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-assinaturas')">
           <span class="mod-icon">✍️</span><span class="module-label">Assinaturas</span><span class="module-caret">▾</span>
         </button>
         <div class="module-panel">
@@ -828,7 +834,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
 
       <div class="nav-module" id="mod-documentos">
-        <button class="module-toggle" type="button" onclick="toggleSidebarModule('mod-documentos')">
+        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-documentos')">
           <span class="mod-icon">📄</span><span class="module-label">Documentos</span><span class="module-caret">▾</span>
         </button>
         <div class="module-panel">
@@ -838,7 +844,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
 
       <div class="nav-module" id="mod-operacional">
-        <button class="module-toggle" type="button" onclick="toggleSidebarModule('mod-operacional')">
+        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-operacional')">
           <span class="mod-icon">🏭</span><span class="module-label">Operacional</span><span class="module-caret">▾</span>
         </button>
         <div class="module-panel">
@@ -848,7 +854,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
 
       <div class="nav-module" id="mod-admin">
-        <button class="module-toggle" type="button" onclick="toggleSidebarModule('mod-admin')">
+        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-admin')">
           <span class="mod-icon">⚙️</span><span class="module-label">Administracao</span><span class="module-caret">▾</span>
         </button>
         <div class="module-panel">
@@ -5680,10 +5686,42 @@ function toggleSidebarCollapse(force){
 function toggleSidebarModule(moduleId,forceOpen){
   const mod=document.getElementById(moduleId);
   if(!mod) return;
-  if(document.body.classList.contains('sidebar-collapsed')) return;
-  // Menu superior abre por hover; não manter estado "open" por clique.
-  mod.classList.remove('open');
+  const toggle=mod.querySelector('.module-toggle');
+  const isMobile=window.matchMedia('(max-width: 768px)').matches;
+  if(document.body.classList.contains('sidebar-collapsed')&&!isMobile) return;
+  const open=typeof forceOpen==='boolean'?forceOpen:!mod.classList.contains('open');
+  document.querySelectorAll('.nav-module.open').forEach(item=>{
+    item.classList.remove('open');
+    item.querySelector('.module-toggle')?.setAttribute('aria-expanded','false');
+  });
+  mod.classList.toggle('open',open);
+  toggle?.setAttribute('aria-expanded',String(open));
 }
+
+function toggleMobileMenu(forceOpen){
+  const open=typeof forceOpen==='boolean'
+    ? forceOpen
+    : !document.body.classList.contains('mobile-menu-open');
+  document.body.classList.toggle('mobile-menu-open',open);
+  document.getElementById('mobile-nav-menu-toggle')?.setAttribute('aria-expanded',String(open));
+  if(!open){
+    document.querySelectorAll('.nav-module.open').forEach(mod=>{
+      mod.classList.remove('open');
+      mod.querySelector('.module-toggle')?.setAttribute('aria-expanded','false');
+    });
+  }
+}
+
+document.querySelectorAll('nav.sidebar .nav-item').forEach(item=>{
+  item.tabIndex=0;
+  item.setAttribute('role','button');
+  item.addEventListener('keydown',event=>{
+    if(event.key==='Enter'||event.key===' '){
+      event.preventDefault();
+      item.click();
+    }
+  });
+});
 
 function toggleSidebarSublevel(subId,btn){
   const el=document.getElementById(subId);
@@ -5713,9 +5751,19 @@ function sidebarSyncActiveContext(activeId){
 document.addEventListener('click', function(e){
   const sidebar=document.querySelector('nav.sidebar');
   if(!sidebar) return;
+  if(e.target.closest('nav.sidebar .nav-item')){
+    toggleMobileMenu(false);
+    return;
+  }
   if(e.target.closest('nav.sidebar') || e.target.closest('.module-toggle')) return;
   // fechar todos os módulos abertos
-  document.querySelectorAll('.nav-module.open').forEach(m=>m.classList.remove('open'));
+  document.querySelectorAll('.nav-module.open').forEach(mod=>{
+    mod.classList.remove('open');
+    mod.querySelector('.module-toggle')?.setAttribute('aria-expanded','false');
+  });
+});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape') toggleMobileMenu(false);
 });
 
 function initSidebarLayout(){
