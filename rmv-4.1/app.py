@@ -1899,6 +1899,56 @@ def _extrair_nf_metadata(path, nome_arquivo=""):
     return resultado
 
 
+def _boleto_dados_pdf(path):
+    """Lê do PDF do boleto a linha digitável, o código de barras e o PIX copia e cola."""
+    dados = {"linha": "", "barras": "", "pix": ""}
+    try:
+        from pypdf import PdfReader
+
+        texto = "\n".join(pg.extract_text() or "" for pg in PdfReader(path).pages)
+    except Exception:
+        return dados
+    m = re.search(
+        r"\b(\d{5}[.\s]?\d{5}\s+\d{5}[.\s]?\d{6}\s+\d{5}[.\s]?\d{6}\s+\d\s+\d{14})\b",
+        texto,
+    )
+    if m:
+        digitos = re.sub(r"\D", "", m.group(1))
+    else:
+        m = re.search(r"\b(\d{47})\b", texto)
+        digitos = m.group(1) if m else ""
+    if len(digitos) == 47:
+        dados["linha"] = (
+            f"{digitos[0:5]}.{digitos[5:10]} {digitos[10:15]}.{digitos[15:21]} "
+            f"{digitos[21:26]}.{digitos[26:32]} {digitos[32]} {digitos[33:]}"
+        )
+        dados["barras"] = (
+            digitos[0:4] + digitos[32] + digitos[33:47] + digitos[4:9] + digitos[10:20] + digitos[21:31]
+        )
+    pix = re.search(r"(000201[\s\S]{40,600}?6304[0-9A-Fa-f]{4})", texto)
+    if pix:
+        dados["pix"] = re.sub(r"[\r\n]+", "", pix.group(1))
+    return dados
+
+
+def _fat_boleto_dados(item):
+    if not item or not item.boleto_caminho:
+        return None
+    caminho = os.path.realpath(os.path.join(UPLOAD_ROOT, item.boleto_caminho))
+    if not caminho.startswith(os.path.realpath(UPLOAD_ROOT) + os.sep) or not os.path.isfile(caminho):
+        return {"linha": "", "barras": "", "pix": ""}
+    return _boleto_dados_pdf(caminho)
+
+
+def _fat_pdf_medicao(medicao, item=None):
+    empresa = db.session.get(Empresa, medicao.empresa_id) if medicao.empresa_id else None
+    payload = {**medicao.to_dict(), "empresa": empresa.to_dict() if empresa else {}}
+    boleto = _fat_boleto_dados(item)
+    if boleto is not None:
+        payload["boleto_info"] = boleto
+    return _build_pdf(payload)
+
+
 def _faturamento_obter_medicao(item, cliente):
     if not item.medicao_id:
         servicos_med = [{
@@ -2144,9 +2194,7 @@ def api_cobranca_faturamento_enviar(id):
     try:
         empresa = db.session.get(Empresa, medicao.empresa_id) if medicao.empresa_id else None
         nome_medicao = f"Relatorio_Medicao_{secure_filename(medicao.numero or str(medicao.id))}.pdf"
-        pdf_resp = _build_pdf(
-            {**medicao.to_dict(), "empresa": empresa.to_dict() if empresa else {}}
-        )
+        pdf_resp = _fat_pdf_medicao(medicao, item)
         pdf_resp.direct_passthrough = False
         with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tf:
             tf.write(pdf_resp.get_data())
@@ -2356,6 +2404,28 @@ def faturamento_documentos_publico(token):
         f'<a class="bt" href="/faturamento/documentos/{token}/{k}" target="_blank">Visualizar / baixar</a></div>'
         for n, k in docs
     ) or '<p class="vz">Nenhum documento disponível no momento.</p>'
+    boleto = _fat_boleto_dados(item)
+    pagamento = ""
+    if boleto is not None:
+        def _campo(rotulo, valor, copiavel=True):
+            if not valor:
+                return ""
+            v = escape(valor)
+            bt = (
+                f'<button type="button" class="cp" onclick="copiar(this)" data-v="{v}">Copiar</button>'
+                if copiavel
+                else ""
+            )
+            return f'<div class="pg"><span>{rotulo}</span><code>{v}</code>{bt}</div>'
+
+        pagamento = (
+            '<div class="card"><div class="cl">Pagamento</div>'
+            '<div class="row"><span>Forma de pagamento</span><b>Boleto bancário</b></div>'
+            + _campo("Linha digitável", boleto.get("linha"))
+            + _campo("Código de barras", boleto.get("barras"))
+            + _campo("PIX copia e cola", boleto.get("pix"))
+            + "</div>"
+        )
     html = (
         '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -2372,6 +2442,9 @@ def faturamento_documentos_publico(token):
         ".doc:first-of-type{border-top:0}.ic{font-size:26px}.nm{flex:1;font-weight:600}"
         ".bt{background:#1f5a8c;color:#fff;text-decoration:none;padding:9px 14px;border-radius:8px;font-size:13px;white-space:nowrap}"
         ".bt:hover{background:#174769}.vz{color:#6b7a8c;text-align:center}"
+        ".pg{padding:10px 0;border-top:1px solid #edf0f4;font-size:13px}.pg span{display:block;color:#6b7a8c;margin-bottom:4px}"
+        ".pg code{display:block;background:#f4f7fb;border-radius:6px;padding:8px;word-break:break-all;font-size:13px}"
+        ".cp{margin-top:6px;background:#f28c28;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer}"
         ".ft{text-align:center;color:#8896a6;font-size:12px}"
         "@media(max-width:420px){.doc{flex-wrap:wrap}.bt{width:100%;text-align:center}}"
         "</style></head><body>"
@@ -2382,8 +2455,9 @@ def faturamento_documentos_publico(token):
         f'<div class="row"><span>Vencimento</span><b>{escape(venc)}</b></div>'
         f'<div class="row"><span>Valor a pagar</span><b class="tot">{valor_fmt}</b></div></div>'
         f'<div class="card"><div class="cl">Seus documentos</div>{cards}</div>'
+        f"{pagamento}"
         f'<div class="ft">Em caso de dúvidas, responda o e-mail recebido.<br>{empresa_nome}</div>'
-        "</div></body></html>"
+        "</div><script>function copiar(b){navigator.clipboard.writeText(b.dataset.v).then(function(){b.textContent='Copiado!';setTimeout(function(){b.textContent='Copiar'},1500)})}</script></body></html>"
     )
     return html
 
@@ -2397,8 +2471,7 @@ def faturamento_documentos_arquivo(token, tipo):
         medicao = db.session.get(Medicao, item.medicao_id) if item.medicao_id else None
         if not medicao:
             return "Documento não encontrado.", 404
-        empresa = db.session.get(Empresa, medicao.empresa_id) if medicao.empresa_id else None
-        return _build_pdf({**medicao.to_dict(), "empresa": empresa.to_dict() if empresa else {}})
+        return _fat_pdf_medicao(medicao, item)
     rel = {"boleto": item.boleto_caminho, "nf": item.nf_caminho}.get(tipo)
     caminho = os.path.realpath(os.path.join(UPLOAD_ROOT, rel)) if rel else ""
     if not caminho or not caminho.startswith(os.path.realpath(UPLOAD_ROOT) + os.sep) or not os.path.isfile(caminho):
@@ -38920,7 +38993,7 @@ def _build_pdf(d):
     story.append(Spacer(1, 6))
 
     emp_cells = []
-    for i, item in enumerate(empresas_hdr[:2]):
+    for i, item in enumerate([]):
         cell = Table(
             [
                 [_logo_flowable_hdr(item)],
@@ -38960,9 +39033,6 @@ def _build_pdf(d):
             ]
         )
     )
-    story.append(emp_tbl)
-    story.append(Spacer(1, 6))
-
     def campo(lbl, val):
         return [
             Paragraph(
@@ -39124,10 +39194,20 @@ def _build_pdf(d):
         story.append(Table(linhas_impostos, colWidths=[W * 0.5, W * 0.2, W * 0.3], style=TableStyle([("BACKGROUND", (0, 0), (-1, 0), CI), ("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#CCCCCC")), ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)])))
         story.append(Spacer(1, 8))
 
+    boleto_info = d.get("boleto_info")
     pags = []
-    if epix:
+    if boleto_info is not None:
+        epix = boleto_info.get("pix") or ""
+        pags.append(("Forma de pagamento:", "<b>Boleto bancário</b> (enviado em anexo e disponível no link)"))
+        if boleto_info.get("linha"):
+            pags.append(("Linha digitável:", boleto_info["linha"]))
+        if boleto_info.get("barras"):
+            pags.append(("Código de barras:", boleto_info["barras"]))
+        if epix:
+            pags.append(("PIX copia e cola:", f'<font size="7">{xml_escape(epix)}</font>'))
+    elif epix:
         pags.append(("Chave Pix:", epix))
-    if ebanco:
+    if boleto_info is None and ebanco:
         pags.append(
             (
                 "Banco:",
@@ -39621,7 +39701,7 @@ def _build_pdf(d):
                     )
                 )
 
-    doc.build(story, canvasmaker=(_WatermarkCanvas or None))
+    doc.build(story)
     pdf_bytes = buf.getvalue()
     crypto_ok = False
     cert_subject = ""
