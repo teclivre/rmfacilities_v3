@@ -534,7 +534,7 @@ function fatAbrirConfigCnab400(){
 async function fatEnvioCarregar(){
   await fatEnvioCarregarEmpresas();
   const comp=document.getElementById('fat-envio-comp');if(comp&&!comp.value)comp.value=new Date().toISOString().slice(0,7);
-  const p=new URLSearchParams({competencia:comp?.value||'',status:document.getElementById('fat-envio-filtro')?.value||''}), r=await api('/api/cobranca/faturamento?'+p.toString());
+  const p=new URLSearchParams({competencia:comp?.value||'',status:document.getElementById('fat-envio-filtro')?.value||'',dia_ini:document.getElementById('fat-envio-dia-ini')?.value||'',dia_fim:document.getElementById('fat-envio-dia-fim')?.value||''}), r=await api('/api/cobranca/faturamento?'+p.toString());
   if(!document.getElementById('fat-kanban'))return;
   _fatKanbanItens=r?.itens||[];fatKanbanRender();fatKanbanInit();
 }
@@ -548,7 +548,7 @@ function fatKanbanCard(i){
   const cls=enviado?'ok':(i.atrasado?'atr':(i.hoje?'hj':''));
   const badges=(enviado?'<span class="pill p-vd">Enviado</span>':(_fatKanbanEnviando.has(Number(i.id))?'<span class="pill p-az">Enviando...</span>':''))+(i.atrasado&&!enviado?` <span class="pill p-vm">Atrasado${i.data_prevista?' · '+fatEnvioEsc(i.data_prevista):''}</span>`:'')+(i.hoje&&!enviado?' <span class="pill p-lj">Hoje</span>':'')+(i.status==='erro'?' <span class="pill p-vm">Erro</span>':'');
   const nf=i.nf_numero?'NF '+fatEnvioEsc(i.nf_numero):(i.nf_anexada?'NF anexada':'NF não anexada');
-  return `<div class="fat-card ${cls}" draggable="${enviado?'false':'true'}" data-id="${i.id}"><div class="n">${fatEnvioEsc(i.cliente_nome)}</div><div class="m">${fatEnvioEsc(i.cliente_cnpj)} · ${fatEnvioEsc(i.cliente_email||'sem e-mail')}</div><div class="m">${fatEnvioEsc(i.descricao_servico||'Serviços conforme contrato')}${i.medicao_id?' · Medição #'+fatEnvioEsc(i.medicao_id):''}</div><div class="m">${nf}${i.boleto_anexado?' · Boleto anexado':''}${i.inter_codigo?' · Inter '+fatEnvioEsc(i.inter_codigo):''}</div><div class="r"><b>${brl(i.valor)}</b><span>${badges}</span></div><div class="r"><button class="btn b-az b-sm" onclick="fatEnvioAbrirNovaAba(${i.id})">Abrir faturamento</button>${enviado?'':`<button class="btn b-gh b-sm" onclick="fatEnvioExcluir(${i.id})">Excluir</button>`}</div></div>`;
+  return `<div class="fat-card ${cls}" draggable="${enviado?'false':'true'}" data-id="${i.id}"><div class="n">${fatEnvioEsc(i.cliente_nome)}</div><div class="m">${fatEnvioEsc(i.cliente_cnpj)} · ${fatEnvioEsc(i.cliente_email||'sem e-mail')}</div><div class="m">${fatEnvioEsc(i.descricao_servico||'Serviços conforme contrato')}${i.medicao_id?' · Medição #'+fatEnvioEsc(i.medicao_id):''}</div><div class="m">${nf}${i.boleto_anexado?' · Boleto anexado':''}${i.inter_codigo?' · Inter '+fatEnvioEsc(i.inter_codigo):''}</div><div class="r"><b>${brl(i.valor)}</b><span>${badges}</span></div><div class="r"><button class="btn b-az b-sm" onclick="fatEnvioAbrirNovaAba(${i.id})">Abrir faturamento</button>${enviado?'':`${i.contrato_id?`<button class="btn b-gh b-sm" onclick="fatEnvioEditarContrato(${i.cliente_id},${i.contrato_id})">Editar contrato</button>`:''}<button class="btn b-gh b-sm" onclick="fatEnvioExcluir(${i.id})">Excluir</button>`}</div></div>`;
 }
 function fatKanbanRender(){
   ['pendente','hoje','enviar'].forEach(e=>{
@@ -578,6 +578,10 @@ async function fatKanbanMover(id,etapa){
     if(r?.erro)fatEnvioStatus(r.erro);
     else fatEnvioStatus('Faturamento enviado para '+item.cliente_nome+'.',true);
   }finally{_fatKanbanEnviando.delete(id);await fatEnvioCarregar();}
+}
+async function fatEnvioEditarContrato(clienteId,contratoId){
+  if(!todos.length)todos=await api('/api/clientes');
+  openModalContrato(clienteId,contratoId);
 }
 async function fatEnvioExcluir(id){
   const item=_fatKanbanItens.find(i=>Number(i.id)===id);
@@ -1582,7 +1586,9 @@ document.addEventListener('DOMContentLoaded',()=>{
         <div style="padding:12px 0;color:var(--text-muted);font-size:13px">Clientes cadastrados entram pela data de faturamento do contrato. O envio avulso aceita um CNPJ e busca o cadastro automaticamente.</div>
         <div class="g4" style="margin-bottom:10px">
           <div class="f"><label>Buscar cliente ou CNPJ</label><input id="fat-envio-busca" placeholder="Digite o CNPJ" oninput="fatEnvioBuscarCliente()"><div id="fat-envio-sugestoes" style="font-size:11px"></div></div>
-          <div class="f"><label>Competência</label><input id="fat-envio-comp" type="month"></div>
+          <div class="f"><label>Competência</label><input id="fat-envio-comp" type="month" onchange="fatEnvioCarregar()"></div>
+          <div class="f"><label>Dia inicial</label><input id="fat-envio-dia-ini" type="number" min="1" max="31" placeholder="1" style="width:80px" onchange="fatEnvioCarregar()"></div>
+          <div class="f"><label>Dia final</label><input id="fat-envio-dia-fim" type="number" min="1" max="31" placeholder="31" style="width:80px" onchange="fatEnvioCarregar()"></div>
           <div class="f"><label>Filtro</label><select id="fat-envio-filtro" onchange="fatEnvioCarregar()"><option value="">Todos</option><option value="pendente">Pendentes</option><option value="enviado">Enviados</option><option value="erro">Com erro</option></select></div>
           <div class="f"><label>Data de envio</label><input id="fat-envio-data" type="date"></div>
         </div>
@@ -7209,7 +7215,7 @@ function acKey(e){
 function updAC(its){its.forEach((el,i)=>el.classList.toggle('sel',i===acIdx));if(acIdx>=0)its[acIdx].scrollIntoView({block:'nearest'});}
 document.addEventListener('click',e=>{if(!e.target.closest('#bcli')&&!e.target.closest('#acl'))document.getElementById('acl').style.display='none';});
 
-async function selCli(id){
+async function selCli(id,manterServicos=false){
   const c=todos.find(x=>x.id===id); if(!c)return;
   cliAtual=c;
   document.getElementById('acl').style.display='none';
@@ -7222,6 +7228,11 @@ async function selCli(id){
   document.getElementById('c-resp').value=c.responsavel||'';
   if(!document.getElementById('emp-sel').value && c.empresa_id){
     document.getElementById('emp-sel').value=String(c.empresa_id); onEmpSel();
+  }
+  if(manterServicos){
+    showSt('st-med','Cliente "'+c.nome+'" carregado.',false);
+    if(c.responsavel && !document.getElementById('ass2').value) document.getElementById('ass2').value=c.responsavel;
+    return;
   }
   document.getElementById('svcs').innerHTML=''; svcId=0;
   // use first active contract from Contrato table; fall back to client fields
@@ -7508,7 +7519,7 @@ async function abrirMedicao(id){
   onEmpSel();
   cliAtual=todos.find(c=>c.id===m.cliente_id)||null;
   if(cliAtual){
-    selCli(cliAtual.id);
+    await selCli(cliAtual.id,true);
   }else{
     document.getElementById('busca-box').style.display='block';
     document.getElementById('cli-sel-box').style.display='none';
@@ -7982,6 +7993,7 @@ async function salvarContratoCliente(){
   closeModal('contrato',true);
   renderCli();
   renderContratosCli();
+  if(document.getElementById('pg-cobrancas')?.classList.contains('on'))fatEnvioCarregar();
 }
 
 async function excluirContrato(id, label){

@@ -1496,6 +1496,8 @@ def api_cobranca_faturamento():
     competencia = (request.args.get("competencia") or localnow().strftime("%Y-%m")).strip()
     status = (request.args.get("status") or "").strip().lower()
     q = (request.args.get("q") or "").strip().lower()
+    dia_ini = to_num(request.args.get("dia_ini")) or 1
+    dia_fim = to_num(request.args.get("dia_fim")) or 31
     itens = FaturamentoEnvio.query.filter_by(competencia=competencia).all()
     ativos = Cliente.query.filter_by(status="Ativo").all()
     contratos = Contrato.query.filter_by(status="Ativo").all()
@@ -1533,6 +1535,13 @@ def api_cobranca_faturamento():
             continue
         if q and q not in (item.cliente_nome or "").lower() and q not in (item.cliente_cnpj or "").lower():
             continue
+        if dia_ini > 1 or dia_fim < 31:
+            try:
+                dia_item = int((item.data_prevista or "")[8:10])
+            except ValueError:
+                dia_item = 0
+            if not dia_ini <= dia_item <= dia_fim:
+                continue
         d = item.to_dict()
         d["atrasado"] = bool(item.status != "enviado" and item.data_prevista and item.data_prevista < hoje)
         d["hoje"] = item.data_prevista == hoje
@@ -1892,6 +1901,36 @@ def _extrair_nf_metadata(path, nome_arquivo=""):
 
 def _faturamento_obter_medicao(item, cliente):
     if not item.medicao_id:
+        servicos_med = [{
+            "desc": item.descricao_servico or "Serviços conforme contrato",
+            "unid": "Mês",
+            "qtd": 1,
+            "vun": item.valor,
+            "vtot": item.valor,
+        }]
+        obs_med = (item.observacoes or "").strip()
+        contrato = None
+        if item.contrato_id:
+            contrato = db.session.get(Contrato, item.contrato_id)
+        if contrato:
+            linhas = [
+                (d, float(getattr(contrato, c) or 0))
+                for c, d in (
+                    ("limpeza", "Limpeza e conservação — contrato mensal"),
+                    ("jardinagem", "Jardinagem e paisagismo — contrato mensal"),
+                    ("portaria", "Portaria e recepção — contrato mensal"),
+                    ("materiais_equip_locacao", "Materiais, equipamentos e locação — contrato mensal"),
+                )
+            ]
+            linhas = [(d, v) for d, v in linhas if v > 0]
+            if linhas and abs(sum(v for _, v in linhas) - float(item.valor or 0)) < 0.01:
+                servicos_med = [
+                    {"desc": d, "unid": "Mês", "qtd": 1, "vun": v, "vtot": v}
+                    for d, v in linhas
+                ]
+            obs_ct = (contrato.obs or "").strip()
+            if obs_ct and obs_ct not in obs_med:
+                obs_med = (obs_med + "\n" + obs_ct).strip()
         medicao = Medicao(
             numero=prox_num(),
             tipo="Fatura de Serviços",
@@ -1906,17 +1945,8 @@ def _faturamento_obter_medicao(item, cliente):
             dt_vencimento=item.data_prevista,
             valor_bruto=item.valor,
             desconto=item.desconto,
-            servicos=json.dumps(
-                [{
-                    "desc": item.descricao_servico or "Serviços conforme contrato",
-                    "unid": "Mês",
-                    "qtd": 1,
-                    "vun": item.valor,
-                    "vtot": item.valor,
-                }],
-                ensure_ascii=False,
-            ),
-            observacoes=(item.observacoes or "").strip(),
+            servicos=json.dumps(servicos_med, ensure_ascii=False),
+            observacoes=obs_med,
             status="emitida",
             criado_por=session.get("nome", ""),
         )
@@ -2013,7 +2043,15 @@ def api_cobranca_faturamento_enviar(id):
             "medicao_numero": medicao.numero,
         }), 400
 
-    emails = [x.strip() for x in re.split(r"[,;\n]+", item.cliente_email or "") if x.strip()]
+    contrato_fat = db.session.get(Contrato, item.contrato_id) if item.contrato_id else None
+    emails = []
+    for x in re.split(
+        r"[,;\n]+",
+        f"{item.cliente_email or ''},{getattr(contrato_fat, 'emails_faturamento', '') or ''}",
+    ):
+        x = x.strip()
+        if x and x.lower() not in [e.lower() for e in emails]:
+            emails.append(x)
     if not emails and not item.cliente_telefone:
         item.status = "pendente"
         db.session.commit()
@@ -2143,13 +2181,15 @@ def api_cobranca_faturamento_enviar(id):
         enviado_whatsapp = 0
         if emails:
             try:
-                smtp_send_text(
+                recusados = smtp_send_text(
                     ", ".join(emails),
                     f"Faturamento {medicao.numero} - RM Facilities",
                     corpo,
                     anexos=anexos,
                 )
                 enviado_email = True
+                if recusados:
+                    erros.append("E-mail recusado para: " + ", ".join(recusados))
             except Exception as ex:
                 erros.append(f"E-mail: {ex}")
 
@@ -5841,8 +5881,7 @@ def _smtp_exec_with_retry(send_fn, attempts=3):
     last_exc: Exception | None = None
     for attempt in range(max(1, attempts)):
         try:
-            send_fn()
-            return
+            return send_fn()
         except smtplib.SMTPAuthenticationError:
             raise  # erro de config/auth: não faz sentido repetir
         except _transient as exc:
@@ -5881,17 +5920,20 @@ def smtp_send_text(dest, assunto, corpo, anexos=None):
     port = int(cfg["port"] or 587)
 
     def _do_send():
+        refused = {}
         if str(cfg["tls"]) in ("1", "true", "True", "yes"):
             with smtplib.SMTP(cfg["host"], port, timeout=20) as s:
                 s.starttls()
                 s.login(cfg["user"], cfg["senha"])
-                s.sendmail(sender["envelope_from"], recipients, msg.as_string())
+                refused = s.sendmail(sender["envelope_from"], recipients, msg.as_string())
         else:
             with smtplib.SMTP_SSL(cfg["host"], port, timeout=20) as s:
                 s.login(cfg["user"], cfg["senha"])
-                s.sendmail(sender["envelope_from"], recipients, msg.as_string())
+                refused = s.sendmail(sender["envelope_from"], recipients, msg.as_string())
+        return refused
 
-    _smtp_exec_with_retry(_do_send)
+    refused = _smtp_exec_with_retry(_do_send)
+    return sorted(refused or {})
 
 
 def _notificar_ponto_email(funcionario, marcacao):
@@ -38591,6 +38633,7 @@ def api_pdf_preview():
 
 
 def _build_pdf(d):
+    from xml.sax.saxutils import escape as xml_escape
     from reportlab.lib.pagesizes import A4
     from reportlab.lib import colors
     from reportlab.lib.units import cm
@@ -38666,8 +38709,8 @@ def _build_pdf(d):
         pagesize=A4,
         leftMargin=1.5 * cm,
         rightMargin=1.5 * cm,
-        topMargin=1.5 * cm,
-        bottomMargin=2 * cm,
+        topMargin=1.0 * cm,
+        bottomMargin=1.2 * cm,
     )
     W = A4[0] - 3 * cm
 
@@ -38691,9 +38734,26 @@ def _build_pdf(d):
 
     story = []
 
+    def _sec(titulo):
+        t = Table(
+            [[Paragraph(f"<b>{titulo}</b>", ps("sec", fontSize=10, textColor=colors.white))]],
+            colWidths=[W],
+        )
+        t.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, -1), AZ),
+                    ("TOPPADDING", (0, 0), (-1, -1), 5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ]
+            )
+        )
+        return t
+
     empresas_hdr = _pdf_companies_for_header(empresa_dict=emp, limit=2)
 
-    def _logo_flowable_hdr(item, w=3.6 * cm, h=1.4 * cm):
+    def _logo_flowable_hdr(item, w=2.4 * cm, h=0.8 * cm):
         for cand in item.get("logos") or []:
             try:
                 if isinstance(cand, str) and cand.startswith(("http://", "https://")):
@@ -38729,12 +38789,12 @@ def _build_pdf(d):
                     img_data = r.read()
                 lc = Image(
                     io.BytesIO(img_data),
-                    width=4.5 * cm,
-                    height=1.8 * cm,
+                    width=3.4 * cm,
+                    height=1.2 * cm,
                     kind="proportional",
                 )
             elif os.path.exists(cand):
-                lc = Image(cand, width=4.5 * cm, height=1.8 * cm, kind="proportional")
+                lc = Image(cand, width=3.4 * cm, height=1.2 * cm, kind="proportional")
             break
         except Exception:
             continue
@@ -38756,8 +38816,8 @@ def _build_pdf(d):
             [
                 ("BACKGROUND", (1, 0), (1, 0), AZ),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("TOPPADDING", (0, 0), (-1, -1), 10),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
                 ("LEFTPADDING", (1, 0), (1, -1), 12),
                 ("LEFTPADDING", (0, 0), (0, -1), 0),
             ]
@@ -38885,14 +38945,14 @@ def _build_pdf(d):
     ]:
         flat.append([row[0][0], row[0][1], row[1][0], row[1][1]])
 
-    inf = Table(flat, colWidths=[W * 0.17, W * 0.33, W * 0.17, W * 0.33])
+    inf = Table(flat, colWidths=[W * 0.14, W * 0.38, W * 0.14, W * 0.34])
     inf.setStyle(
         TableStyle(
             [
                 ("BACKGROUND", (0, 0), (0, -1), CI),
                 ("BACKGROUND", (2, 0), (2, -1), CI),
-                ("TOPPADDING", (0, 0), (-1, -1), 5),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
                 ("LEFTPADDING", (0, 0), (-1, -1), 6),
                 ("LINEBELOW", (0, 0), (-1, -2), 0.3, colors.HexColor("#DDDDDD")),
                 ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#CCCCCC")),
@@ -38902,12 +38962,7 @@ def _build_pdf(d):
     story.append(inf)
     story.append(Spacer(1, 8))
 
-    story.append(
-        Paragraph(
-            '<b><font color="white">  SERVIÇOS REALIZADOS NO PERÍODO</font></b>',
-            ps("sh", fontSize=10, backColor=AZ, leading=22, leftIndent=6),
-        )
-    )
+    story.append(_sec("SERVIÇOS REALIZADOS NO PERÍODO"))
     story.append(Spacer(1, 4))
 
     th = [
@@ -38955,8 +39010,8 @@ def _build_pdf(d):
         [
             ("BACKGROUND", (0, 0), (-1, 0), AZ),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("TOPPADDING", (0, 0), (-1, -1), 6),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
             ("LEFTPADDING", (0, 0), (-1, -1), 6),
             ("RIGHTPADDING", (0, 0), (-1, -1), 6),
             ("LINEBELOW", (0, 0), (-1, -1), 0.3, colors.HexColor("#DDDDDD")),
@@ -39045,12 +39100,7 @@ def _build_pdf(d):
             )
         )
     if pags:
-        story.append(
-            Paragraph(
-                '<b><font color="white">  DADOS PARA PAGAMENTO</font></b>',
-                ps("ph", fontSize=10, backColor=AZ, leading=22, leftIndent=6),
-            )
-        )
+        story.append(_sec("DADOS PARA PAGAMENTO"))
         story.append(Spacer(1, 4))
         pr = [
             [
@@ -39059,20 +39109,20 @@ def _build_pdf(d):
             ]
             for l, v in pags
         ]
-        pt = Table(pr, colWidths=[W * 0.22, W * 0.78])
+        qr_w = 100 if epix else 0
+        pt = Table(pr, colWidths=[(W - qr_w) * 0.25, (W - qr_w) * 0.75])
         pt.setStyle(
             TableStyle(
                 [
                     ("BACKGROUND", (0, 0), (0, -1), CI),
-                    ("TOPPADDING", (0, 0), (-1, -1), 5),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
                     ("LEFTPADDING", (0, 0), (-1, -1), 8),
                     ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#CCCCCC")),
                     ("LINEBELOW", (0, 0), (-1, -2), 0.3, colors.HexColor("#DDDDDD")),
                 ]
             )
         )
-        story.append(pt)
         # QR Code PIX
         if epix:
             try:
@@ -39080,7 +39130,7 @@ def _build_pdf(d):
                 b_pix = qr_pix.getBounds()
                 bw_pix = max(1, (b_pix[2] - b_pix[0]))
                 bh_pix = max(1, (b_pix[3] - b_pix[1]))
-                qr_sz = 80
+                qr_sz = 56
                 qr_pix_draw = Drawing(
                     qr_sz, qr_sz, transform=[qr_sz / bw_pix, 0, 0, qr_sz / bh_pix, 0, 0]
                 )
@@ -39095,30 +39145,39 @@ def _build_pdf(d):
                         textColor=AZ,
                     ),
                 )
-                qr_row = Table(
-                    [[qr_pix_draw, txt_pix]],
-                    colWidths=[qr_sz + 16, W - qr_sz - 16],
-                )
-                qr_row.setStyle(
+                qr_cell = Table([[qr_pix_draw], [txt_pix]], colWidths=[qr_w])
+                qr_cell.setStyle(
                     TableStyle(
                         [
-                            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                            ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                            ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                            ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                            ("TOPPADDING", (0, 0), (-1, -1), 1),
+                            ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
                         ]
                     )
                 )
-                story.append(qr_row)
+                pay_wrap = Table([[pt, qr_cell]], colWidths=[W - qr_w, qr_w])
+                pay_wrap.setStyle(
+                    TableStyle(
+                        [
+                            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                            ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                            ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                            ("TOPPADDING", (0, 0), (-1, -1), 0),
+                            ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+                        ]
+                    )
+                )
+                story.append(pay_wrap)
             except Exception:
-                pass
-        story.append(Spacer(1, 10))
+                story.append(pt)
+        else:
+            story.append(pt)
+        story.append(Spacer(1, 6))
 
     if eboleto:
-        story.append(
-            Paragraph(
-                '<b><font color="white">  INFORMAÇÕES DE BOLETO</font></b>',
-                ps("bh", fontSize=10, backColor=AZ, leading=22, leftIndent=6),
-            )
-        )
+        story.append(_sec("INFORMAÇÕES DE BOLETO"))
         story.append(Spacer(1, 4))
         bt = Table(
             [[Paragraph(eboleto, ps("bv", fontSize=9, leading=14))]], colWidths=[W]
@@ -39137,14 +39196,12 @@ def _build_pdf(d):
         story.append(Spacer(1, 10))
 
     if obs:
-        story.append(
-            Paragraph(
-                '<b><font color="white">  OBSERVAÇÕES</font></b>',
-                ps("oh", fontSize=10, backColor=LJ, leading=22, leftIndent=6),
-            )
-        )
+        story.append(_sec("OBSERVAÇÕES"))
         story.append(Spacer(1, 4))
-        ot = Table([[Paragraph(obs, ps("ov", fontSize=9, leading=14))]], colWidths=[W])
+        obs_html = "<br/>".join(
+            xml_escape(linha) for linha in str(obs).replace("\r", "").split("\n")
+        )
+        ot = Table([[Paragraph(obs_html, ps("ov", fontSize=9, leading=12))]], colWidths=[W])
         ot.setStyle(
             TableStyle(
                 [
@@ -39156,10 +39213,10 @@ def _build_pdf(d):
             )
         )
         story.append(ot)
-        story.append(Spacer(1, 16))
+        story.append(Spacer(1, 8))
 
     # Assinaturas
-    story.append(Spacer(1, 24))
+    story.append(Spacer(1, 10))
     at = Table(
         [
             [
@@ -39179,13 +39236,13 @@ def _build_pdf(d):
     at.setStyle(
         TableStyle(
             [
-                ("TOPPADDING", (0, 0), (-1, -1), 8),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
                 ("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
             ]
         )
     )
     story.append(at)
-    story.append(Spacer(1, 14))
+    story.append(Spacer(1, 6))
 
     # Evidencia de assinatura eletronica
     def _fmt_dt(v):
