@@ -540,6 +540,84 @@ class BillingDeliveryTests(unittest.TestCase):
         self.assertIn("permanece excluido", response.get_json()["erro"])
         self.assertEqual(item.status, "excluido")
 
+    def test_reset_requires_owner_and_explicit_confirmation(self):
+        for owner, payload, expected in ((False, {"confirmar": True}, 403), (True, {}, 400)):
+            with (
+                self.subTest(owner=owner),
+                app_module.app.test_request_context(method="POST", json=payload),
+                patch.object(app_module, "is_owner_user", return_value=owner),
+                patch.object(app_module, "_fat_config_valor", return_value=""),
+                patch.object(app_module, "sc_cfg") as save,
+            ):
+                response, status = app_module.api_cobranca_faturamento_zerar.__wrapped__()
+                self.assertEqual(status, expected)
+                self.assertTrue(response.get_json()["erro"])
+                save.assert_not_called()
+
+    def test_reset_archives_invoice_after_inter_cancellation(self):
+        item = app_module.FaturamentoEnvio(
+            id=3, status="enviado", competencia="2026-12", contrato_id=8,
+            medicao_id=10, nf_caminho="nota.pdf",
+            boleto_caminho="faturamento/3/boleto_inter_3_123.pdf",
+            inter_codigo="codigo-1", inter_status="BOLETO_GERADO",
+        )
+        with (
+            app_module.app.test_request_context(method="POST", json={"confirmar": True}),
+            patch.object(app_module, "is_owner_user", return_value=True),
+            patch.object(app_module, "_fat_config_valor", return_value="2026-12"),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+            patch.object(app_module.db.session, "get", return_value=None),
+            patch.object(app_module.db.session, "commit"),
+            patch.object(app_module, "_inter_request", return_value={}) as inter,
+            patch.object(app_module, "audit_event"),
+        ):
+            response = app_module.api_cobranca_faturamento_zerar_item.__wrapped__(3)
+        self.assertTrue(response.get_json()["ok"])
+        self.assertEqual(item.status, "arquivado")
+        self.assertEqual((item.contrato_id, item.medicao_id, item.nf_caminho), (8, 10, "nota.pdf"))
+        self.assertEqual(item.boleto_caminho, "faturamento/3/boleto_inter_3_123.pdf")
+        self.assertEqual(item.inter_status, "CANCELADO")
+        inter.assert_called_once()
+
+    def test_reset_failure_keeps_invoice_unarchived_and_blocks_completion(self):
+        item = app_module.FaturamentoEnvio(
+            id=3, status="enviado", competencia="2026-12",
+            inter_codigo="codigo-1", inter_status="BOLETO_GERADO",
+        )
+        with (
+            app_module.app.test_request_context(method="POST", json={"confirmar": True}),
+            patch.object(app_module, "is_owner_user", return_value=True),
+            patch.object(app_module, "_fat_config_valor", return_value="2026-12"),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+            patch.object(app_module.db.session, "commit"),
+            patch.object(app_module, "_inter_request", side_effect=RuntimeError("falha no banco")),
+            patch.object(app_module, "_fat_reset_itens", return_value=[item]),
+            patch.object(app_module, "sc_cfg") as save,
+        ):
+            response, status = app_module.api_cobranca_faturamento_zerar_item.__wrapped__(3)
+            self.assertEqual(status, 502)
+            self.assertEqual(item.status, "enviado")
+            response, status = app_module.api_cobranca_faturamento_zerar_concluir.__wrapped__()
+            self.assertEqual(status, 409)
+            save.assert_not_called()
+
+    def test_old_competence_is_empty_without_creating_billing(self):
+        def config(key):
+            return "2026-12" if key == "faturamento_competencia_inicial" else ""
+        with (
+            app_module.app.test_request_context("/api/cobranca/faturamento?competencia=2026-11"),
+            patch.object(app_module, "_fat_config_valor", side_effect=config),
+            patch.object(app_module.db.session, "add") as add,
+        ):
+            response = app_module.api_cobranca_faturamento.__wrapped__()
+        self.assertEqual(response.get_json()["itens"], [])
+        add.assert_not_called()
+
+    def test_billing_date_uses_selected_competence(self):
+        cliente = SimpleNamespace(dia_faturamento=31)
+        self.assertEqual(app_module._faturamento_previsao(cliente, competencia="2026-12"), "2026-12-31")
+        self.assertEqual(app_module._faturamento_previsao(cliente, competencia="2027-02"), "2027-02-28")
+
     def test_registered_inter_boleto_prevents_changing_its_amount(self):
         item = app_module.FaturamentoEnvio(
             id=1, valor=100, desconto=0, cliente_cnpj="12345678000195",

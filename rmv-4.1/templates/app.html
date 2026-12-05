@@ -535,6 +535,7 @@ async function fatEnvioCarregar(){
   await fatEnvioCarregarEmpresas();
   const comp=document.getElementById('fat-envio-comp');if(comp&&!comp.value)comp.value=new Date().toISOString().slice(0,7);
   const p=new URLSearchParams({competencia:comp?.value||'',status:document.getElementById('fat-envio-filtro')?.value||'',dia_ini:document.getElementById('fat-envio-dia-ini')?.value||'',dia_fim:document.getElementById('fat-envio-dia-fim')?.value||''}), r=await api('/api/cobranca/faturamento?'+p.toString());
+  if(r?.erro){fatEnvioStatus(r.erro);return;}
   if(!document.getElementById('fat-kanban'))return;
   _fatKanbanItens=r?.itens||[];fatKanbanRender();fatKanbanInit();
 }
@@ -603,6 +604,39 @@ async function fatRestaurarTodos(){
         if(r.erro.startsWith('Falha de conexao'))break;
       }else if(r?.retornado_pendente)restaurados++;
       else {falhas.push(`#${id}: resposta inesperada do servidor.`);break;}
+    }
+    async function fatZerarFaturamentos(){
+      const btn=document.getElementById('fat-zerar-todos'), detalhes=document.getElementById('fat-restaurar-erros');
+      if(btn.disabled)return;
+      btn.disabled=true;detalhes.textContent='';
+      try{
+        const mes=document.getElementById('fat-envio-comp')?.value||new Date().toISOString().slice(0,7);
+        const previa=await api('/api/cobranca/faturamento/zerar?competencia='+encodeURIComponent(mes));
+        if(previa?.erro){fatEnvioStatus(previa.erro);return;}
+        const resposta=prompt(`${previa.em_andamento?'Continuar limpeza interrompida.':'Iniciar limpeza administrativa.'}\nCompetência inicial: ${previa.competencia}. Serão arquivados ${previa.anteriores} faturamento(s) anterior(es) e ${previa.mes_atual} do mês inicial. ${previa.boletos_inter} boleto(s) Inter serão cancelados. Contratos e histórico arquivado serão preservados; boletos manuais não serão cancelados. Os contratos ativos gerarão novos faturamentos no mês inicial. As competências anteriores não serão recriadas.\n\nDigite ZERAR para confirmar.`);
+        if(resposta!=='ZERAR')return;
+        const inicio=await api('/api/cobranca/faturamento/zerar','POST',{confirmar:true,competencia:previa.competencia});
+        if(inicio?.erro){fatEnvioStatus(inicio.erro);return;}
+        const ids=inicio.ids||[], falhas=[];let processados=0;
+        for(const id of ids){
+          fatEnvioStatus(`Arquivando ${processados+falhas.length+1} de ${ids.length}...`,true);
+          const r=await api('/api/cobranca/faturamento/'+id+'/zerar','POST',{confirmar:true});
+          if(r?.erro){
+            falhas.push(`#${id}: ${r.erro}`);
+            if(r.erro.startsWith('Falha de conexao'))break;
+          }else if(r?.ok)processados++;
+          else {falhas.push(`#${id}: resposta inesperada do servidor.`);break;}
+        }
+        if(falhas.length){detalhes.textContent=falhas.join('\n');fatEnvioStatus('Limpeza incompleta. Resolva os erros e use novamente a função para continuar. O faturamento permanece bloqueado.');return;}
+        const fim=await api('/api/cobranca/faturamento/zerar/concluir','POST',{confirmar:true});
+        if(fim?.erro){fatEnvioStatus(fim.erro);return;}
+        document.getElementById('fat-envio-comp').value=fim.competencia;
+        document.getElementById('fat-envio-filtro').value='';
+        document.getElementById('fat-envio-dia-ini').value='';
+        document.getElementById('fat-envio-dia-fim').value='';
+        await fatEnvioCarregar();
+        fatEnvioStatus('Limpeza concluída. Os faturamentos do mês inicial foram recriados a partir dos contratos ativos.',true);
+      }finally{btn.disabled=false;}
     }
     detalhes.textContent=falhas.join('\n');
     fatEnvioStatus(`${restaurados} faturamento(s) retornaram a pendente. ${falhas.length} falha(s).${restaurados+falhas.length<ids.length?' Operação interrompida; execute novamente para os restantes.':''}`,!falhas.length);
@@ -1646,7 +1680,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     <!-- ══ RÉGUA DE COBRANÇA ══ -->
     <div id="pg-cobrancas" class="pg">
       <div class="card" style="margin-bottom:12px">
-        <div class="card-header"><span class="card-title">Envio de faturamento</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn b-gh b-sm" onclick="fatEnvioCarregar()">Atualizar</button>{% if session.get('perfil') == 'dono' %}<button id="fat-restaurar-todos" class="btn b-gh b-sm" onclick="fatRestaurarTodos()">Restaurar enviados e excluídos</button>{% endif %}<button class="btn b-gh b-sm" onclick="fatAbrirConfigCnab400()">Configurar CNAB400</button><button id="fat-cnab-gerar" class="btn b-az b-sm" onclick="fatGerarRemessaCnab400()">Gerar REM CNAB400</button></div></div>
+        <div class="card-header"><span class="card-title">Envio de faturamento</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn b-gh b-sm" onclick="fatEnvioCarregar()">Atualizar</button>{% if session.get('perfil') == 'dono' %}<button id="fat-zerar-todos" class="btn b-gh b-sm" onclick="fatZerarFaturamentos()">Zerar faturamentos</button><button id="fat-restaurar-todos" class="btn b-gh b-sm" onclick="fatRestaurarTodos()">Restaurar enviados e excluídos</button>{% endif %}<button class="btn b-gh b-sm" onclick="fatAbrirConfigCnab400()">Configurar CNAB400</button><button id="fat-cnab-gerar" class="btn b-az b-sm" onclick="fatGerarRemessaCnab400()">Gerar REM CNAB400</button></div></div>
         <div style="padding:12px 0;color:var(--text-muted);font-size:13px">Clientes cadastrados entram pela data de faturamento do contrato. O envio avulso aceita um CNPJ e busca o cadastro automaticamente.</div>
         <div class="g4" style="margin-bottom:10px">
           <div class="f"><label>Buscar cliente ou CNPJ</label><input id="fat-envio-busca" placeholder="Digite o CNPJ" oninput="fatEnvioBuscarCliente()"><div id="fat-envio-sugestoes" style="font-size:11px"></div></div>
