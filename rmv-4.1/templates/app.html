@@ -506,7 +506,31 @@ async function fatEnvioSelecionarCliente(id){
 }
 function fatEnvioStatus(text,ok=false){const el=document.getElementById('fat-envio-status');if(el){el.textContent=text;el.className='st '+(ok?'ok':'');}}
 async function fatEnvioCarregarEmpresas(){if(!_fatEnvioEmpresas.length){const lista=await api('/api/empresas');_fatEnvioEmpresas=Array.isArray(lista)?lista:[];}const sel=document.getElementById('fat-avulso-empresa');if(sel)sel.innerHTML='<option value="">Selecione a empresa emissora</option>'+_fatEnvioEmpresas.map(e=>`<option value="${e.id}">${fatEnvioEsc(e.nome)}</option>`).join('');}
-function fatGerarRemessaCnab400(){const competencia=document.getElementById('fat-envio-comp')?.value||'';window.open('/api/cobranca/cnab400/remessa?competencia='+encodeURIComponent(competencia),'_blank');}
+async function fatGerarRemessaCnab400(){
+  const btn=document.getElementById('fat-cnab-gerar');
+  if(btn.disabled)return;
+  btn.disabled=true;
+  try{
+    const competencia=document.getElementById('fat-envio-comp')?.value||'';
+    const resp=await fetch('/api/cobranca/cnab400/remessa?competencia='+encodeURIComponent(competencia),{credentials:'same-origin'});
+    if(!resp.ok){const tipo=resp.headers.get('content-type')||'';const erro=tipo.includes('application/json')?(await resp.json()).erro:'';fatEnvioStatus(erro||`Não foi possível gerar a remessa (HTTP ${resp.status}).`);return;}
+    const arquivo=await resp.blob(), url=URL.createObjectURL(arquivo), link=document.createElement('a');
+    const nome=resp.headers.get('content-disposition')?.match(/filename="?([^";]+)"?/i)?.[1];
+    link.href=url;link.download=nome||'remessa.REM';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    const avisos=Number(resp.headers.get('X-CNAB400-Avisos')||0);
+    fatEnvioStatus(avisos?`Remessa gerada. ${avisos} faturamento(s) foram ignorados por dados inválidos.`:'Remessa gerada.',!avisos);
+  }catch(e){fatEnvioStatus('Não foi possível gerar a remessa. Verifique a conexão e tente novamente.');}
+  finally{btn.disabled=false;}
+}
+function fatAbrirConfigCnab400(){
+  nav('config',document.querySelector('.nav-item[onclick*="\'config\'"]'));
+  const pg=document.getElementById('pg-config');
+  if(!pg?.classList.contains('on'))return;
+  const itens=Array.from(pg.querySelectorAll(':scope > [data-subaba-item="1"]'));
+  const indice=itens.indexOf(document.getElementById('cfg-cnab-card'));
+  if(indice>=0)setSubAba('pg-config',indice);
+  else document.getElementById('cfg-cnab-card')?.scrollIntoView();
+}
 async function fatEnvioCarregar(){
   await fatEnvioCarregarEmpresas();
   const comp=document.getElementById('fat-envio-comp');if(comp&&!comp.value)comp.value=new Date().toISOString().slice(0,7);
@@ -520,7 +544,7 @@ async function fatEnvioCriarAvulso(){const body={cliente_nome:document.getElemen
 async function fatEnvioEnviar(id){const valor=parseFloat(document.getElementById('fat-envio-valor-'+id)?.value||0), descricao_servico=document.getElementById('fat-envio-desc-'+id)?.value||'', file=document.getElementById('fat-envio-nf-'+id)?.files?.[0];if(file){const fd=new FormData();fd.append('arquivo',file);const nf=await fetch('/api/cobranca/faturamento/'+id+'/nf',{method:'POST',body:fd,credentials:'same-origin'});if(!nf.ok){fatEnvioStatus('Não foi possível anexar a NF.');return;}}const r=await api('/api/cobranca/faturamento/'+id+'/enviar','POST',{valor,descricao_servico});if(r?.erro){fatEnvioStatus(r.erro);return;}fatEnvioStatus((r.erros||[]).join(' ')||'Faturamento enviado.',true);fatEnvioCarregar();}
 async function fatEnvioCancelar(id){if(!confirm('Cancelar o boleto deste faturamento no Banco Inter?'))return;const motivo=prompt('Motivo do cancelamento','Cancelamento solicitado pelo cliente')||'';if(!motivo)return;const r=await api('/api/cobranca/faturamento/'+id+'/cancelar','POST',{motivo});if(r?.erro){fatEnvioStatus(r.erro);return;}fatEnvioStatus('Boleto cancelado no Banco Inter.',true);fatEnvioCarregar();}
 let _fatDetalheId=0, _fatDetalheMedicaoId=0, _fatDetalheEmpresas=[];
-function fatDetalheStatus(text,ok=false){const el=document.getElementById('fat-detalhe-status');if(el){el.textContent=text;el.className='st '+(ok?'ok':'');}}
+function fatDetalheStatus(text,ok=false){for(const id of ['fat-detalhe-status','fat-detalhe-status-acoes']){const el=document.getElementById(id);if(el){el.textContent=text;el.className='st '+(ok?'ok':'');}}}
 function fatDetalheAtualizarLiquido(){const v=parseFloat(document.getElementById('fat-det-valor')?.value||0),d=parseFloat(document.getElementById('fat-det-desconto')?.value||0);document.getElementById('fat-det-liquido').value=Math.max(0,v-d).toFixed(2);}
 function fatDetalheAtualizarEmpresaStatus(){const id=document.getElementById('fat-det-empresa')?.value;const empresa=_fatDetalheEmpresas.find(e=>String(e.id)===String(id));const el=document.getElementById('fat-det-inter-status');if(el)el.textContent=empresa?(empresa.inter_configurada?'API Inter configurada para '+empresa.nome+'.':'A empresa selecionada não tem credenciais próprias do Inter; será usada a configuração global, se disponível.'):'Sem empresa emissora selecionada; será usada a configuração global do Inter, se disponível.';}
 async function fatDetalheCarregar(id){
@@ -569,7 +593,7 @@ async function fatDetalheCarregar(id){
   const medicaoInfo=document.getElementById('fat-det-medicao-info');
   medicaoInfo.textContent=i.medicao_id
     ? `Medição ${i.medicao_numero||('#'+i.medicao_id)} gerada.`
-    : 'A medição será gerada antes do envio.';
+    : 'Gere e revise a medição antes do envio.';
   const medicaoButton=document.getElementById('fat-det-medicao-abrir');
   medicaoButton.style.display=i.medicao_id?'inline-flex':'none';
   document.getElementById('fat-det-cancelar').style.display=i.inter_codigo&&i.status!=='cancelado'?'inline-flex':'none';
@@ -577,17 +601,19 @@ async function fatDetalheCarregar(id){
 }
 function fatDetalheDados(){return {empresa_id:parseInt(document.getElementById('fat-det-empresa').value||'0',10)||null,cliente_nome:document.getElementById('fat-det-nome').value.trim(),cliente_cnpj:document.getElementById('fat-det-cnpj').value.trim(),competencia:document.getElementById('fat-det-comp').value,data_prevista:document.getElementById('fat-det-data').value,cliente_email:document.getElementById('fat-det-email').value.trim(),cliente_telefone:document.getElementById('fat-det-telefone').value.trim(),cliente_endereco:document.getElementById('fat-det-endereco').value.trim(),cliente_bairro:document.getElementById('fat-det-bairro').value.trim(),cliente_cidade:document.getElementById('fat-det-cidade').value.trim(),cliente_estado:document.getElementById('fat-det-estado').value.trim().toUpperCase(),cliente_cep:document.getElementById('fat-det-cep').value.trim(),valor:parseFloat(document.getElementById('fat-det-valor').value||0),desconto:parseFloat(document.getElementById('fat-det-desconto').value||0),descricao_servico:document.getElementById('fat-det-descricao').value.trim(),observacoes:document.getElementById('fat-det-obs').value.trim()};}
 async function fatDetalheSalvar(){const r=await api('/api/cobranca/faturamento/'+_fatDetalheId,'PUT',fatDetalheDados());if(r?.erro){fatDetalheStatus(r.erro);return false;}fatDetalheStatus('Alterações salvas.',true);return true;}
-async function fatDetalheAnexarNF(){const file=document.getElementById('fat-det-nf')?.files?.[0];if(!file){fatDetalheStatus('Selecione a NF em PDF ou XML.');return;}const fd=new FormData();fd.append('arquivo',file);const resp=await fetch('/api/cobranca/faturamento/'+_fatDetalheId+'/nf',{method:'POST',body:fd,credentials:'same-origin'});const r=await resp.json();if(!resp.ok||r?.erro){fatDetalheStatus(r?.erro||'Não foi possível anexar a NF.');return;}document.getElementById('fat-det-nf').value='';fatDetalheStatus('NF anexada e disponível para visualização.',true);await fatDetalheCarregar(_fatDetalheId);fatEnvioCarregar();}
-async function fatDetalheAnexarBoleto(){const file=document.getElementById('fat-det-boleto')?.files?.[0];if(!file){fatDetalheStatus('Selecione o boleto em PDF.');return;}const fd=new FormData();fd.append('arquivo',file);const resp=await fetch('/api/cobranca/faturamento/'+_fatDetalheId+'/boleto',{method:'POST',body:fd,credentials:'same-origin'});const r=await resp.json();if(!resp.ok||r?.erro){fatDetalheStatus(r?.erro||'Não foi possível anexar o boleto.');return;}document.getElementById('fat-det-boleto').value='';fatDetalheStatus('Boleto anexado com sucesso.',true);await fatDetalheCarregar(_fatDetalheId);fatEnvioCarregar();}
+async function fatDetalheAnexar(tipo,atualizar=true){const el=document.getElementById('fat-det-'+tipo),file=el?.files?.[0];if(!file){fatDetalheStatus(tipo==='nf'?'Selecione a NF em PDF ou XML.':'Selecione o boleto em PDF.');return false;}const fd=new FormData();fd.append('arquivo',file);try{const resp=await fetch('/api/cobranca/faturamento/'+_fatDetalheId+'/'+tipo,{method:'POST',body:fd,credentials:'same-origin'});const r=await resp.json();if(!resp.ok||r?.erro){fatDetalheStatus(r?.erro||'Não foi possível anexar o arquivo.');return false;}el.value='';if(atualizar){await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus(tipo==='nf'?'NF anexada com sucesso.':'Boleto anexado com sucesso.',true);fatEnvioCarregar();}return true;}catch(e){fatDetalheStatus('Não foi possível enviar o arquivo. Verifique a conexão e tente novamente.');return false;}}
+async function fatDetalheAnexarNF(){if(await fatDetalheSalvar())return fatDetalheAnexar('nf');}
+async function fatDetalheAnexarBoleto(){if(await fatDetalheSalvar())return fatDetalheAnexar('boleto');}
 function fatDetalheAbrirMedicao(){const id=_fatDetalheMedicaoId;if(id)window.open('/?medicao_id='+encodeURIComponent(id),'medicao-'+id,'noopener');}
-async function fatDetalheEnviar(){if(!await fatDetalheSalvar())return;const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/enviar','POST',fatDetalheDados());if(r?.erro){fatDetalheStatus(r.erro);await fatDetalheCarregar(_fatDetalheId);fatEnvioCarregar();return;}await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus((r.erros||[]).join(' ')||`Faturamento enviado com a medição ${r.medicao_numero||''}.`,!r.erros?.length);fatEnvioCarregar();}
+async function fatDetalheGerarAbrir(){const btn=document.getElementById('fat-det-gerar');if(btn.disabled)return;const janela=window.open('about:blank','_blank');btn.disabled=true;try{if(!await fatDetalheSalvar()){janela?.close();return;}const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/medicao','POST',{});if(r?.erro||!r?.medicao_id){janela?.close();fatDetalheStatus(r?.erro||'Não foi possível gerar a medição.');return;}_fatDetalheMedicaoId=Number(r.medicao_id);if(janela){janela.opener=null;janela.location.href='/?medicao_id='+encodeURIComponent(r.medicao_id);}await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus(janela?'Medição aberta. Revise e salve; depois volte para enviar o faturamento.':'Medição gerada. Use Abrir medição para revisá-la; seu navegador bloqueou a nova aba.',true);}finally{btn.disabled=false;}}
+async function fatDetalheEnviar(){const btn=document.getElementById('fat-det-enviar');if(btn.disabled)return;btn.disabled=true;try{if(!await fatDetalheSalvar())return;for(const tipo of ['nf','boleto']){if(document.getElementById('fat-det-'+tipo)?.files?.length&&!await fatDetalheAnexar(tipo,false))return;}const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/enviar','POST',{});await fatDetalheCarregar(_fatDetalheId);if(r?.erro||!r?.ok){fatDetalheStatus(r?.erro||((r?.erros||[]).join(' '))||'Não foi possível enviar o faturamento.');return;}fatDetalheStatus((r.erros||[]).join(' ')||`Faturamento enviado com a medição ${r.medicao_numero||''}, NF e boleto.`,!r.erros?.length);fatEnvioCarregar();}finally{btn.disabled=false;}}
 async function fatDetalheCancelar(){const motivo=prompt('Motivo do cancelamento','Cancelamento solicitado pelo cliente')||'';if(!motivo)return;const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/cancelar','POST',{motivo});if(r?.erro){fatDetalheStatus(r.erro);return;}fatDetalheStatus('Boleto cancelado no Banco Inter.',true);fatDetalheCarregar(_fatDetalheId);}
 document.getElementById('fat-det-valor')?.addEventListener('input',fatDetalheAtualizarLiquido);document.getElementById('fat-det-desconto')?.addEventListener('input',fatDetalheAtualizarLiquido);
-document.addEventListener('DOMContentLoaded',()=>{
+document.addEventListener('DOMContentLoaded',async()=>{
   const detalhe=new URLSearchParams(location.search).get('faturamento_envio');
   if(detalhe){document.querySelectorAll('.pg').forEach(p=>p.classList.remove('on'));document.getElementById('pg-faturamento-envio-detalhe')?.classList.add('on');document.getElementById('fat-det-valor')?.addEventListener('input',fatDetalheAtualizarLiquido);document.getElementById('fat-det-desconto')?.addEventListener('input',fatDetalheAtualizarLiquido);fatDetalheCarregar(detalhe);}
   const medicaoId=new URLSearchParams(location.search).get('medicao_id');
-  if(medicaoId&&/^\d+$/.test(medicaoId))abrirMedicao(Number(medicaoId));
+  if(medicaoId&&/^\d+$/.test(medicaoId)){await _appInitPromise;await abrirMedicao(Number(medicaoId));}
   if(document.getElementById('pg-cobrancas'))fatEnvioCarregar();
 });
 async function cobrancarProcessar(){
@@ -710,7 +736,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/static/img/pwa-icon.svg">
 <link rel="apple-touch-icon" href="/static/img/pwa-icon.svg">
-<link rel="stylesheet" href="/static/css/main.css">
+<link rel="stylesheet" href="/static/css/main.css?v=config-subabas-1">
 <script src="/static/vendor/pdfjs/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
@@ -1505,7 +1531,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     <!-- ══ RÉGUA DE COBRANÇA ══ -->
     <div id="pg-cobrancas" class="pg">
       <div class="card" style="margin-bottom:12px">
-        <div class="card-header"><span class="card-title">Envio de faturamento</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn b-gh b-sm" onclick="fatEnvioCarregar()">Atualizar</button><button class="btn b-az b-sm" onclick="fatGerarRemessaCnab400()">Gerar REM CNAB400</button></div></div>
+        <div class="card-header"><span class="card-title">Envio de faturamento</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn b-gh b-sm" onclick="fatEnvioCarregar()">Atualizar</button><button class="btn b-gh b-sm" onclick="fatAbrirConfigCnab400()">Configurar CNAB400</button><button id="fat-cnab-gerar" class="btn b-az b-sm" onclick="fatGerarRemessaCnab400()">Gerar REM CNAB400</button></div></div>
         <div style="padding:12px 0;color:var(--text-muted);font-size:13px">Clientes cadastrados entram pela data de faturamento do contrato. O envio avulso aceita um CNPJ e busca o cadastro automaticamente.</div>
         <div class="g4" style="margin-bottom:10px">
           <div class="f"><label>Buscar cliente ou CNPJ</label><input id="fat-envio-busca" placeholder="Digite o CNPJ" oninput="fatEnvioBuscarCliente()"><div id="fat-envio-sugestoes" style="font-size:11px"></div></div>
@@ -1598,14 +1624,16 @@ document.addEventListener('DOMContentLoaded',()=>{
         </div>
         <div class="card" style="background:var(--cinza-cl);margin-top:12px;padding:12px">
           <div style="font-weight:700;margin-bottom:8px">Medição</div>
-          <div id="fat-det-medicao-info" style="font-size:12px;color:var(--text-muted)">A medição será gerada antes do envio.</div>
+          <div id="fat-det-medicao-info" style="font-size:12px;color:var(--text-muted)">Gere e revise a medição antes do envio.</div>
           <button id="fat-det-medicao-abrir" class="btn b-gh b-sm" style="display:none;margin-top:8px" onclick="fatDetalheAbrirMedicao()">Abrir medição</button>
         </div>
         <div class="brow" style="justify-content:flex-start;margin-top:14px;gap:8px;flex-wrap:wrap">
           <button class="btn b-gh" onclick="fatDetalheSalvar()">Salvar alterações</button>
-          <button class="btn b-az" onclick="fatDetalheEnviar()">Gerar medição e enviar</button>
+          <button id="fat-det-gerar" class="btn b-az" onclick="fatDetalheGerarAbrir()">Gerar e abrir medição</button>
+          <button id="fat-det-enviar" class="btn b-az" onclick="fatDetalheEnviar()">Enviar NF, boleto e medição</button>
           <button id="fat-det-cancelar" class="btn b-ghr" style="display:none" onclick="fatDetalheCancelar()">Cancelar boleto</button>
         </div>
+        <div id="fat-detalhe-status-acoes" class="st" role="status" aria-live="polite"></div>
       </div>
     </div>
 
@@ -4581,9 +4609,9 @@ document.addEventListener('DOMContentLoaded',()=>{
         <div class="brow" style="justify-content:flex-start;margin-top:12px"><button class="btn b-az" onclick="salvarConfigInter()">Salvar integração Inter</button></div>
         <div id="cfg-inter-status" class="st"></div>
       </div>
-      <div class="card">
+      <div class="card" id="cfg-cnab-card">
         <div class="card-header"><span class="card-title">Integração de cobrança — CNAB400</span></div>
-        <div class="hint" style="margin-bottom:10px">Preencha conforme o manual CNAB400 do banco. Esses dados serão usados na montagem da remessa e na leitura do retorno.</div>
+        <div class="hint" style="margin-bottom:10px">Configuração global de remessa. O layout atual usa dados fixos do Banco Inter e precisa ser conferido com o manual e homologado pelo banco antes do uso. O retorno bancário não é processado automaticamente por esta tela. A API Inter é configurada separadamente.</div>
         <div class="g4">
           <div class="f"><label>Banco</label><input id="cfg-cnab-banco" placeholder="077 - Banco Inter"></div>
           <div class="f"><label>Agência</label><input id="cfg-cnab-agencia"></div>
@@ -17826,7 +17854,7 @@ async function testarIAWA(){
 setupModalDirtyTracking();
 setupPageDirtyTracking();
 initTheme();
-init();
+const _appInitPromise=init();
 
 // ══ ASSINATURAS ══
 let _asiTipo='funcionario', _asiEnvelopeId=null, _asiFuncionarios=[], _asiEnvelopeArquivos=[], _asiPreviewArqId=null, _asiArquivosExpanded=false, _asiSignatariosExpanded=false;

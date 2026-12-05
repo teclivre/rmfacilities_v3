@@ -1870,6 +1870,63 @@ def _extrair_nf_metadata(path, nome_arquivo=""):
     return resultado
 
 
+def _faturamento_obter_medicao(item, cliente):
+    if not item.medicao_id:
+        medicao = Medicao(
+            numero=prox_num(),
+            tipo="Fatura de Serviços",
+            cliente_id=item.cliente_id,
+            cliente_nome=item.cliente_nome,
+            cliente_cnpj=item.cliente_cnpj,
+            cliente_end=item.cliente_endereco,
+            cliente_resp=cliente.responsavel if cliente else "",
+            empresa_id=item.empresa_id or (cliente.empresa_id if cliente else None),
+            mes_ref=item.competencia,
+            dt_emissao=localnow().date().isoformat(),
+            dt_vencimento=item.data_prevista,
+            valor_bruto=item.valor,
+            desconto=item.desconto,
+            servicos=json.dumps(
+                [{
+                    "desc": item.descricao_servico or "Serviços conforme contrato",
+                    "unid": "Mês",
+                    "qtd": 1,
+                    "vun": item.valor,
+                    "vtot": item.valor,
+                }],
+                ensure_ascii=False,
+            ),
+            observacoes=(item.observacoes or "").strip(),
+            status="emitida",
+            criado_por=session.get("nome", ""),
+        )
+        db.session.add(medicao)
+        db.session.flush()
+        item.medicao_id = medicao.id
+    else:
+        medicao = db.session.get(Medicao, item.medicao_id)
+        if not medicao:
+            raise ValueError("Medição vinculada não encontrada.")
+    return medicao
+
+
+@app.route("/api/cobranca/faturamento/<int:id>/medicao", methods=["POST"])
+@lr
+def api_cobranca_faturamento_medicao(id):
+    item = db.get_or_404(FaturamentoEnvio, id)
+    if round(max(0, (item.valor or 0) - (item.desconto or 0)), 2) < 2.5:
+        return jsonify({"erro": "O valor deve ser igual ou superior a R$ 2,50."}), 400
+    if not item.data_prevista:
+        return jsonify({"erro": "Informe a data de vencimento."}), 400
+    cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
+    try:
+        medicao = _faturamento_obter_medicao(item, cliente)
+    except ValueError as ex:
+        return jsonify({"erro": str(ex)}), 409
+    db.session.commit()
+    return jsonify({"ok": True, "medicao_id": medicao.id, "medicao_numero": medicao.numero})
+
+
 @app.route("/api/cobranca/faturamento/<int:id>/enviar", methods=["POST"])
 @lr
 def api_cobranca_faturamento_enviar(id):
@@ -1902,71 +1959,12 @@ def api_cobranca_faturamento_enviar(id):
         return jsonify({"erro": "Este faturamento já foi enviado."}), 409
 
     cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
-    nf_path = (
-        os.path.join(UPLOAD_ROOT, item.nf_caminho)
-        if item.nf_caminho
-        else ""
-    )
+    nf_path = os.path.join(UPLOAD_ROOT, item.nf_caminho) if item.nf_caminho else ""
     nf_disponivel = bool(nf_path and os.path.isfile(nf_path))
-    if not item.medicao_id:
-        medicao = Medicao(
-            numero=prox_num(),
-            tipo="Fatura de Serviços",
-            cliente_id=item.cliente_id,
-            cliente_nome=item.cliente_nome,
-            cliente_cnpj=item.cliente_cnpj,
-            cliente_end=item.cliente_endereco,
-            cliente_resp=cliente.responsavel if cliente else "",
-            empresa_id=item.empresa_id or (cliente.empresa_id if cliente else None),
-            mes_ref=item.competencia,
-            dt_emissao=localnow().date().isoformat(),
-            dt_vencimento=item.data_prevista,
-            valor_bruto=valor_liquido,
-            desconto=item.desconto,
-            servicos="[]",
-            observacoes="",
-            status="emitida",
-            criado_por=session.get("nome", ""),
-        )
-        db.session.add(medicao)
-        db.session.flush()
-        item.medicao_id = medicao.id
-    else:
-        medicao = db.session.get(Medicao, item.medicao_id)
-        if not medicao:
-            return jsonify({"erro": "Medição vinculada não encontrada."}), 409
-        medicao.cliente_id = item.cliente_id
-        medicao.cliente_nome = item.cliente_nome
-        medicao.cliente_cnpj = item.cliente_cnpj
-        medicao.cliente_end = item.cliente_endereco
-        medicao.cliente_resp = cliente.responsavel if cliente else ""
-        medicao.empresa_id = item.empresa_id or (cliente.empresa_id if cliente else None)
-        medicao.mes_ref = item.competencia
-        medicao.dt_vencimento = item.data_prevista
-        medicao.valor_bruto = valor_liquido
-        medicao.desconto = item.desconto
-
-    medicao.tipo = "Fatura de Serviços"
-    medicao.dt_emissao = medicao.dt_emissao or localnow().date().isoformat()
-    medicao.servicos = json.dumps(
-        [
-            {
-                "desc": item.descricao_servico or "Serviços conforme contrato",
-                "unid": "Mês",
-                "qtd": 1,
-                "vun": valor_liquido,
-                "vtot": valor_liquido,
-            }
-        ],
-        ensure_ascii=False,
-    )
-    nf_descricao = (
-        f"NF {item.nf_numero} série {item.nf_serie}. "
-        if item.nf_numero
-        else ("Nota fiscal anexada. " if nf_disponivel else "")
-    )
-    medicao.observacoes = (nf_descricao + (item.observacoes or "")).strip()
-    medicao.status = "emitida"
+    try:
+        medicao = _faturamento_obter_medicao(item, cliente)
+    except ValueError as ex:
+        return jsonify({"erro": str(ex)}), 409
     item.status = "processando"
     db.session.commit()
 
@@ -1981,6 +1979,31 @@ def api_cobranca_faturamento_enviar(id):
                 "item": item.to_dict(),
             }
         ), 400
+
+    try:
+        servicos = json.loads(medicao.servicos or "[]")
+        total_medicao = round(
+            max(0, sum(float(s.get("vtot", 0) or 0) for s in servicos) - float(medicao.desconto or 0)),
+            2,
+        )
+    except (ValueError, TypeError, AttributeError):
+        item.status = "pendente"
+        db.session.commit()
+        return jsonify({"erro": "Não foi possível calcular o valor da medição. Revise e salve a medição."}), 400
+    empresa_id = item.empresa_id or (cliente.empresa_id if cliente else None)
+    if (
+        abs(total_medicao - valor_liquido) > 0.01
+        or medicao.dt_vencimento != item.data_prevista
+        or only_digits(medicao.cliente_cnpj or "") != only_digits(item.cliente_cnpj or "")
+        or medicao.empresa_id != empresa_id
+    ):
+        item.status = "pendente"
+        db.session.commit()
+        return jsonify({
+            "erro": "Os dados da medição não coincidem com o faturamento. Confira valor, vencimento, CPF/CNPJ e empresa na medição e no faturamento antes de enviar.",
+            "medicao_id": medicao.id,
+            "medicao_numero": medicao.numero,
+        }), 400
 
     emails = [x.strip() for x in re.split(r"[,;\n]+", item.cliente_email or "") if x.strip()]
     if not emails and not item.cliente_telefone:
@@ -2066,6 +2089,7 @@ def api_cobranca_faturamento_enviar(id):
     pdf_path = None
     try:
         empresa = db.session.get(Empresa, medicao.empresa_id) if medicao.empresa_id else None
+        nome_medicao = f"Relatorio_Medicao_{secure_filename(medicao.numero or str(medicao.id))}.pdf"
         pdf_resp = _build_pdf(
             {**medicao.to_dict(), "empresa": empresa.to_dict() if empresa else {}}
         )
@@ -2078,7 +2102,7 @@ def api_cobranca_faturamento_enviar(id):
             {"path": nf_path, "name": os.path.basename(nf_path)},
             {
                 "path": pdf_path,
-                "name": f"Relatorio_Medicao_{medicao.numero}.pdf",
+                "name": nome_medicao,
             },
         ]
         if any(not os.path.isfile(anexo["path"]) for anexo in anexos):
@@ -2139,7 +2163,7 @@ def api_cobranca_faturamento_enviar(id):
                 wa_send_pdf(
                     item.cliente_telefone,
                     pdf_path,
-                    f"Relatorio_Medicao_{medicao.numero}.pdf",
+                    nome_medicao,
                     "Relatório de medição",
                 )
                 enviado_whatsapp += 1
@@ -2176,6 +2200,7 @@ def api_cobranca_faturamento_enviar(id):
             "medicao_id": medicao.id,
             "medicao_numero": medicao.numero,
             "erros": erros,
+            "erro": "" if enviado else (" ".join(erros) or "Não foi possível enviar o faturamento."),
         }
     ), (200 if enviado else 502)
 
@@ -2208,6 +2233,27 @@ def api_cobranca_faturamento_detalhe(id):
 def api_cobranca_faturamento_editar(id):
     item = db.get_or_404(FaturamentoEnvio, id)
     d = request.json or {}
+    try:
+        novo_valor = max(0, float(d.get("valor") or 0)) if "valor" in d else item.valor
+        novo_desconto = max(0, float(d.get("desconto") or 0)) if "desconto" in d else item.desconto
+    except (TypeError, ValueError):
+        return jsonify({"erro": "Valor ou desconto inválido."}), 400
+    novo_cnpj = norm_doc(d.get("cliente_cnpj")) if "cliente_cnpj" in d else item.cliente_cnpj
+    nova_empresa = (to_num(d.get("empresa_id")) or None) if "empresa_id" in d else item.empresa_id
+    if nova_empresa and not db.session.get(Empresa, nova_empresa):
+        return jsonify({"erro": "A empresa emissora selecionada não foi encontrada."}), 400
+    if item.inter_codigo and item.inter_status != "CANCELADO":
+        medicao_inter = db.session.get(Medicao, item.medicao_id) if item.medicao_id else None
+        empresa_inter = item.empresa_id or (medicao_inter.empresa_id if medicao_inter else None)
+        if (
+            novo_valor != item.valor
+            or novo_desconto != item.desconto
+            or only_digits(novo_cnpj or "") != only_digits(item.cliente_cnpj or "")
+            or nova_empresa != empresa_inter
+            or ("data_prevista" in d and d["data_prevista"] != item.data_prevista)
+        ):
+            return jsonify({"erro": "O boleto já foi registrado no Inter. Cancele-o antes de alterar valor, vencimento, CPF/CNPJ ou empresa."}), 409
+    desconto_alterado = novo_desconto != item.desconto
     for campo in (
         "cliente_nome",
         "cliente_email",
@@ -2223,18 +2269,19 @@ def api_cobranca_faturamento_editar(id):
         if campo in d:
             setattr(item, campo, (d[campo] or "").strip() if isinstance(d[campo], str) else d[campo])
     if "cliente_cnpj" in d:
-        item.cliente_cnpj = norm_doc(d.get("cliente_cnpj"))
+        item.cliente_cnpj = novo_cnpj
     if "cliente_cep" in d:
         item.cliente_cep = norm_cep(d.get("cliente_cep") or "")
     if "cliente_estado" in d:
         item.cliente_estado = (d.get("cliente_estado") or "").strip().upper()[:2]
     if "empresa_id" in d:
-        empresa_id = to_num(d.get("empresa_id")) or None
-        if empresa_id and not db.session.get(Empresa, empresa_id):
-            return jsonify({"erro": "A empresa emissora selecionada não foi encontrada."}), 400
-        item.empresa_id = empresa_id
-    if "valor" in d: item.valor = max(0, float(d.get("valor") or 0))
-    if "desconto" in d: item.desconto = max(0, float(d.get("desconto") or 0))
+        item.empresa_id = nova_empresa
+    if "valor" in d: item.valor = novo_valor
+    if "desconto" in d: item.desconto = novo_desconto
+    if desconto_alterado and item.medicao_id:
+        medicao = db.session.get(Medicao, item.medicao_id)
+        if medicao:
+            medicao.desconto = novo_desconto
     db.session.commit()
     return jsonify({"ok": True, "item": item.to_dict()})
 

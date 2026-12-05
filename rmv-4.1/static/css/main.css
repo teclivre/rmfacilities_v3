@@ -211,7 +211,7 @@ body.sidebar-collapsed .subnav-lv3{display:none!important}
 	display:none!important;
 }
 
-#pg-config.on > :not(.card){
+#pg-config.on > :not(.card):not(.subaba-blocos){
 	display:none!important;
 }
 

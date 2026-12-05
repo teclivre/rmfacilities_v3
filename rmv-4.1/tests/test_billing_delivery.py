@@ -1,4 +1,8 @@
 import unittest
+import base64
+import json
+import os
+import tempfile
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -128,6 +132,113 @@ class BillingDeliveryTests(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "endereço"):
             app_module._faturamento_inter_pagador(item, cliente=None, emails=[])
+
+    def test_delivery_preserves_reviewed_measurement_and_sends_all_attachments(self):
+        for automatic in (False, True):
+            with self.subTest(automatic=automatic), tempfile.TemporaryDirectory() as root:
+                nf = os.path.join(root, "nota.pdf")
+                boleto = os.path.join(root, "boleto.pdf")
+                with open(nf, "wb") as file:
+                    file.write(b"%PDF-nota")
+                if not automatic:
+                    with open(boleto, "wb") as file:
+                        file.write(b"%PDF-boleto")
+                item = app_module.FaturamentoEnvio(
+                    id=1, medicao_id=10, cliente_nome="Cliente",
+                    cliente_cnpj="12345678000195", cliente_email="teste@example.com",
+                    cliente_telefone="", cliente_endereco="Rua A", cliente_bairro="Centro",
+                    cliente_cidade="São Paulo", cliente_estado="SP", cliente_cep="01001000",
+                    competencia="2026-12", data_prevista="2026-12-10", valor=100,
+                    desconto=10, status="pendente", nf_caminho="nota.pdf",
+                    boleto_caminho="" if automatic else "boleto.pdf",
+                    descricao_servico="Descrição original", observacoes="Mensagem",
+                )
+                medicao = app_module.Medicao(
+                    id=10, numero="110/2026", cliente_cnpj=item.cliente_cnpj,
+                    empresa_id=None, dt_vencimento=item.data_prevista, desconto=10,
+                    servicos=json.dumps([{"desc": "Revisado", "vtot": 100}]),
+                )
+                pdf_data = app_module.app.response_class(b"%PDF-medicao")
+                bank = [
+                    {"codigoSolicitacao": "codigo-1"},
+                    {"pdf": base64.b64encode(b"%PDF-boleto").decode()},
+                ]
+                attachments = []
+
+                def capture_email(*args, **kwargs):
+                    for anexo in kwargs["anexos"]:
+                        with open(anexo["path"], "rb") as file:
+                            attachments.append(file.read())
+
+                with (
+                    app_module.app.test_request_context(json={}),
+                    patch.object(app_module, "UPLOAD_ROOT", root),
+                    patch.object(app_module.db, "get_or_404", return_value=item),
+                    patch.object(app_module.db.session, "get", return_value=medicao),
+                    patch.object(app_module.db.session, "commit"),
+                    patch.object(app_module, "_inter_request", side_effect=bank) as inter,
+                    patch.object(app_module, "_build_pdf", return_value=pdf_data) as pdf,
+                    patch.object(app_module, "smtp_send_text", side_effect=capture_email),
+                    patch.object(app_module, "audit_event"),
+                ):
+                    response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+
+                self.assertEqual(status, 200)
+                self.assertTrue(response.get_json()["ok"])
+                self.assertEqual(attachments, [b"%PDF-boleto", b"%PDF-nota", b"%PDF-medicao"])
+                self.assertEqual(pdf.call_args.args[0]["svcs"][0]["desc"], "Revisado")
+                self.assertEqual(inter.call_count, 2 if automatic else 0)
+
+    def test_existing_measurement_is_reused_without_overwriting_review(self):
+        item = app_module.FaturamentoEnvio(medicao_id=10, valor=100, desconto=10)
+        medicao = app_module.Medicao(id=10, servicos='[{"desc":"Revisado","vtot":100}]')
+        with patch.object(app_module.db.session, "get", return_value=medicao):
+            result = app_module._faturamento_obter_medicao(item, None)
+        self.assertIs(result, medicao)
+        self.assertIn("Revisado", medicao.servicos)
+
+    def test_measurement_can_be_created_before_uploading_nf_with_correct_discount(self):
+        item = app_module.FaturamentoEnvio(
+            id=1, cliente_nome="Cliente", cliente_cnpj="12345678000195",
+            cliente_endereco="Rua A", competencia="2026-12",
+            data_prevista="2026-12-10", valor=100, desconto=10,
+            descricao_servico="Serviço", observacoes="", status="pendente",
+        )
+        added = []
+
+        def add(medicao):
+            medicao.id = 10
+            added.append(medicao)
+
+        with (
+            app_module.app.test_request_context(json={}),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+            patch.object(app_module.db.session, "add", side_effect=add),
+            patch.object(app_module.db.session, "flush"),
+            patch.object(app_module.db.session, "commit"),
+            patch.object(app_module, "prox_num", return_value="110/2026"),
+        ):
+            response = app_module.api_cobranca_faturamento_medicao.__wrapped__(1)
+
+        self.assertEqual(response.get_json()["medicao_id"], 10)
+        self.assertEqual(item.medicao_id, 10)
+        self.assertEqual(json.loads(added[0].servicos)[0]["vtot"], 100)
+        self.assertEqual(added[0].desconto, 10)
+
+    def test_registered_inter_boleto_prevents_changing_its_amount(self):
+        item = app_module.FaturamentoEnvio(
+            id=1, valor=100, desconto=0, cliente_cnpj="12345678000195",
+            data_prevista="2026-12-10", inter_codigo="codigo-1",
+            inter_status="BOLETO_GERADO",
+        )
+        with (
+            app_module.app.test_request_context(json={"valor": 200}),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+        ):
+            response, status = app_module.api_cobranca_faturamento_editar.__wrapped__(1)
+        self.assertEqual(status, 409)
+        self.assertIn("Cancele", response.get_json()["erro"])
+        self.assertEqual(item.valor, 100)
 
 
 if __name__ == "__main__":
