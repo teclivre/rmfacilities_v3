@@ -538,18 +538,21 @@ async function fatEnvioCarregar(){
   if(!document.getElementById('fat-kanban'))return;
   _fatKanbanItens=r?.itens||[];fatKanbanRender();fatKanbanInit();
 }
-let _fatKanbanItens=[],_fatKanbanInit=false;
-function fatKanbanEtapa(i){return i.status==='enviado'?'enviar':(['hoje','enviar'].includes(i.kanban_etapa)?i.kanban_etapa:'pendente');}
+let _fatKanbanItens=[],_fatKanbanInit=false;const _fatKanbanEnviando=new Set();
+function fatKanbanColunas(i){
+  if(i.status==='enviado')return['enviar'];
+  return i.atrasado||i.hoje?['pendente','hoje']:['pendente'];
+}
 function fatKanbanCard(i){
-  const enviado=i.status==='enviado', etapa=fatKanbanEtapa(i), brl=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  const enviado=i.status==='enviado', brl=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
   const cls=enviado?'ok':(i.atrasado?'atr':(i.hoje?'hj':''));
-  const badges=(enviado?'<span class="pill p-vd">Enviado</span>':(etapa==='enviar'?'<span class="pill p-az">Pronto</span>':''))+(i.atrasado&&!enviado?` <span class="pill p-vm">Atrasado${i.data_prevista?' · '+fatEnvioEsc(i.data_prevista):''}</span>`:'')+(i.hoje&&!enviado?' <span class="pill p-lj">Hoje</span>':'')+(i.status==='erro'?' <span class="pill p-vm">Erro</span>':'');
+  const badges=(enviado?'<span class="pill p-vd">Enviado</span>':(_fatKanbanEnviando.has(Number(i.id))?'<span class="pill p-az">Enviando...</span>':''))+(i.atrasado&&!enviado?` <span class="pill p-vm">Atrasado${i.data_prevista?' · '+fatEnvioEsc(i.data_prevista):''}</span>`:'')+(i.hoje&&!enviado?' <span class="pill p-lj">Hoje</span>':'')+(i.status==='erro'?' <span class="pill p-vm">Erro</span>':'');
   const nf=i.nf_numero?'NF '+fatEnvioEsc(i.nf_numero):(i.nf_anexada?'NF anexada':'NF não anexada');
-  return `<div class="fat-card ${cls}" draggable="${enviado?'false':'true'}" data-id="${i.id}"><div class="n">${fatEnvioEsc(i.cliente_nome)}</div><div class="m">${fatEnvioEsc(i.cliente_cnpj)} · ${fatEnvioEsc(i.cliente_email||'sem e-mail')}</div><div class="m">${fatEnvioEsc(i.descricao_servico||'Serviços conforme contrato')}${i.medicao_id?' · Medição #'+fatEnvioEsc(i.medicao_id):''}</div><div class="m">${nf}${i.boleto_anexado?' · Boleto anexado':''}${i.inter_codigo?' · Inter '+fatEnvioEsc(i.inter_codigo):''}</div><div class="r"><b>${brl(i.valor)}</b><span>${badges}</span></div><div class="r"><button class="btn b-az b-sm" onclick="fatEnvioAbrirNovaAba(${i.id})">Abrir faturamento</button></div></div>`;
+  return `<div class="fat-card ${cls}" draggable="${enviado?'false':'true'}" data-id="${i.id}"><div class="n">${fatEnvioEsc(i.cliente_nome)}</div><div class="m">${fatEnvioEsc(i.cliente_cnpj)} · ${fatEnvioEsc(i.cliente_email||'sem e-mail')}</div><div class="m">${fatEnvioEsc(i.descricao_servico||'Serviços conforme contrato')}${i.medicao_id?' · Medição #'+fatEnvioEsc(i.medicao_id):''}</div><div class="m">${nf}${i.boleto_anexado?' · Boleto anexado':''}${i.inter_codigo?' · Inter '+fatEnvioEsc(i.inter_codigo):''}</div><div class="r"><b>${brl(i.valor)}</b><span>${badges}</span></div><div class="r"><button class="btn b-az b-sm" onclick="fatEnvioAbrirNovaAba(${i.id})">Abrir faturamento</button>${enviado?'':`<button class="btn b-gh b-sm" onclick="fatEnvioExcluir(${i.id})">Excluir</button>`}</div></div>`;
 }
 function fatKanbanRender(){
   ['pendente','hoje','enviar'].forEach(e=>{
-    const lista=_fatKanbanItens.filter(i=>fatKanbanEtapa(i)===e), total=lista.reduce((t,i)=>t+Number(i.valor||0),0);
+    const lista=_fatKanbanItens.filter(i=>fatKanbanColunas(i).includes(e)), total=lista.reduce((t,i)=>t+Number(i.valor||0),0);
     document.getElementById('fat-col-'+e).innerHTML=lista.length?lista.map(fatKanbanCard).join(''):'<div class="fat-vazio">Nenhum faturamento.</div>';
     document.getElementById('fat-sum-'+e).innerHTML=`${lista.length} card(s)<br>${total.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}`;
   });
@@ -565,13 +568,23 @@ function fatKanbanInit(){
 }
 async function fatKanbanMover(id,etapa){
   const item=_fatKanbanItens.find(i=>Number(i.id)===id);
-  if(!item||item.status==='enviado'||fatKanbanEtapa(item)===etapa)return;
-  const anterior=item.kanban_etapa;item.kanban_etapa=etapa;fatKanbanRender();
-  if(etapa==='enviar'){
-    // TODO: Implementar disparo automático de boleto + NF anexada (próxima etapa). Por ora apenas marca o card como "Pronto".
-  }
-  const r=await api('/api/cobranca/faturamento/'+id+'/etapa','POST',{etapa});
-  if(r?.erro){item.kanban_etapa=anterior;fatKanbanRender();fatEnvioStatus(r.erro);}
+  if(!item||item.status==='enviado'||_fatKanbanEnviando.has(id))return;
+  if(etapa!=='enviar'){fatEnvioStatus('As colunas "Para faturar" e "Faturar hoje" são preenchidas automaticamente pela data de faturamento.');return;}
+  if(!confirm('Enviar o faturamento de '+item.cliente_nome+' por e-mail agora?'))return;
+  _fatKanbanEnviando.add(id);fatKanbanRender();fatEnvioStatus('Enviando faturamento de '+item.cliente_nome+'...',true);
+  try{
+    // Gera a medição, obtém o boleto (anexado ou Inter) e envia e-mail com link e anexos (NF, boleto e medição).
+    const r=await api('/api/cobranca/faturamento/'+id+'/enviar','POST',{});
+    if(r?.erro)fatEnvioStatus(r.erro);
+    else fatEnvioStatus('Faturamento enviado para '+item.cliente_nome+'.',true);
+  }finally{_fatKanbanEnviando.delete(id);await fatEnvioCarregar();}
+}
+async function fatEnvioExcluir(id){
+  const item=_fatKanbanItens.find(i=>Number(i.id)===id);
+  if(!confirm('Excluir o faturamento de '+(item?.cliente_nome||'este cliente')+' desta competência? Ele não será enviado.'))return;
+  const r=await api('/api/cobranca/faturamento/'+id+'/excluir','POST',{});
+  if(r?.erro){fatEnvioStatus(r.erro);return;}
+  fatEnvioStatus('Faturamento excluído.',true);fatEnvioCarregar();
 }
 function fatEnvioAbrirNovaAba(id){window.open('/?faturamento_envio='+encodeURIComponent(id),'faturamento-'+id,'noopener');}
 async function fatEnvioCriarAvulso(){const body={cliente_nome:document.getElementById('fat-avulso-nome').value.trim(),cliente_cnpj:document.getElementById('fat-avulso-cnpj').value.trim(),cliente_email:document.getElementById('fat-avulso-email').value.trim(),empresa_id:parseInt(document.getElementById('fat-avulso-empresa').value||'0',10)||null,valor:parseFloat(document.getElementById('fat-avulso-valor').value||0),descricao_servico:document.getElementById('fat-avulso-desc').value.trim(),competencia:document.getElementById('fat-envio-comp').value};const r=await api('/api/cobranca/faturamento','POST',body);if(r?.erro){fatEnvioStatus(r.erro);return;}fatEnvioStatus('Faturamento avulso adicionado.',true);fatEnvioCarregar();}
@@ -7324,6 +7337,7 @@ async function gerarPDF(){
     ass_empresa:document.getElementById('ass1').value,ass_cliente:document.getElementById('ass2').value};
   try{
     const r=await fetch('/api/pdf/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+    if(!r.ok){const e=await r.json().catch(()=>({}));showSt('st-med',(e.erro||'Erro ao gerar PDF.')+(e.request_id?' (ref. '+e.request_id+')':''),true);btn.textContent='⬇ Gerar PDF';btn.disabled=false;return;}
     const blob=await r.blob(); const url=URL.createObjectURL(blob);
     window.open(url,'_blank');
     setTimeout(()=>URL.revokeObjectURL(url),30000);

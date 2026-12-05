@@ -1509,6 +1509,8 @@ def api_cobranca_faturamento():
     db.session.commit()
     out = []
     for item in sorted(itens, key=lambda x: (x.data_prevista or "9999", (x.cliente_nome or "").lower())):
+        if item.status == "excluido":
+            continue
         if status and item.status != status:
             continue
         if q and q not in (item.cliente_nome or "").lower() and q not in (item.cliente_cnpj or "").lower():
@@ -2093,6 +2095,7 @@ def api_cobranca_faturamento_enviar(id):
         pdf_resp = _build_pdf(
             {**medicao.to_dict(), "empresa": empresa.to_dict() if empresa else {}}
         )
+        pdf_resp.direct_passthrough = False
         with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tf:
             tf.write(pdf_resp.get_data())
             pdf_path = tf.name
@@ -2117,6 +2120,7 @@ def api_cobranca_faturamento_enviar(id):
             f"Desconto: R$ {item.desconto:.2f}\n"
             f"Valor a pagar: R$ {valor_liquido:.2f}\n\n"
             "Anexamos o boleto, a nota fiscal e o PDF da medição.\n\n"
+            f"Acesse todos os documentos pelo link: {_fat_docs_link(item)}\n\n"
             f"{item.observacoes or ''}\n\n"
             "Atenciosamente,\nRM Facilities"
         )
@@ -2138,7 +2142,8 @@ def api_cobranca_faturamento_enviar(id):
             mensagem = (
                 f"Olá, {item.cliente_nome}! Segue o faturamento {medicao.numero} "
                 f"da competência {item.competencia}, no valor de R$ {valor_liquido:.2f}. "
-                "Estou enviando o boleto, a nota fiscal e a medição em anexo."
+                "Estou enviando o boleto, a nota fiscal e a medição em anexo.\n"
+                f"Todos os documentos: {_fat_docs_link(item)}"
             )
             if item.observacoes:
                 mensagem += f"\n\n{item.observacoes}"
@@ -2228,18 +2233,85 @@ def api_cobranca_faturamento_detalhe(id):
     return jsonify({"ok": True, "item": payload})
 
 
-@app.route("/api/cobranca/faturamento/<int:id>/etapa", methods=["POST"])
+@app.route("/api/cobranca/faturamento/<int:id>/excluir", methods=["POST"])
 @lr
-def api_cobranca_faturamento_etapa(id):
+def api_cobranca_faturamento_excluir(id):
     item = db.get_or_404(FaturamentoEnvio, id)
-    etapa = ((request.json or {}).get("etapa") or "").strip()
-    if etapa not in ("pendente", "hoje", "enviar"):
-        return jsonify({"erro": "Etapa inválida."}), 400
-    if item.status == "enviado":
-        return jsonify({"erro": "Faturamento já enviado não pode ser movido."}), 400
-    item.kanban_etapa = etapa
+    if item.status in ("enviado", "processando"):
+        return jsonify({"erro": "Faturamento já enviado ou em envio não pode ser excluído."}), 409
+    if item.inter_codigo and item.inter_status != "CANCELADO":
+        return jsonify({"erro": "Cancele o boleto no Banco Inter antes de excluir este faturamento."}), 409
+    # Mantém o registro para o faturamento automático da competência não recriá-lo.
+    item.status = "excluido"
     db.session.commit()
-    return jsonify({"ok": True, "item": item.to_dict()})
+    audit_event("faturamento_excluido", "usuario", session.get("uid"), "faturamento_envio", item.id, True, {})
+    return jsonify({"ok": True})
+
+
+def _fat_docs_serializer():
+    from itsdangerous import URLSafeTimedSerializer
+
+    return URLSafeTimedSerializer(app.secret_key, salt="faturamento-documentos")
+
+
+def _fat_docs_link(item):
+    token = _fat_docs_serializer().dumps(item.id)
+    return f"{request.url_root.rstrip('/')}/faturamento/documentos/{token}"
+
+
+def _fat_docs_item(token):
+    from itsdangerous import BadSignature
+
+    try:
+        item_id = _fat_docs_serializer().loads(token, max_age=60 * 60 * 24 * 60)
+    except BadSignature:
+        return None
+    return db.session.get(FaturamentoEnvio, item_id)
+
+
+@app.route("/faturamento/documentos/<token>")
+def faturamento_documentos_publico(token):
+    item = _fat_docs_item(token)
+    if not item:
+        return "Link inválido ou expirado.", 404
+    docs = []
+    if item.boleto_caminho:
+        docs.append(("Boleto", "boleto"))
+    if item.nf_caminho:
+        docs.append(("Nota fiscal", "nf"))
+    if item.medicao_id:
+        docs.append(("Relatório de medição", "medicao"))
+    from html import escape
+
+    links = "".join(
+        f'<li><a href="/faturamento/documentos/{token}/{k}">{n}</a></li>' for n, k in docs
+    )
+    html = (
+        '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        "<title>Documentos do faturamento</title>"
+        '<body style="font-family:Arial,sans-serif;max-width:520px;margin:40px auto;padding:0 16px">'
+        f"<h2>Faturamento {escape(item.competencia or '')}</h2>"
+        f"<p>{escape(item.cliente_nome or '')}</p><ul>{links}</ul></body>"
+    )
+    return html
+
+
+@app.route("/faturamento/documentos/<token>/<tipo>")
+def faturamento_documentos_arquivo(token, tipo):
+    item = _fat_docs_item(token)
+    if not item:
+        return "Link inválido ou expirado.", 404
+    if tipo == "medicao":
+        medicao = db.session.get(Medicao, item.medicao_id) if item.medicao_id else None
+        if not medicao:
+            return "Documento não encontrado.", 404
+        empresa = db.session.get(Empresa, medicao.empresa_id) if medicao.empresa_id else None
+        return _build_pdf({**medicao.to_dict(), "empresa": empresa.to_dict() if empresa else {}})
+    rel = {"boleto": item.boleto_caminho, "nf": item.nf_caminho}.get(tipo)
+    caminho = os.path.realpath(os.path.join(UPLOAD_ROOT, rel)) if rel else ""
+    if not caminho or not caminho.startswith(os.path.realpath(UPLOAD_ROOT) + os.sep) or not os.path.isfile(caminho):
+        return "Documento não encontrado.", 404
+    return send_file(caminho, as_attachment=False, download_name=os.path.basename(caminho))
 
 
 @app.route("/api/cobranca/faturamento/<int:id>", methods=["PUT"])
@@ -3982,7 +4054,6 @@ class FaturamentoEnvio(db.Model):
     boleto_caminho = db.Column(db.String(500), default="")
     descricao_servico = db.Column(db.String(500), default="Serviços conforme contrato")
     observacoes = db.Column(db.Text, default="")
-    kanban_etapa = db.Column(db.String(20), nullable=False, default="pendente")
     criado_em = db.Column(db.DateTime, default=utcnow)
     atualizado_em = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
 
@@ -38565,7 +38636,7 @@ def _build_pdf(d):
             svcs = json.loads(svcs)
         except Exception:
             svcs = []
-    sub = sum(float(s.get("vtot", 0)) for s in svcs)
+    sub = sum(float(s.get("vtot") or 0) for s in svcs)
     desconto_pdf = float(d.get("desconto", 0) or 0)
     total_pdf = max(0, sub)
     por = d.get("criado_por", session.get("nome", ""))
@@ -39008,7 +39079,7 @@ def _build_pdf(d):
                 )
                 qr_row = Table(
                     [[qr_pix_draw, txt_pix]],
-                    colWidths=[qr_sz * 0.5 * cm, W - qr_sz * 0.5 * cm],
+                    colWidths=[qr_sz + 16, W - qr_sz - 16],
                 )
                 qr_row.setStyle(
                     TableStyle(
@@ -41614,7 +41685,6 @@ with app.app_context(), _StartupSchemaLock():
             'boleto_caminho VARCHAR(500) DEFAULT ""',
             'descricao_servico VARCHAR(500) DEFAULT "Serviços conforme contrato"',
             'observacoes TEXT DEFAULT ""',
-            "kanban_etapa VARCHAR(20) DEFAULT 'pendente'",
         ],
     )
     ensure_cols(
