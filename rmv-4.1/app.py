@@ -1167,6 +1167,8 @@ def api_check_numero():
 @lr
 def api_medicao_detalhe(id):
     m = db.get_or_404(Medicao, id)
+    if request.method in ("PUT", "DELETE") and FaturamentoEnvio.query.filter_by(medicao_id=id, status="enviado").first():
+        return jsonify({"erro": "Cancele o faturamento enviado antes de alterar ou excluir esta medição."}), 409
     if request.method == "DELETE":
         # remove anexos do disco antes de deletar
         for a in MedicaoAnexo.query.filter_by(medicao_id=id).all():
@@ -1557,6 +1559,8 @@ def _faturamento_bloquear_arquivados():
     em_andamento = _fat_config_valor("faturamento_reset_em_andamento")
     if em_andamento and acao != "cancelar":
         return jsonify({"erro": "A limpeza administrativa de faturamentos está em andamento."}), 409
+    if item.status == "enviado" and request.method in ("POST", "PUT", "PATCH", "DELETE") and acao not in ("cancelar", "restaurar"):
+        return jsonify({"erro": "Cancele o faturamento enviado antes de alterá-lo."}), 409
     return None
 
 
@@ -1945,9 +1949,51 @@ def api_cobranca_faturamento_boleto_download(id):
     return _faturamento_download_anexo(item, "boleto_caminho", "boleto")
 
 
+def _nf_valor_liquido_pdf(texto, layout):
+    rotulo = re.compile(
+        r"valor[ \t]+l[ií]quido(?:[ \t]+d[ae][ \t]+(?:nota(?:[ \t]+fiscal)?|nfs-?e))?",
+        re.I,
+    )
+    moeda = re.compile(r"(?<![\d.,])(?:R\$\s*)?(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})(?![\d,])", re.I)
+    for fonte, colunas in ((layout, True), (texto, False)):
+        linhas = fonte.splitlines()
+        for indice, linha in enumerate(linhas):
+            for match in rotulo.finditer(linha):
+                restante = linha[match.end():]
+                if restante.lstrip().startswith("+"):
+                    continue
+                imediato = re.match(r"[ \t:]*" + moeda.pattern, restante, re.I)
+                if imediato:
+                    return _to_float_safe(imediato.group(1).replace(".", "").replace(",", "."), 0)
+                if not colunas:
+                    if linha[:match.start()].strip() or restante.strip() or indice + 1 >= len(linhas):
+                        continue
+                    proxima = linhas[indice + 1].strip()
+                    valor = moeda.fullmatch(proxima)
+                    if valor:
+                        return _to_float_safe(valor.group(1).replace(".", "").replace(",", "."), 0)
+                    continue
+                separador = re.search(r" {2,}\S", restante)
+                if restante.strip() and not separador:
+                    continue
+                limite = match.end() + separador.end() - 1 if separador else None
+                for proxima in linhas[indice + 1:indice + 4]:
+                    valores = [
+                        valor for valor in moeda.finditer(proxima)
+                        if valor.start() >= max(0, match.start() - 2)
+                        and (limite is None or valor.start() < limite)
+                    ]
+                    if len(valores) == 1:
+                        return _to_float_safe(valores[0].group(1).replace(".", "").replace(",", "."), 0)
+                    if proxima.strip() and not moeda.search(proxima):
+                        break
+    return None
+
+
 def _extrair_nf_metadata(path, nome_arquivo=""):
     """Extrai campos comuns de NF-e de XML ou texto de PDF sem substituir revisão humana."""
     texto = ""
+    layout = ""
     ext = os.path.splitext(nome_arquivo or path)[1].lower()
     try:
         if ext == ".xml":
@@ -1956,8 +2002,14 @@ def _extrair_nf_metadata(path, nome_arquivo=""):
         else:
             from pypdf import PdfReader
 
-            texto = "\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
-    except Exception:
+            pages = PdfReader(path).pages
+            texto = "\n".join(page.extract_text() or "" for page in pages)
+            try:
+                layout = "\n".join(page.extract_text(extraction_mode="layout") or "" for page in pages)
+            except Exception as ex:
+                app.logger.warning("Não foi possível ler o layout da nota fiscal: %s", ex)
+    except Exception as ex:
+        app.logger.warning("Não foi possível ler os dados da nota fiscal: %s", ex)
         return {}
     resultado = {}
     if ext == ".xml":
@@ -1991,7 +2043,7 @@ def _extrair_nf_metadata(path, nome_arquivo=""):
     numero = re.search(r"(?:n[úu]mero|n[ºo]|NF-e)\s*[:#-]?\s*(\d{1,12})", texto, re.I)
     serie = re.search(r"s[ée]rie\s*[:#-]?\s*(\d{1,6})", texto, re.I)
     data = re.search(r"(?:data\s*de\s*emiss[aã]o|emiss[aã]o)\s*[:#-]?\s*(\d{2}/\d{2}/\d{4}|\d{4}-\d{2}-\d{2})", texto, re.I)
-    valor = re.search(r"valor\s*l[ií]quido(?:\s*d[ae]\s*(?:nota|nfs-?e))?\s*[:R$\s]*([\d.,]+)", texto, re.I)
+    valor = _nf_valor_liquido_pdf(texto, layout)
     if chave:
         resultado["nf_chave"] = chave.group(0)
     if numero:
@@ -2001,9 +2053,27 @@ def _extrair_nf_metadata(path, nome_arquivo=""):
     if data:
         raw = data.group(1)
         resultado["nf_data_emissao"] = f"{raw[6:]}-{raw[3:5]}-{raw[:2]}" if "/" in raw else raw
-    if valor:
-        resultado["nf_valor"] = _to_float_safe(valor.group(1).replace(".", "").replace(",", "."), 0) or 0
+    if valor is not None:
+        resultado["nf_valor"] = valor
     return resultado
+
+
+def _faturamento_recuperar_valor_nf(item, metadata=None):
+    if (
+        not item.nf_caminho or (item.nf_valor or 0) > 0
+        or item.status not in ("pendente", "erro")
+        or (item.inter_codigo and item.inter_status != "CANCELADO")
+    ):
+        return False
+    root = os.path.realpath(UPLOAD_ROOT)
+    caminho = os.path.realpath(os.path.join(root, item.nf_caminho))
+    if os.path.commonpath((root, caminho)) != root or not os.path.isfile(caminho):
+        return False
+    valor = (metadata if metadata is not None else _extrair_nf_metadata(caminho)).get("nf_valor")
+    if valor is None or valor <= 0:
+        return False
+    item.nf_valor = valor
+    return True
 
 
 def _boleto_dados_pdf(path):
@@ -2134,6 +2204,16 @@ def api_cobranca_faturamento_medicao(id):
     return jsonify({"ok": True, "medicao_id": medicao.id, "medicao_numero": medicao.numero})
 
 
+@app.route("/api/cobranca/faturamento/<int:id>/medicao/pdf")
+@lr
+def api_cobranca_faturamento_medicao_pdf(id):
+    item = db.get_or_404(FaturamentoEnvio, id)
+    medicao = db.session.get(Medicao, item.medicao_id) if item.medicao_id else None
+    if not medicao:
+        return jsonify({"erro": "Medição vinculada não encontrada."}), 404
+    return _fat_pdf_medicao(medicao, item)
+
+
 def _faturamento_email_corpos(item, medicao, valor_boleto, lista_docs, link):
     from html import escape
 
@@ -2220,6 +2300,8 @@ def api_cobranca_faturamento_enviar(id):
 
     item = db.get_or_404(FaturamentoEnvio, id)
     d = request.json or {}
+    if item.status == "enviado":
+        return jsonify({"erro": "Cancele o faturamento enviado antes de alterá-lo ou enviá-lo novamente."}), 409
     try:
         if d.get("valor") is not None:
             item.valor = max(0, float(d.get("valor") or 0))
@@ -2241,9 +2323,6 @@ def api_cobranca_faturamento_enviar(id):
         return jsonify({"erro": "O valor deve ser igual ou superior a R$ 2,50."}), 400
     if not item.data_prevista:
         return jsonify({"erro": "Informe a data de faturamento."}), 400
-    if item.status == "enviado" and not d.get("reenviar"):
-        return jsonify({"erro": "Este faturamento já foi enviado."}), 409
-
     cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
     nf_path = os.path.join(UPLOAD_ROOT, item.nf_caminho) if item.nf_caminho else ""
     nf_disponivel = bool(nf_path and os.path.isfile(nf_path))
@@ -2253,6 +2332,7 @@ def api_cobranca_faturamento_enviar(id):
         metadata = _extrair_nf_metadata(nf_path)
         if metadata.get("nf_chave") and not item.nf_chave:
             item.nf_chave = metadata["nf_chave"]
+        _faturamento_recuperar_valor_nf(item, metadata)
         if not (item.nf_valor or 0):
             return jsonify({"erro": "Informe o valor líquido da nota fiscal antes de enviar o faturamento."}), 400
     valor_boleto = _fat_valor_boleto(item)
@@ -2508,6 +2588,8 @@ def api_cobranca_faturamento_enviar(id):
 @lr
 def api_cobranca_faturamento_detalhe(id):
     item = db.get_or_404(FaturamentoEnvio, id)
+    if _faturamento_recuperar_valor_nf(item):
+        db.session.commit()
     payload = item.to_dict()
     cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
     if cliente:
@@ -2561,6 +2643,7 @@ def _faturamento_retornar_pendente(item):
     data_envio = item.data_envio.isoformat() if item.data_envio else None
     item.status = "pendente"
     item.data_envio = None
+    item.documentos_versao = secrets.token_urlsafe(24)
     db.session.commit()
     audit_event("faturamento_retornado_pendente", "usuario", session.get("uid"), "faturamento_envio", item.id, True, {"status_anterior": status_anterior, "data_envio_anterior": data_envio, "inter_codigo": item.inter_codigo if cancelado else None})
     return jsonify({"ok": True, "retornado_pendente": True})
@@ -2707,7 +2790,7 @@ def api_cobranca_faturamento_excluir(id):
     if item.status == "processando":
         return jsonify({"erro": "Faturamento em envio não pode ser excluído."}), 409
     if item.status == "enviado":
-        return _faturamento_retornar_pendente(item)
+        return jsonify({"erro": "Cancele o faturamento enviado em vez de excluí-lo."}), 409
     if item.inter_codigo and item.inter_status != "CANCELADO":
         return jsonify({"erro": "Cancele o boleto no Banco Inter antes de excluir este faturamento."}), 409
     # Mantém o registro para o faturamento automático da competência não recriá-lo.
@@ -2726,7 +2809,7 @@ def _fat_docs_serializer():
 
 
 def _fat_docs_link(item):
-    token = _fat_docs_serializer().dumps(item.id)
+    token = _fat_docs_serializer().dumps({"id": item.id, "versao": item.documentos_versao or ""})
     return f"{request.url_root.rstrip('/')}/faturamento/documentos/{token}"
 
 
@@ -2734,11 +2817,17 @@ def _fat_docs_item(token):
     from itsdangerous import BadSignature
 
     try:
-        item_id = _fat_docs_serializer().loads(token, max_age=60 * 60 * 24 * 60)
+        dados = _fat_docs_serializer().loads(token, max_age=60 * 60 * 24 * 60)
     except BadSignature:
         return None
+    if isinstance(dados, int):
+        item_id, versao = dados, ""
+    elif isinstance(dados, dict) and isinstance(dados.get("id"), int) and isinstance(dados.get("versao"), str):
+        item_id, versao = dados["id"], dados["versao"]
+    else:
+        return None
     item = db.session.get(FaturamentoEnvio, item_id)
-    return item if item and item.status != "arquivado" else None
+    return item if item and item.status != "arquivado" and (item.documentos_versao or "") == versao else None
 
 
 @app.route("/faturamento/documentos/<token>")
@@ -2788,8 +2877,10 @@ def faturamento_documentos_publico(token):
         pagamento = (
             '<div class="card"><div class="cl">Pagamento</div>'
             '<div class="row"><span>Forma de pagamento</span><b>Boleto bancário</b></div>'
-            + _campo("Linha digitável", boleto.get("linha"))
-            + _campo("Código de barras", boleto.get("barras"))
+            + _campo("Linha digitável (47 dígitos, igual à impressa no boleto)", boleto.get("linha"))
+            + _campo("Código de barras numérico (44 dígitos)", boleto.get("barras"))
+            + ('<p class="hint-pagamento">Os números são diferentes porque representam o mesmo boleto em formatos distintos. Para pagar digitando, copie a linha digitável.</p>'
+               if boleto.get("linha") and boleto.get("barras") else "")
             + _campo("PIX copia e cola", boleto.get("pix"))
             + "</div>"
         )
@@ -2811,6 +2902,7 @@ def faturamento_documentos_publico(token):
         ".bt:hover{background:#174769}.vz{color:#6b7a8c;text-align:center}"
         ".pg{padding:10px 0;border-top:1px solid #edf0f4;font-size:13px}.pg span{display:block;color:#6b7a8c;margin-bottom:4px}"
         ".pg code{display:block;background:#f4f7fb;border-radius:6px;padding:8px;word-break:break-all;font-size:13px}"
+        ".hint-pagamento{color:#6b7a8c;font-size:12px;line-height:1.5;margin:8px 0 12px}"
         ".cp{margin-top:6px;background:#f28c28;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer}"
         ".ft{text-align:center;color:#8896a6;font-size:12px}"
         "@media(max-width:420px){.doc{flex-wrap:wrap}.bt{width:100%;text-align:center}}"
@@ -3044,6 +3136,10 @@ def api_cobranca_cnab400_remessa():
 @lr
 def api_cobranca_faturamento_cancelar(id):
     item = db.get_or_404(FaturamentoEnvio, id)
+    if item.status == "processando":
+        return jsonify({"erro": "Aguarde a conclusão do envio antes de cancelar o faturamento."}), 409
+    if item.status == "enviado":
+        return _faturamento_retornar_pendente(item)
     if not item.inter_codigo:
         return jsonify({"erro": "Este faturamento não possui boleto emitido pelo Banco Inter."}), 400
     motivo = ((request.json or {}).get("motivo") or "Cancelamento solicitado pelo cliente")[:50]
@@ -4573,6 +4669,7 @@ class FaturamentoEnvio(db.Model):
     data_prevista = db.Column(db.String(10), nullable=False, default="")
     data_vencimento = db.Column(db.String(10), default="")
     data_envio = db.Column(db.DateTime)
+    documentos_versao = db.Column(db.String(80), default="")
     valor = db.Column(db.Float, nullable=False, default=0)
     desconto = db.Column(db.Float, nullable=False, default=0)
     status = db.Column(db.String(30), nullable=False, default="pendente")
@@ -4594,6 +4691,7 @@ class FaturamentoEnvio(db.Model):
 
     def to_dict(self):
         d = {c.name: getattr(self, c.name) for c in self.__table__.columns}
+        d.pop("documentos_versao", None)
         d["data_envio"] = self.data_envio.strftime("%d/%m/%Y %H:%M") if self.data_envio else ""
         d["criado_em"] = self.criado_em.strftime("%d/%m/%Y %H:%M") if self.criado_em else ""
         d["data_vencimento"] = self.data_vencimento or self.data_prevista
@@ -41678,6 +41776,8 @@ def api_medicao_calcular_encargos(id):
     juros = round(base * taxa_juros_dia / 100 * dias_atraso, 2)
     d = request.json or {}
     if d.get("aplicar"):
+        if FaturamentoEnvio.query.filter_by(medicao_id=id, status="enviado").first():
+            return jsonify({"erro": "Cancele o faturamento enviado antes de alterar esta medição."}), 409
         m.valor_multa = multa
         m.valor_juros = juros
         db.session.commit()
@@ -42252,6 +42352,7 @@ with app.app_context(), _StartupSchemaLock():
             'descricao_servico VARCHAR(500) DEFAULT "Serviços conforme contrato"',
             'observacoes TEXT DEFAULT ""',
             'data_vencimento VARCHAR(10) DEFAULT ""',
+            'documentos_versao VARCHAR(80) DEFAULT ""',
         ],
     )
     ensure_cols(
