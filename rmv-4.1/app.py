@@ -1583,14 +1583,10 @@ def api_cobranca_faturamento():
     for contrato in contratos:
         contratos_do_cliente.setdefault(contrato.cliente_id, []).append(contrato)
     existentes = {(i.cliente_id, i.contrato_id) for i in itens if i.cliente_id}
-    clientes_com_item = {i.cliente_id for i in itens if i.cliente_id}
     for cliente in ativos:
-        alvos = contratos_do_cliente.get(cliente.id) or [None]
-        for contrato in alvos:
-            chave = (cliente.id, contrato.id if contrato else None)
+        for contrato in contratos_do_cliente.get(cliente.id, []):
+            chave = (cliente.id, contrato.id)
             if chave in existentes:
-                continue
-            if contrato is None and cliente.id in clientes_com_item:
                 continue
             item = _faturamento_item_cliente(cliente, contrato, competencia)
             db.session.add(item)

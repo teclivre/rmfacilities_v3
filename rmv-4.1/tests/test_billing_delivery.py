@@ -613,6 +613,46 @@ class BillingDeliveryTests(unittest.TestCase):
         self.assertEqual(response.get_json()["itens"], [])
         add.assert_not_called()
 
+    def test_listing_generates_only_contract_items_and_keeps_manual_billing(self):
+        clientes = [
+            app_module.Cliente(id=1, nome="Com contrato", status="Ativo", email=""),
+            app_module.Cliente(id=2, nome="Sem contrato", status="Ativo", email=""),
+        ]
+        contratos = [
+            app_module.Contrato(id=10, cliente_id=1, numero="C1", status="Ativo"),
+            app_module.Contrato(id=11, cliente_id=1, numero="C2", status="Ativo"),
+        ]
+        avulso = app_module.FaturamentoEnvio(
+            id=5, cliente_id=2, cliente_nome="Sem contrato", competencia="2026-12",
+            data_prevista="2026-12-05", status="pendente",
+        )
+
+        def criar(cliente, contrato, competencia):
+            return app_module.FaturamentoEnvio(
+                cliente_id=cliente.id, contrato_id=contrato.id, cliente_nome=cliente.nome,
+                competencia=competencia, data_prevista="2026-12-05", status="pendente",
+            )
+
+        with (
+            app_module.app.test_request_context("/api/cobranca/faturamento?competencia=2026-12"),
+            patch.object(app_module, "_fat_config_valor", return_value=""),
+            patch.object(app_module.FaturamentoEnvio, "query") as faturamentos_query,
+            patch.object(app_module.Cliente, "query") as clientes_query,
+            patch.object(app_module.Contrato, "query") as contratos_query,
+            patch.object(app_module, "_faturamento_item_cliente", side_effect=criar),
+            patch.object(app_module.db.session, "add") as add,
+            patch.object(app_module.db.session, "commit"),
+        ):
+            faturamentos_query.filter_by.return_value.filter.return_value.all.return_value = [avulso]
+            clientes_query.filter_by.return_value.all.return_value = clientes
+            contratos_query.filter_by.return_value.all.return_value = contratos
+            response = app_module.api_cobranca_faturamento.__wrapped__()
+
+        self.assertEqual([call.args[0].contrato_id for call in add.call_args_list], [10, 11])
+        itens = response.get_json()["itens"]
+        self.assertEqual(len(itens), 3)
+        self.assertTrue(any(item["id"] == 5 for item in itens))
+
     def test_billing_date_uses_selected_competence(self):
         cliente = SimpleNamespace(dia_faturamento=31)
         self.assertEqual(app_module._faturamento_previsao(cliente, competencia="2026-12"), "2026-12-31")

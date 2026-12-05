@@ -1681,7 +1681,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     <div id="pg-cobrancas" class="pg">
       <div class="card" style="margin-bottom:12px">
         <div class="card-header"><span class="card-title">Envio de faturamento</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn b-gh b-sm" onclick="fatEnvioCarregar()">Atualizar</button>{% if session.get('perfil') == 'dono' %}<button id="fat-zerar-todos" class="btn b-gh b-sm" onclick="fatZerarFaturamentos()">Zerar faturamentos</button><button id="fat-restaurar-todos" class="btn b-gh b-sm" onclick="fatRestaurarTodos()">Restaurar enviados e excluídos</button>{% endif %}<button class="btn b-gh b-sm" onclick="fatAbrirConfigCnab400()">Configurar CNAB400</button><button id="fat-cnab-gerar" class="btn b-az b-sm" onclick="fatGerarRemessaCnab400()">Gerar REM CNAB400</button></div></div>
-        <div style="padding:12px 0;color:var(--text-muted);font-size:13px">Clientes cadastrados entram pela data de faturamento do contrato. O envio avulso aceita um CNPJ e busca o cadastro automaticamente.</div>
+        <div style="padding:12px 0;color:var(--text-muted);font-size:13px">Faturamentos automáticos são gerados somente para contratos ativos de clientes ativos. O envio avulso aceita um CNPJ e busca o cadastro automaticamente.</div>
         <div class="g4" style="margin-bottom:10px">
           <div class="f"><label>Buscar cliente ou CNPJ</label><input id="fat-envio-busca" placeholder="Digite o CNPJ" oninput="fatEnvioBuscarCliente()"><div id="fat-envio-sugestoes" style="font-size:11px"></div></div>
           <div class="f"><label>Competência</label><input id="fat-envio-comp" type="month" onchange="fatEnvioCarregar()"></div>
