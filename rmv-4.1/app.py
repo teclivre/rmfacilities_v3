@@ -2228,6 +2228,20 @@ def api_cobranca_faturamento_detalhe(id):
     return jsonify({"ok": True, "item": payload})
 
 
+@app.route("/api/cobranca/faturamento/<int:id>/etapa", methods=["POST"])
+@lr
+def api_cobranca_faturamento_etapa(id):
+    item = db.get_or_404(FaturamentoEnvio, id)
+    etapa = ((request.json or {}).get("etapa") or "").strip()
+    if etapa not in ("pendente", "hoje", "enviar"):
+        return jsonify({"erro": "Etapa inválida."}), 400
+    if item.status == "enviado":
+        return jsonify({"erro": "Faturamento já enviado não pode ser movido."}), 400
+    item.kanban_etapa = etapa
+    db.session.commit()
+    return jsonify({"ok": True, "item": item.to_dict()})
+
+
 @app.route("/api/cobranca/faturamento/<int:id>", methods=["PUT"])
 @lr
 def api_cobranca_faturamento_editar(id):
@@ -3968,6 +3982,7 @@ class FaturamentoEnvio(db.Model):
     boleto_caminho = db.Column(db.String(500), default="")
     descricao_servico = db.Column(db.String(500), default="Serviços conforme contrato")
     observacoes = db.Column(db.Text, default="")
+    kanban_etapa = db.Column(db.String(20), nullable=False, default="pendente")
     criado_em = db.Column(db.DateTime, default=utcnow)
     atualizado_em = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
 
@@ -41599,6 +41614,7 @@ with app.app_context(), _StartupSchemaLock():
             'boleto_caminho VARCHAR(500) DEFAULT ""',
             'descricao_servico VARCHAR(500) DEFAULT "Serviços conforme contrato"',
             'observacoes TEXT DEFAULT ""',
+            "kanban_etapa VARCHAR(20) DEFAULT 'pendente'",
         ],
     )
     ensure_cols(
