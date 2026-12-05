@@ -585,10 +585,10 @@ async function fatEnvioEditarContrato(clienteId,contratoId){
 }
 async function fatEnvioExcluir(id){
   const item=_fatKanbanItens.find(i=>Number(i.id)===id);
-  if(!confirm('Excluir o faturamento de '+(item?.cliente_nome||'este cliente')+' desta competência?'+(item?.status==='enviado'?' Ele já foi enviado; o boleto, se registrado no Banco Inter, não será cancelado automaticamente.':' Ele não será enviado.')))return;
+  if(!confirm(item?.status==='enviado'?'Retornar o faturamento de '+(item.cliente_nome||'este cliente')+' para pendente? O boleto emitido pelo Banco Inter será cancelado; a nota fiscal e a medição serão mantidas.':'Excluir o faturamento de '+(item?.cliente_nome||'este cliente')+' desta competência? Ele não será enviado.'))return;
   const r=await api('/api/cobranca/faturamento/'+id+'/excluir','POST',{});
   if(r?.erro){fatEnvioStatus(r.erro);return;}
-  fatEnvioStatus('Faturamento excluído.',true);fatEnvioCarregar();
+  fatEnvioStatus(r?.retornado_pendente?'Faturamento retornado para pendente.':'Faturamento excluído.',true);fatEnvioCarregar();
 }
 function fatEnvioAbrirNovaAba(id){window.open('/?faturamento_envio='+encodeURIComponent(id),'faturamento-'+id,'noopener');}
 let _fatAvulsoTimer=null,_fatAvulsoClientes={};
@@ -683,7 +683,7 @@ async function fatDetalheCarregar(id){
     : 'Gere e revise a medição antes do envio.';
   const medicaoButton=document.getElementById('fat-det-medicao-abrir');
   medicaoButton.style.display=i.medicao_id?'inline-flex':'none';
-  document.getElementById('fat-det-cancelar').style.display=i.inter_codigo&&i.status!=='cancelado'?'inline-flex':'none';
+  document.getElementById('fat-det-cancelar').style.display=i.inter_codigo&&i.inter_status!=='CANCELADO'?'inline-flex':'none';
   fatDetalheAtualizarLiquido();
 }
 function fatDetalheDados(){return {empresa_id:parseInt(document.getElementById('fat-det-empresa').value||'0',10)||null,cliente_nome:document.getElementById('fat-det-nome').value.trim(),cliente_cnpj:document.getElementById('fat-det-cnpj').value.trim(),competencia:document.getElementById('fat-det-comp').value,data_prevista:document.getElementById('fat-det-data').value,data_vencimento:document.getElementById('fat-det-venc').value,cliente_email:document.getElementById('fat-det-email').value.trim(),cliente_telefone:document.getElementById('fat-det-telefone').value.trim(),cliente_endereco:document.getElementById('fat-det-endereco').value.trim(),cliente_bairro:document.getElementById('fat-det-bairro').value.trim(),cliente_cidade:document.getElementById('fat-det-cidade').value.trim(),cliente_estado:document.getElementById('fat-det-estado').value.trim().toUpperCase(),cliente_cep:document.getElementById('fat-det-cep').value.trim(),valor:parseFloat(document.getElementById('fat-det-valor').value||0),desconto:parseFloat(document.getElementById('fat-det-desconto').value||0),descricao_servico:document.getElementById('fat-det-descricao').value.trim(),observacoes:document.getElementById('fat-det-obs').value.trim()};}

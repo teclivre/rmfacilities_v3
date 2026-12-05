@@ -2078,6 +2078,75 @@ def api_cobranca_faturamento_medicao(id):
     return jsonify({"ok": True, "medicao_id": medicao.id, "medicao_numero": medicao.numero})
 
 
+def _faturamento_email_corpos(item, medicao, valor_boleto, lista_docs, link):
+    from html import escape
+
+    def dinheiro(valor):
+        return "R$ " + f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+    cliente = (item.cliente_nome or "cliente").strip()
+    vencimento = _fat_venc(item) or ""
+    vencimento = f"{vencimento[8:10]}/{vencimento[5:7]}/{vencimento[:4]}" if len(vencimento) == 10 else vencimento
+    competencia = item.competencia or ""
+    if re.fullmatch(r"\d{4}-\d{2}", competencia):
+        competencia = f"{competencia[5:7]}/{competencia[:4]}"
+    observacoes = (item.observacoes or "").strip()
+    corpo = (
+        f"Prezado(a) {cliente},\n\n"
+        f"Segue o faturamento referente à competência {competencia}.\n"
+        f"Medição: {medicao.numero or ''}\n"
+        f"Valor bruto: {dinheiro(item.valor)}\n"
+        f"Desconto: {dinheiro(item.desconto)}\n"
+        f"Valor a pagar: {dinheiro(valor_boleto)}\n"
+        f"Vencimento: {vencimento}\n\n"
+        f"Anexamos {lista_docs}.\n\n"
+        f"Acesse todos os documentos pelo link: {link}\n\n"
+        + (f"{observacoes}\n\n" if observacoes else "")
+        + "Atenciosamente,\nRM Facilities"
+    )
+    linhas = "".join(
+        f'<tr><td style="padding:8px 0;color:#526477;font-size:14px">{escape(rotulo)}</td>'
+        f'<td align="right" style="padding:8px 0;color:#142c43;font-size:14px;font-weight:bold">{escape(valor)}</td></tr>'
+        for rotulo, valor in (
+            ("Competência", competencia),
+            ("Medição", medicao.numero or ""),
+            ("Valor bruto", dinheiro(item.valor)),
+            ("Desconto", dinheiro(item.desconto)),
+            ("Vencimento", vencimento),
+        )
+    )
+    obs_html = (
+        '<p style="margin:22px 0 0;color:#526477;font-size:14px;line-height:1.6">'
+        '<strong>Observações:</strong><br>' + escape(observacoes).replace("\n", "<br>") + "</p>"
+        if observacoes else ""
+    )
+    corpo_html = f"""<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#142c43">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#ffffff;border:1px solid #dce5ed">
+<tr><td style="background-color:#123a5b;padding:24px 30px">
+<div style="font-size:20px;font-weight:bold;letter-spacing:1px;color:#ffffff">RM FACILITIES</div>
+<div style="margin-top:5px;font-size:12px;color:#d4e5f2">COMUNICADO DE FATURAMENTO</div>
+</td></tr>
+<tr><td style="padding:30px">
+<h1 style="margin:0 0 20px;font-size:23px;line-height:1.3;color:#123a5b">Seu faturamento está disponível</h1>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.6">Prezado(a) <strong>{escape(cliente)}</strong>,</p>
+<p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#526477">Segue o faturamento referente à competência {escape(competencia)}. Confira os dados e acesse os documentos abaixo.</p>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #e3ebf2;border-bottom:1px solid #e3ebf2">{linhas}
+<tr><td style="padding:14px 0;color:#123a5b;font-size:15px;font-weight:bold">Valor a pagar</td><td align="right" style="padding:14px 0;color:#123a5b;font-size:19px;font-weight:bold">{escape(dinheiro(valor_boleto))}</td></tr></table>
+<p style="margin:22px 0;font-size:14px;line-height:1.6;color:#526477">Anexamos {escape(lista_docs)}. Os documentos também estão disponíveis no link abaixo.</p>
+<table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="background-color:#176394;border-radius:4px">
+<a href="{escape(link, quote=True)}" style="display:inline-block;padding:14px 22px;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold">Acessar documentos</a>
+</td></tr></table>
+{obs_html}
+<p style="margin:24px 0 0;font-size:14px;line-height:1.6;color:#526477">Atenciosamente,<br><strong>RM Facilities</strong></p>
+</td></tr>
+<tr><td style="padding:16px 30px;background-color:#f8fafc;color:#6b7c8f;font-size:12px;line-height:1.5">Se o botão não funcionar, copie e cole este endereço no navegador:<br><a href="{escape(link, quote=True)}" style="color:#176394;word-break:break-all">{escape(link)}</a></td></tr>
+</table></td></tr></table></body></html>"""
+    return corpo, corpo_html
+
+
 @app.route("/api/cobranca/faturamento/<int:id>/enviar", methods=["POST"])
 @lr
 def api_cobranca_faturamento_enviar(id):
@@ -2267,17 +2336,8 @@ def api_cobranca_faturamento_enviar(id):
             raise RuntimeError("Não foi possível localizar todos os anexos do envio.")
         lista_docs = ", ".join(nomes_docs[:-1]) + " e " + nomes_docs[-1] if len(nomes_docs) > 1 else nomes_docs[0]
 
-        corpo = (
-            f"Prezado(a) {(item.cliente_nome or 'cliente').strip()},\n\n"
-            f"Segue o faturamento referente à competência {item.competencia}.\n"
-            f"Valor bruto: R$ {item.valor:.2f}\n"
-            f"Desconto: R$ {item.desconto:.2f}\n"
-            f"Valor a pagar: R$ {valor_boleto:.2f}\n"
-            f"Vencimento: {(_fat_venc(item) or '')[8:10]}/{(_fat_venc(item) or '')[5:7]}/{(_fat_venc(item) or '')[0:4]}\n\n"
-            f"Anexamos {lista_docs}.\n\n"
-            f"Acesse todos os documentos pelo link: {_fat_docs_link(item)}\n\n"
-            f"{item.observacoes or ''}\n\n"
-            "Atenciosamente,\nRM Facilities"
+        corpo, corpo_html = _faturamento_email_corpos(
+            item, medicao, valor_boleto, lista_docs, _fat_docs_link(item)
         )
         enviado_email = False
         enviado_whatsapp = 0
@@ -2288,6 +2348,7 @@ def api_cobranca_faturamento_enviar(id):
                     f"Faturamento {medicao.numero} - RM Facilities",
                     corpo,
                     anexos=anexos,
+                    corpo_html=corpo_html,
                 )
                 enviado_email = True
                 if recusados:
@@ -2392,13 +2453,49 @@ def api_cobranca_faturamento_detalhe(id):
     return jsonify({"ok": True, "item": payload})
 
 
+def _faturamento_cancelar_boleto_inter(item, motivo):
+    medicao = db.session.get(Medicao, item.medicao_id) if item.medicao_id else None
+    cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
+    empresa_id = (
+        (medicao.empresa_id if medicao else None)
+        or item.empresa_id
+        or (cliente.empresa_id if cliente else None)
+    )
+    resposta = _inter_request(
+        "POST",
+        f"/cobranca/v3/cobrancas/{item.inter_codigo}/cancelar",
+        {"motivoCancelamento": motivo},
+        empresa_id=empresa_id,
+    )
+    item.inter_status = "CANCELADO"
+    item.inter_erro = ""
+    if os.path.basename(item.boleto_caminho or "").startswith(f"boleto_inter_{item.id}_"):
+        item.boleto_caminho = ""
+    return resposta
+
+
 @app.route("/api/cobranca/faturamento/<int:id>/excluir", methods=["POST"])
 @lr
 def api_cobranca_faturamento_excluir(id):
     item = db.get_or_404(FaturamentoEnvio, id)
     if item.status == "processando":
         return jsonify({"erro": "Faturamento em envio não pode ser excluído."}), 409
-    if item.status != "enviado" and item.inter_codigo and item.inter_status != "CANCELADO":
+    if item.status == "enviado":
+        cancelado = bool(item.inter_codigo and item.inter_status != "CANCELADO")
+        if cancelado:
+            try:
+                _faturamento_cancelar_boleto_inter(item, "Cancelamento do faturamento enviado")
+            except Exception as ex:
+                item.inter_erro = str(ex)[:500]
+                db.session.commit()
+                return jsonify({"erro": f"Não foi possível cancelar o boleto no Banco Inter. O faturamento permanece enviado: {ex}"}), 502
+        data_envio = item.data_envio.isoformat() if item.data_envio else None
+        item.status = "pendente"
+        item.data_envio = None
+        db.session.commit()
+        audit_event("faturamento_retornado_pendente", "usuario", session.get("uid"), "faturamento_envio", item.id, True, {"data_envio_anterior": data_envio, "inter_codigo": item.inter_codigo if cancelado else None})
+        return jsonify({"ok": True, "retornado_pendente": True})
+    if item.inter_codigo and item.inter_status != "CANCELADO":
         return jsonify({"erro": "Cancele o boleto no Banco Inter antes de excluir este faturamento."}), 409
     # Mantém o registro para o faturamento automático da competência não recriá-lo.
     item.status = "excluido"
@@ -2723,22 +2820,8 @@ def api_cobranca_faturamento_cancelar(id):
         return jsonify({"erro": "Este faturamento não possui boleto emitido pelo Banco Inter."}), 400
     motivo = ((request.json or {}).get("motivo") or "Cancelamento solicitado pelo cliente")[:50]
     try:
-        medicao = db.session.get(Medicao, item.medicao_id) if item.medicao_id else None
-        cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
-        empresa_id = (
-            (medicao.empresa_id if medicao else None)
-            or item.empresa_id
-            or (cliente.empresa_id if cliente else None)
-        )
-        resposta = _inter_request(
-            "POST",
-            f"/cobranca/v3/cobrancas/{item.inter_codigo}/cancelar",
-            {"motivoCancelamento": motivo},
-            empresa_id=empresa_id,
-        )
+        resposta = _faturamento_cancelar_boleto_inter(item, motivo)
         item.status = "cancelado"
-        item.inter_status = "CANCELADO"
-        item.boleto_caminho = ""
         db.session.commit()
         audit_event("boleto_cancelado_inter", "usuario", session.get("uid"), "faturamento_envio", item.id, True, {"inter_codigo": item.inter_codigo})
         return jsonify({"ok": True, "item": item.to_dict(), "resposta": resposta})
@@ -6060,7 +6143,7 @@ def _smtp_exec_with_retry(send_fn, attempts=3):
     raise last_exc  # type: ignore[misc]
 
 
-def smtp_send_text(dest, assunto, corpo, anexos=None):
+def smtp_send_text(dest, assunto, corpo, anexos=None, corpo_html=None):
     cfg = smtp_cfg()
     if not cfg["host"] or not cfg["user"]:
         raise ValueError("SMTP nao configurado")
@@ -6072,7 +6155,13 @@ def smtp_send_text(dest, assunto, corpo, anexos=None):
     msg["From"] = sender["header_from"]
     msg["To"] = ", ".join(recipients)
     msg["Subject"] = assunto
-    msg.attach(MIMEText(corpo or "", "plain", "utf-8"))
+    if corpo_html is not None:
+        alternative = MIMEMultipart("alternative")
+        alternative.attach(MIMEText(corpo or "", "plain", "utf-8"))
+        alternative.attach(MIMEText(corpo_html, "html", "utf-8"))
+        msg.attach(alternative)
+    else:
+        msg.attach(MIMEText(corpo or "", "plain", "utf-8"))
     for a in anexos or []:
         caminho = a.get("path")
         nome = a.get("name") or os.path.basename(caminho or "anexo.bin")

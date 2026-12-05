@@ -1,5 +1,6 @@
 import unittest
 import base64
+import email
 import json
 import os
 import tempfile
@@ -52,6 +53,53 @@ class BillingDeliveryTests(unittest.TestCase):
             destinatarios,
             ["financeiro@example.com", "gestor@example.com"],
         )
+
+    def test_smtp_sends_html_and_plain_alternatives_with_attachment(self):
+        smtp_client = MagicMock()
+        smtp_connection = MagicMock()
+        smtp_connection.__enter__.return_value = smtp_client
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "nota.pdf")
+            with open(path, "wb") as file:
+                file.write(b"%PDF-nota")
+            with (
+                patch.object(app_module, "smtp_cfg", return_value={
+                    "host": "smtp.example.com", "user": "billing@example.com",
+                    "de": "RM", "port": "587", "tls": "1", "senha": "secret",
+                }),
+                patch.object(app_module.smtplib, "SMTP", return_value=smtp_connection),
+                patch.object(app_module, "_smtp_exec_with_retry", side_effect=lambda send: send()),
+            ):
+                app_module.smtp_send_text(
+                    "cliente@example.com", "Faturamento", "Texto",
+                    anexos=[{"path": path, "name": "nota.pdf"}], corpo_html="<p>HTML</p>",
+                )
+        msg = email.message_from_string(smtp_client.sendmail.call_args.args[2])
+        parts = msg.get_payload()
+        self.assertEqual(msg.get_content_type(), "multipart/mixed")
+        self.assertEqual(parts[0].get_content_type(), "multipart/alternative")
+        self.assertEqual([p.get_content_type() for p in parts[0].get_payload()],
+                         ["text/plain", "text/html"])
+        self.assertEqual(parts[1].get_filename(), "nota.pdf")
+        self.assertEqual(parts[1].get_payload(decode=True), b"%PDF-nota")
+
+    def test_billing_email_formats_amounts_and_escapes_customer_content(self):
+        item = app_module.FaturamentoEnvio(
+            cliente_nome="Cliente <Teste>", competencia="2026-12",
+            data_prevista="2026-12-10", valor=5837.46, desconto=10,
+            observacoes="A & B\nObrigado",
+        )
+        texto, html = app_module._faturamento_email_corpos(
+            item, app_module.Medicao(numero="115/2026"), 5000.12,
+            "o boleto e a nota fiscal", "https://example.com/doc?a=1&b=2",
+        )
+        self.assertIn("Prezado(a) Cliente <Teste>", texto)
+        self.assertIn("Valor a pagar: R$ 5.000,12", texto)
+        self.assertIn("Cliente &lt;Teste&gt;", html)
+        self.assertIn("A &amp; B<br>Obrigado", html)
+        self.assertIn("R$ 5.000,12", html)
+        self.assertIn("10/12/2026", html)
+        self.assertIn('href="https://example.com/doc?a=1&amp;b=2"', html)
 
     def test_faturamento_payload_reports_uploaded_invoice_and_boleto(self):
         item = app_module.FaturamentoEnvio(
@@ -179,7 +227,7 @@ class BillingDeliveryTests(unittest.TestCase):
                     patch.object(app_module, "_inter_config_for_empresa", return_value={"client_id": "a", "client_secret": "b", "cert_arquivo": "c", "conta": "d"}),
                     patch.object(app_module, "_inter_request", side_effect=bank) as inter,
                     patch.object(app_module, "_build_pdf", return_value=pdf_data) as pdf,
-                    patch.object(app_module, "smtp_send_text", side_effect=capture_email),
+                    patch.object(app_module, "smtp_send_text", side_effect=capture_email) as smtp,
                     patch.object(app_module, "audit_event"),
                 ):
                     response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
@@ -187,6 +235,7 @@ class BillingDeliveryTests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertTrue(response.get_json()["ok"])
                 self.assertEqual(attachments, [b"%PDF-boleto", b"%PDF-nota", b"%PDF-medicao"])
+                self.assertIn("Prezado(a) <strong>Cliente</strong>", smtp.call_args.kwargs["corpo_html"])
                 self.assertEqual(pdf.call_args.args[0]["svcs"][0]["desc"], "Revisado")
                 self.assertEqual(inter.call_count, 2 if automatic else 0)
 
@@ -269,6 +318,85 @@ class BillingDeliveryTests(unittest.TestCase):
         self.assertEqual(app_module._fat_valor_boleto(item), 1000.0)
         item.nf_caminho, item.nf_valor = "x.pdf", 870.5
         self.assertEqual(app_module._fat_valor_boleto(item), 870.5)
+
+    def test_removing_sent_billing_cancels_inter_and_returns_it_to_pending(self):
+        from datetime import datetime
+
+        sent_at = datetime(2026, 12, 5, 12, 0)
+        item = app_module.FaturamentoEnvio(
+            id=1, status="enviado", data_envio=sent_at, medicao_id=10,
+            nf_caminho="nota.pdf", boleto_caminho="faturamento/1/boleto_inter_1_123.pdf",
+            inter_codigo="codigo-1", inter_status="BOLETO_GERADO",
+        )
+        medicao = app_module.Medicao(id=10, empresa_id=7)
+        with (
+            app_module.app.test_request_context(json={}),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+            patch.object(app_module.db.session, "get", return_value=medicao),
+            patch.object(app_module.db.session, "commit"),
+            patch.object(app_module, "_inter_request", return_value={}) as inter,
+            patch.object(app_module, "audit_event") as audit,
+        ):
+            response = app_module.api_cobranca_faturamento_excluir.__wrapped__(1)
+
+        inter.assert_called_once_with(
+            "POST", "/cobranca/v3/cobrancas/codigo-1/cancelar",
+            {"motivoCancelamento": "Cancelamento do faturamento enviado"}, empresa_id=7,
+        )
+        self.assertTrue(response.get_json()["retornado_pendente"])
+        self.assertEqual(item.status, "pendente")
+        self.assertIsNone(item.data_envio)
+        self.assertEqual((item.medicao_id, item.nf_caminho, item.boleto_caminho),
+                         (10, "nota.pdf", ""))
+        self.assertEqual((item.inter_codigo, item.inter_status), ("codigo-1", "CANCELADO"))
+        self.assertEqual(audit.call_args.args[-1]["data_envio_anterior"], sent_at.isoformat())
+
+    def test_failed_inter_cancellation_keeps_billing_sent(self):
+        item = app_module.FaturamentoEnvio(
+            id=1, status="enviado", boleto_caminho="faturamento/1/boleto_inter_1_123.pdf",
+            inter_codigo="codigo-1", inter_status="BOLETO_GERADO",
+        )
+        with (
+            app_module.app.test_request_context(json={}),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+            patch.object(app_module.db.session, "commit"),
+            patch.object(app_module, "_inter_request", side_effect=RuntimeError("falha no banco")),
+            patch.object(app_module, "audit_event") as audit,
+        ):
+            response, status = app_module.api_cobranca_faturamento_excluir.__wrapped__(1)
+        self.assertEqual(status, 502)
+        self.assertIn("permanece enviado", response.get_json()["erro"])
+        self.assertEqual(item.status, "enviado")
+        self.assertEqual(item.inter_status, "BOLETO_GERADO")
+        self.assertTrue(item.boleto_caminho)
+        audit.assert_not_called()
+
+    def test_removing_sent_billing_without_inter_keeps_manual_boleto(self):
+        item = app_module.FaturamentoEnvio(id=1, status="enviado", boleto_caminho="boleto.pdf")
+        with (
+            app_module.app.test_request_context(json={}),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+            patch.object(app_module.db.session, "commit"),
+            patch.object(app_module, "_inter_request") as inter,
+            patch.object(app_module, "audit_event"),
+        ):
+            response = app_module.api_cobranca_faturamento_excluir.__wrapped__(1)
+        self.assertTrue(response.get_json()["retornado_pendente"])
+        self.assertEqual(item.status, "pendente")
+        self.assertEqual(item.boleto_caminho, "boleto.pdf")
+        inter.assert_not_called()
+
+    def test_removing_pending_billing_with_active_inter_boleto_is_blocked(self):
+        item = app_module.FaturamentoEnvio(
+            id=1, status="pendente", inter_codigo="codigo-1", inter_status="BOLETO_GERADO",
+        )
+        with (
+            app_module.app.test_request_context(json={}),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+        ):
+            response, status = app_module.api_cobranca_faturamento_excluir.__wrapped__(1)
+        self.assertEqual(status, 409)
+        self.assertEqual(item.status, "pendente")
 
     def test_registered_inter_boleto_prevents_changing_its_amount(self):
         item = app_module.FaturamentoEnvio(
