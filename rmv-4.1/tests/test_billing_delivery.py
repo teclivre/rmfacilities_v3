@@ -176,6 +176,7 @@ class BillingDeliveryTests(unittest.TestCase):
                     patch.object(app_module.db, "get_or_404", return_value=item),
                     patch.object(app_module.db.session, "get", return_value=medicao),
                     patch.object(app_module.db.session, "commit"),
+                    patch.object(app_module, "_inter_config_for_empresa", return_value={"client_id": "a", "client_secret": "b", "cert_arquivo": "c", "conta": "d"}),
                     patch.object(app_module, "_inter_request", side_effect=bank) as inter,
                     patch.object(app_module, "_build_pdf", return_value=pdf_data) as pdf,
                     patch.object(app_module, "smtp_send_text", side_effect=capture_email),
@@ -188,6 +189,35 @@ class BillingDeliveryTests(unittest.TestCase):
                 self.assertEqual(attachments, [b"%PDF-boleto", b"%PDF-nota", b"%PDF-medicao"])
                 self.assertEqual(pdf.call_args.args[0]["svcs"][0]["desc"], "Revisado")
                 self.assertEqual(inter.call_count, 2 if automatic else 0)
+
+    def test_delivery_without_attachments_sends_only_measurement(self):
+        with tempfile.TemporaryDirectory() as root:
+            item = app_module.FaturamentoEnvio(
+                id=1, medicao_id=10, cliente_nome="Cliente", cliente_cnpj="12345678000195",
+                cliente_email="teste@example.com", cliente_telefone="", competencia="2026-12",
+                data_prevista="2026-12-10", valor=100, desconto=0, status="pendente",
+            )
+            medicao = app_module.Medicao(
+                id=10, numero="110/2026", cliente_cnpj=item.cliente_cnpj, empresa_id=None,
+                dt_vencimento=item.data_prevista, desconto=0,
+                servicos=json.dumps([{"desc": "S", "vtot": 100}]),
+            )
+            names = []
+            with (
+                app_module.app.test_request_context(json={}),
+                patch.object(app_module, "UPLOAD_ROOT", root),
+                patch.object(app_module.db, "get_or_404", return_value=item),
+                patch.object(app_module.db.session, "get", return_value=medicao),
+                patch.object(app_module.db.session, "commit"),
+                patch.object(app_module, "_inter_config_for_empresa", return_value={}),
+                patch.object(app_module, "_build_pdf", return_value=app_module.app.response_class(b"%PDF-m")),
+                patch.object(app_module, "smtp_send_text", side_effect=lambda *a, **k: names.extend(x["name"] for x in k["anexos"])),
+                patch.object(app_module, "audit_event"),
+            ):
+                response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(names), 1)
+        self.assertTrue(names[0].startswith("Relatorio_Medicao"))
 
     def test_existing_measurement_is_reused_without_overwriting_review(self):
         item = app_module.FaturamentoEnvio(medicao_id=10, valor=100, desconto=10)

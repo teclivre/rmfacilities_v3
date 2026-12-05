@@ -5158,6 +5158,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         </div>
       </div>
       <div id="prev-vencimento" style="font-size:12px;color:var(--azul);margin:-6px 0 6px 2px;display:none"></div>
+      <div class="f"><label>E-mails para envio de medição, NF e boleto</label><textarea id="mct-emails-fat" rows="2" placeholder="financeiro@cliente.com.br; fiscal@cliente.com.br"></textarea><div style="font-size:11px;color:var(--text-muted)">Separe por vírgula ou ponto e vírgula. Se vazio, usa o e-mail do cadastro do cliente.</div></div>
       <div class="f"><label>Observação</label><textarea id="mct-obs" rows="2" placeholder="Observações sobre o contrato..."></textarea></div>
       <div class="brow" style="margin-top:6px">
         <button class="btn b-ci" onclick="closeModal('contrato')">Cancelar</button>
@@ -7905,6 +7906,7 @@ function openModalContrato(clienteId, contratoId){
   document.getElementById('mdia-fat').value='';
   document.getElementById('mdias-fat').value='';
   document.getElementById('mct-obs').value='';
+  document.getElementById('mct-emails-fat').value='';
   document.getElementById('mct-status').value='Ativo';
   document.getElementById('btn-excluir-contrato').style.display='none';
   if(clienteId) document.getElementById('mcid').value=String(clienteId);
@@ -7930,6 +7932,7 @@ function openModalContrato(clienteId, contratoId){
       document.getElementById('mdia-fat').value=ct.dia_faturamento||'';
       document.getElementById('mdias-fat').value=ct.dias_faturamento||'';
       document.getElementById('mct-obs').value=ct.obs||'';
+      document.getElementById('mct-emails-fat').value=ct.emails_faturamento||'';
       calcVencimentoContrato();
       document.getElementById('mod-contrato-tit').textContent='Editar contrato';
       document.getElementById('btn-excluir-contrato').style.display='';
@@ -7964,6 +7967,7 @@ async function salvarContratoCliente(){
     materiais_equip_locacao:numBR(document.getElementById('mmel').value),
     dia_faturamento:parseInt(document.getElementById('mdia-fat').value)||1,
     dias_faturamento:parseInt(document.getElementById('mdias-fat').value)||30,
+    emails_faturamento:(document.getElementById('mct-emails-fat').value||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).join('; '),
     obs:document.getElementById('mct-obs').value||''
   };
   const url=contratoId ? '/api/contratos/'+contratoId : '/api/clientes/'+clienteId+'/contratos';

@@ -1452,6 +1452,11 @@ def _faturamento_previsao(cliente, contrato=None):
     return hoje.replace(day=min(dia, ultimo_dia)).isoformat()
 
 
+def _faturamento_emails_destino(cliente, contrato=None):
+    contrato_emails = (getattr(contrato, "emails_faturamento", "") or "").strip()
+    return contrato_emails or ((cliente.email if cliente else "") or "").strip()
+
+
 def _faturamento_item_cliente(cliente, contrato=None, competencia=None, data_prevista=None):
     competencia = competencia or localnow().strftime("%Y-%m")
     data_prevista = data_prevista or _faturamento_previsao(cliente, contrato)
@@ -1461,7 +1466,7 @@ def _faturamento_item_cliente(cliente, contrato=None, competencia=None, data_pre
         empresa_id=cliente.empresa_id if cliente else None,
         cliente_nome=(cliente.nome if cliente else "").strip(),
         cliente_cnpj=norm_doc(cliente.cnpj if cliente else ""),
-        cliente_email=(cliente.email if cliente else "").strip(),
+        cliente_email=_faturamento_emails_destino(cliente, contrato),
         cliente_telefone=(cliente.telefone if cliente else "").strip(),
         cliente_endereco=", ".join(
             filter(
@@ -1506,6 +1511,19 @@ def api_cobranca_faturamento():
         if not FaturamentoEnvio.query.filter_by(cliente_id=cliente.id, competencia=competencia).first():
             db.session.add(item)
             itens.append(item)
+    contratos_por_id = {c.id: c for c in contratos}
+    clientes_por_id = {c.id: c for c in ativos}
+    for item in itens:
+        contrato = contratos_por_id.get(item.contrato_id)
+        emails = (getattr(contrato, "emails_faturamento", "") or "").strip()
+        cliente = clientes_por_id.get(item.cliente_id)
+        if (
+            emails
+            and item.status in ("pendente", "erro")
+            and item.cliente_email != emails
+            and (item.cliente_email or "").strip() in ("", (cliente.email or "").strip() if cliente else "")
+        ):
+            item.cliente_email = emails
     db.session.commit()
     out = []
     for item in sorted(itens, key=lambda x: (x.data_prevista or "9999", (x.cliente_nome or "").lower())):
@@ -1970,18 +1988,6 @@ def api_cobranca_faturamento_enviar(id):
     item.status = "processando"
     db.session.commit()
 
-    if not nf_disponivel:
-        item.status = "pendente"
-        db.session.commit()
-        return jsonify(
-            {
-                "erro": "A medição foi gerada, mas falta anexar a nota fiscal antes do envio.",
-                "medicao_id": medicao.id,
-                "medicao_numero": medicao.numero,
-                "item": item.to_dict(),
-            }
-        ), 400
-
     try:
         servicos = json.loads(medicao.servicos or "[]")
         total_medicao = round(
@@ -2027,6 +2033,14 @@ def api_cobranca_faturamento_enviar(id):
     )
     erros = []
     if not boleto_path or not os.path.isfile(boleto_path):
+        boleto_path = ""
+        cfg_inter = _inter_config_for_empresa(medicao.empresa_id)
+        inter_configurado = all(
+            cfg_inter.get(k) for k in ("client_id", "client_secret", "cert_arquivo", "conta")
+        )
+    else:
+        inter_configurado = True
+    if not boleto_path and (inter_configurado or item.inter_codigo):
         try:
             if item.inter_status == "CANCELADO":
                 item.inter_codigo = ""
@@ -2100,18 +2114,19 @@ def api_cobranca_faturamento_enviar(id):
             tf.write(pdf_resp.get_data())
             pdf_path = tf.name
 
-        anexos = [
-            {"path": boleto_path, "name": os.path.basename(boleto_path)},
-            {"path": nf_path, "name": os.path.basename(nf_path)},
-            {
-                "path": pdf_path,
-                "name": nome_medicao,
-            },
-        ]
+        anexos = []
+        nomes_docs = []
+        if boleto_path:
+            anexos.append({"path": boleto_path, "name": os.path.basename(boleto_path)})
+            nomes_docs.append("o boleto")
+        if nf_disponivel:
+            anexos.append({"path": nf_path, "name": os.path.basename(nf_path)})
+            nomes_docs.append("a nota fiscal")
+        anexos.append({"path": pdf_path, "name": nome_medicao})
+        nomes_docs.append("o PDF da medição")
         if any(not os.path.isfile(anexo["path"]) for anexo in anexos):
-            raise RuntimeError(
-                "Não foi possível localizar todos os anexos (boleto, NF e medição)."
-            )
+            raise RuntimeError("Não foi possível localizar todos os anexos do envio.")
+        lista_docs = ", ".join(nomes_docs[:-1]) + " e " + nomes_docs[-1] if len(nomes_docs) > 1 else nomes_docs[0]
 
         corpo = (
             f"Prezado cliente,\n\n"
@@ -2119,7 +2134,7 @@ def api_cobranca_faturamento_enviar(id):
             f"Valor bruto: R$ {item.valor:.2f}\n"
             f"Desconto: R$ {item.desconto:.2f}\n"
             f"Valor a pagar: R$ {valor_liquido:.2f}\n\n"
-            "Anexamos o boleto, a nota fiscal e o PDF da medição.\n\n"
+            f"Anexamos {lista_docs}.\n\n"
             f"Acesse todos os documentos pelo link: {_fat_docs_link(item)}\n\n"
             f"{item.observacoes or ''}\n\n"
             "Atenciosamente,\nRM Facilities"
@@ -2142,40 +2157,42 @@ def api_cobranca_faturamento_enviar(id):
             mensagem = (
                 f"Olá, {item.cliente_nome}! Segue o faturamento {medicao.numero} "
                 f"da competência {item.competencia}, no valor de R$ {valor_liquido:.2f}. "
-                "Estou enviando o boleto, a nota fiscal e a medição em anexo.\n"
+                f"Estou enviando {lista_docs} em anexo.\n"
                 f"Todos os documentos: {_fat_docs_link(item)}"
             )
             if item.observacoes:
                 mensagem += f"\n\n{item.observacoes}"
-            try:
-                wa_send_pdf(item.cliente_telefone, boleto_path, os.path.basename(boleto_path), mensagem)
-                enviado_whatsapp += 1
-            except Exception as ex:
-                erros.append(f"WhatsApp (boleto): {ex}")
-            try:
-                with open(nf_path, "rb") as nf_file:
-                    wa_send_media_bytes(
-                        item.cliente_telefone,
-                        nf_file.read(),
-                        os.path.basename(nf_path),
-                        mimetypes.guess_type(nf_path)[0] or "application/octet-stream",
-                        "Nota fiscal",
-                    )
-                enviado_whatsapp += 1
-            except Exception as ex:
-                erros.append(f"WhatsApp (nota fiscal): {ex}")
+            if boleto_path:
+                try:
+                    wa_send_pdf(item.cliente_telefone, boleto_path, os.path.basename(boleto_path), mensagem)
+                    enviado_whatsapp += 1
+                except Exception as ex:
+                    erros.append(f"WhatsApp (boleto): {ex}")
+            if nf_disponivel:
+                try:
+                    with open(nf_path, "rb") as nf_file:
+                        wa_send_media_bytes(
+                            item.cliente_telefone,
+                            nf_file.read(),
+                            os.path.basename(nf_path),
+                            mimetypes.guess_type(nf_path)[0] or "application/octet-stream",
+                            "Nota fiscal",
+                        )
+                    enviado_whatsapp += 1
+                except Exception as ex:
+                    erros.append(f"WhatsApp (nota fiscal): {ex}")
             try:
                 wa_send_pdf(
                     item.cliente_telefone,
                     pdf_path,
                     nome_medicao,
-                    "Relatório de medição",
+                    "Relatório de medição" if boleto_path else mensagem,
                 )
                 enviado_whatsapp += 1
             except Exception as ex:
                 erros.append(f"WhatsApp (medição): {ex}")
 
-        enviado = enviado_email or enviado_whatsapp == 3
+        enviado = enviado_email or enviado_whatsapp == len(anexos)
     except Exception as ex:
         erros.append(f"Preparação dos anexos: {ex}")
         enviado = False
@@ -2890,6 +2907,7 @@ class Contrato(db.Model):
     reajuste_data_base = db.Column(db.String(10))
     ultimo_reajuste_em = db.Column(db.String(10))
     obs = db.Column(db.Text, default="")
+    emails_faturamento = db.Column(db.Text, default="")
     criado_em = db.Column(db.DateTime, default=utcnow)
 
     def to_dict(self):
@@ -41849,6 +41867,7 @@ with app.app_context(), _StartupSchemaLock():
             "empresa_id INTEGER",
         ],
     )
+    ensure_cols("contrato", ["emails_faturamento TEXT DEFAULT ''"])
     ensure_cols(
         "cliente",
         [
