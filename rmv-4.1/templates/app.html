@@ -591,7 +591,19 @@ async function fatEnvioExcluir(id){
   fatEnvioStatus('Faturamento excluído.',true);fatEnvioCarregar();
 }
 function fatEnvioAbrirNovaAba(id){window.open('/?faturamento_envio='+encodeURIComponent(id),'faturamento-'+id,'noopener');}
-async function fatEnvioCriarAvulso(){const body={cliente_nome:document.getElementById('fat-avulso-nome').value.trim(),cliente_cnpj:document.getElementById('fat-avulso-cnpj').value.trim(),cliente_email:document.getElementById('fat-avulso-email').value.trim(),empresa_id:parseInt(document.getElementById('fat-avulso-empresa').value||'0',10)||null,valor:parseFloat(document.getElementById('fat-avulso-valor').value||0),descricao_servico:document.getElementById('fat-avulso-desc').value.trim(),competencia:document.getElementById('fat-envio-comp').value};const r=await api('/api/cobranca/faturamento','POST',body);if(r?.erro){fatEnvioStatus(r.erro);return;}fatEnvioStatus('Faturamento avulso adicionado.',true);fatEnvioCarregar();}
+async function fatEnvioCriarAvulso(){
+  const st=t=>{const el=document.getElementById('fat-avulso-status');if(el){el.textContent=t;el.className='st '+(t&&t.startsWith('Faturamento')?'ok':'');}};
+  const hoje=new Date().toISOString().slice(0,10);
+  const body={cliente_nome:document.getElementById('fat-avulso-nome').value.trim(),cliente_cnpj:document.getElementById('fat-avulso-cnpj').value.trim(),cliente_email:document.getElementById('fat-avulso-email').value.trim(),empresa_id:parseInt(document.getElementById('fat-avulso-empresa').value||'0',10)||null,valor:parseFloat(document.getElementById('fat-avulso-valor').value||0),descricao_servico:document.getElementById('fat-avulso-desc').value.trim(),competencia:hoje.slice(0,7),data_prevista:hoje};
+  const r=await api('/api/cobranca/faturamento','POST',body);
+  if(r?.erro){st(r.erro);return;}
+  ['fat-avulso-nome','fat-avulso-cnpj','fat-avulso-email','fat-avulso-valor'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  const comp=document.getElementById('fat-envio-comp');if(comp)comp.value=hoje.slice(0,7);
+  ['fat-envio-dia-ini','fat-envio-dia-fim','fat-envio-filtro'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  st('Faturamento avulso adicionado e enviado para os blocos de cobrança.');
+  if(typeof setSubAba==='function')setSubAba('pg-cobrancas',0);
+  fatEnvioCarregar();
+}
 async function fatEnvioEnviar(id){const valor=parseFloat(document.getElementById('fat-envio-valor-'+id)?.value||0), descricao_servico=document.getElementById('fat-envio-desc-'+id)?.value||'', file=document.getElementById('fat-envio-nf-'+id)?.files?.[0];if(file){const fd=new FormData();fd.append('arquivo',file);const nf=await fetch('/api/cobranca/faturamento/'+id+'/nf',{method:'POST',body:fd,credentials:'same-origin'});if(!nf.ok){fatEnvioStatus('Não foi possível anexar a NF.');return;}}const r=await api('/api/cobranca/faturamento/'+id+'/enviar','POST',{valor,descricao_servico});if(r?.erro){fatEnvioStatus(r.erro);return;}fatEnvioStatus((r.erros||[]).join(' ')||'Faturamento enviado.',true);fatEnvioCarregar();}
 async function fatEnvioCancelar(id){if(!confirm('Cancelar o boleto deste faturamento no Banco Inter?'))return;const motivo=prompt('Motivo do cancelamento','Cancelamento solicitado pelo cliente')||'';if(!motivo)return;const r=await api('/api/cobranca/faturamento/'+id+'/cancelar','POST',{motivo});if(r?.erro){fatEnvioStatus(r.erro);return;}fatEnvioStatus('Boleto cancelado no Banco Inter.',true);fatEnvioCarregar();}
 let _fatDetalheId=0, _fatDetalheMedicaoId=0, _fatDetalheEmpresas=[];
@@ -1592,18 +1604,6 @@ document.addEventListener('DOMContentLoaded',()=>{
           <div class="f"><label>Filtro</label><select id="fat-envio-filtro" onchange="fatEnvioCarregar()"><option value="">Todos</option><option value="pendente">Pendentes</option><option value="enviado">Enviados</option><option value="erro">Com erro</option></select></div>
           <div class="f"><label>Data de envio</label><input id="fat-envio-data" type="date"></div>
         </div>
-        <div class="card" style="background:var(--cinza-cl);margin:0 0 12px;padding:12px">
-          <div style="font-weight:700;margin-bottom:8px">Envio avulso</div>
-          <div class="g4">
-            <div class="f"><label>Empresa emissora do boleto</label><select id="fat-avulso-empresa"><option value="">Selecione a empresa emissora</option></select></div>
-            <div class="f"><label>Nome *</label><input id="fat-avulso-nome"></div>
-            <div class="f"><label>CNPJ *</label><input id="fat-avulso-cnpj" placeholder="Será buscado no cadastro"></div>
-            <div class="f"><label>E-mail</label><input id="fat-avulso-email" type="email"></div>
-            <div class="f"><label>Valor *</label><input id="fat-avulso-valor" type="number" min="2.50" step="0.01"></div>
-            <div class="f"><label>Descrição do serviço</label><input id="fat-avulso-desc" value="Serviço avulso"></div>
-          </div>
-          <div class="brow" style="justify-content:flex-start;margin-top:8px"><button class="btn b-az b-sm" onclick="fatEnvioCriarAvulso()">Adicionar faturamento avulso</button></div>
-        </div>
         <div id="fat-envio-status" class="st"></div>
         <div class="fat-kanban" id="fat-kanban">
           <div class="fat-col" data-etapa="pendente"><div class="fat-col-h"><b>Para faturar / Atrasados</b><span class="fat-col-s" id="fat-sum-pendente"></span></div><div class="fat-col-b" id="fat-col-pendente"></div></div>
@@ -1629,6 +1629,20 @@ document.addEventListener('DOMContentLoaded',()=>{
           .fat-vazio{text-align:center;color:var(--text-muted);font-size:12px;padding:16px 0}
         </style>
       </div>
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-header"><span class="card-title">Envio avulso</span></div>
+        <div style="padding:12px 0;color:var(--text-muted);font-size:13px">O faturamento avulso criado aqui aparece automaticamente nos blocos de cobrança. O CNPJ é buscado no cadastro.</div>
+        <div id="fat-avulso-status" class="st"></div>
+          <div class="g4">
+            <div class="f"><label>Empresa emissora do boleto</label><select id="fat-avulso-empresa"><option value="">Selecione a empresa emissora</option></select></div>
+            <div class="f"><label>Nome *</label><input id="fat-avulso-nome"></div>
+            <div class="f"><label>CNPJ *</label><input id="fat-avulso-cnpj" placeholder="Será buscado no cadastro"></div>
+            <div class="f"><label>E-mail</label><input id="fat-avulso-email" type="email"></div>
+            <div class="f"><label>Valor *</label><input id="fat-avulso-valor" type="number" min="2.50" step="0.01"></div>
+            <div class="f"><label>Descrição do serviço</label><input id="fat-avulso-desc" value="Serviço avulso"></div>
+          </div>
+          <div class="brow" style="justify-content:flex-start;margin-top:8px"><button class="btn b-az b-sm" onclick="fatEnvioCriarAvulso()">Adicionar faturamento avulso</button></div>
+        </div>
       <div class="card" style="margin-bottom:12px">
         <div class="card-header"><span class="card-title">Régua de Cobrança Automática</span></div>
         <div style="padding:12px">
