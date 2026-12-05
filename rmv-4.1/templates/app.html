@@ -5211,7 +5211,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         </div>
         <div class="f" id="mf-dia-venc" style="display:none">
           <label>Dia do vencimento</label>
-          <select id="mdia-venc" onchange="calcVencimentoContrato()"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option><option value="27">27</option><option value="28">28</option><option value="29">29</option><option value="30">30</option><option value="31">31</option></select>
+          <input id="mdia-venc" type="number" min="1" max="31" step="1" inputmode="numeric" list="dl-dia-venc" placeholder="1 a 31" oninput="calcVencimentoContrato()" onchange="this.value=Math.min(31,Math.max(1,parseInt(this.value)||1));calcVencimentoContrato()"><datalist id="dl-dia-venc"><option value="1"><option value="2"><option value="3"><option value="4"><option value="5"><option value="6"><option value="7"><option value="8"><option value="9"><option value="10"><option value="11"><option value="12"><option value="13"><option value="14"><option value="15"><option value="16"><option value="17"><option value="18"><option value="19"><option value="20"><option value="21"><option value="22"><option value="23"><option value="24"><option value="25"><option value="26"><option value="27"><option value="28"><option value="29"><option value="30"><option value="31"></datalist>
           <div style="font-size:11px;color:var(--text-muted)">Se o dia já tiver passado na data do faturamento, vence no mês seguinte.</div>
         </div>
       </div>
@@ -7911,7 +7911,7 @@ function calcVencimentoContrato(){
   const dia=parseInt(document.getElementById('mdia-fat').value)||0;
   const prev=document.getElementById('prev-vencimento');
   if(document.getElementById('mtipo-venc').value==='dia'){
-    const dv=parseInt(document.getElementById('mdia-venc').value)||1;
+    const dv=Math.min(31,Math.max(1,parseInt(document.getElementById('mdia-venc').value)||1));
     prev.textContent=dia>0&&dv<dia?`Vencimento: dia ${dv} do mês seguinte (faturamento dia ${dia})`:`Vencimento: dia ${dv}${dia>0?` (faturamento dia ${dia})`:''}`;
     prev.style.display='block';
     return;
@@ -8048,7 +8048,7 @@ async function salvarContratoCliente(){
     dia_faturamento:parseInt(document.getElementById('mdia-fat').value)||1,
     dias_faturamento:parseInt(document.getElementById('mdias-fat').value)||30,
     tipo_vencimento:document.getElementById('mtipo-venc').value,
-    dia_vencimento:parseInt(document.getElementById('mdia-venc').value)||1,
+    dia_vencimento:Math.min(31,Math.max(1,parseInt(document.getElementById('mdia-venc').value)||1)),
     emails_faturamento:(document.getElementById('mct-emails-fat').value||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).join('; '),
     obs:document.getElementById('mct-obs').value||''
   };
