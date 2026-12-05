@@ -490,7 +490,7 @@ async function concDesvincular(txId){
 // RÉGUA DE COBRANÇA
 // ============================================================
 let _fatEnvioSugestoesTimer=null;
-let _fatEnvioEmpresas=[];
+let _fatEnvioEmpresas=[],_fatEnvioEmpresasCarregadas=false;
 function fatEnvioEsc(v){return String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));}
 async function fatEnvioBuscarCliente(){
   clearTimeout(_fatEnvioSugestoesTimer);
@@ -505,7 +505,16 @@ async function fatEnvioSelecionarCliente(id){
   document.getElementById('fat-envio-sugestoes').innerHTML=`Cliente selecionado: <b>${fatEnvioEsc(c.nome)}</b>`;
 }
 function fatEnvioStatus(text,ok=false){const el=document.getElementById('fat-envio-status');if(el){el.textContent=text;el.className='st '+(ok?'ok':'');}}
-async function fatEnvioCarregarEmpresas(){if(!_fatEnvioEmpresas.length){const lista=await api('/api/empresas');_fatEnvioEmpresas=Array.isArray(lista)?lista:[];}const sel=document.getElementById('fat-avulso-empresa');if(sel)sel.innerHTML='<option value="">Selecione a empresa emissora</option>'+_fatEnvioEmpresas.map(e=>`<option value="${e.id}">${fatEnvioEsc(e.nome)}</option>`).join('');}
+async function fatEnvioCarregarEmpresas(){
+  if(_fatEnvioEmpresasCarregadas)return;
+  const lista=await api('/api/empresas');
+  const erro=document.getElementById('fat-avulso-empresa-erro');
+  if(!Array.isArray(lista)){if(erro){erro.textContent=lista?.erro||'Não foi possível carregar as empresas.';erro.className='st er';}return;}
+  if(erro){erro.textContent='';erro.className='st';}
+  _fatEnvioEmpresas=lista;_fatEnvioEmpresasCarregadas=true;
+  const sel=document.getElementById('fat-avulso-empresa');
+  if(sel){const valor=sel.value;sel.innerHTML='<option value="">Selecione a empresa emissora</option>'+_fatEnvioEmpresas.map(e=>`<option value="${e.id}">${fatEnvioEsc(e.nome)}</option>`).join('');sel.value=valor;}
+}
 async function fatGerarRemessaCnab400(){
   const btn=document.getElementById('fat-cnab-gerar');
   if(btn.disabled)return;
@@ -531,14 +540,45 @@ function fatAbrirConfigCnab400(){
   if(indice>=0)setSubAba('pg-config',indice);
   else document.getElementById('cfg-cnab-card')?.scrollIntoView();
 }
-async function fatEnvioCarregar(){
+let _fatEnvioCarregando=null,_fatEnvioPendente=false,_fatEnvioTimer=null;
+let _fatKanbanArrastando=false,_fatKanbanUltimosItens=null,_fatEnvioAvisosReset=null;
+function fatEnvioVisivel(){
+  const pg=document.getElementById('pg-cobrancas'),card=document.getElementById('fat-kanban')?.closest('.card');
+  return document.visibilityState==='visible' && !!pg?.classList.contains('on') && !!card && card.style.display!=='none';
+}
+function fatEnvioAgendar(){
+  if(!fatEnvioVisivel())return;
+  clearTimeout(_fatEnvioTimer);
+  _fatEnvioTimer=setTimeout(()=>{if(fatEnvioVisivel())fatEnvioCarregar();},250);
+}
+function fatEnvioCarregar(){
+  _fatEnvioPendente=true;
+  if(_fatEnvioCarregando)return _fatEnvioCarregando;
+  if(_fatKanbanArrastando)return Promise.resolve();
+  _fatEnvioCarregando=(async()=>{
+    do{
+      _fatEnvioPendente=false;
+      await fatEnvioCarregarUmaVez();
+    }while(_fatEnvioPendente&&!_fatKanbanArrastando);
+  })().finally(()=>{_fatEnvioCarregando=null;});
+  return _fatEnvioCarregando;
+}
+async function fatEnvioCarregarUmaVez(){
   await fatEnvioCarregarEmpresas();
   const comp=document.getElementById('fat-envio-comp');if(comp&&!comp.value)comp.value=new Date().toISOString().slice(0,7);
   const p=new URLSearchParams({competencia:comp?.value||'',status:document.getElementById('fat-envio-filtro')?.value||'',dia_ini:document.getElementById('fat-envio-dia-ini')?.value||'',dia_fim:document.getElementById('fat-envio-dia-fim')?.value||''}), r=await api('/api/cobranca/faturamento?'+p.toString());
-  if(r?.erro){fatEnvioStatus(r.erro);return;}
+  if(_fatEnvioPendente)return;
+  if(_fatKanbanArrastando){_fatEnvioPendente=true;return;}
+  const st=document.getElementById('fat-envio-atualizacao-status');
+  if(r?.erro||!Array.isArray(r?.itens)){if(st){st.textContent='Não foi possível atualizar o faturamento: '+(r?.erro||'resposta inesperada do servidor.');st.className='st er';}return;}
+  if(st){st.textContent='';st.className='st';}
   if(!document.getElementById('fat-kanban'))return;
-  if(r?.avisos_reset?.length){document.getElementById('fat-restaurar-erros').textContent=r.avisos_reset.join('\n');fatEnvioStatus(`${r.avisos_reset.length} boleto(s) Inter podem continuar ativos após a limpeza. Confira os avisos abaixo.`);}
-  _fatKanbanItens=r?.itens||[];fatKanbanRender();fatKanbanInit();
+  const avisos=(r.avisos_reset||[]).join('\n');
+  if(avisos&&avisos!==_fatEnvioAvisosReset){document.getElementById('fat-restaurar-erros').textContent=avisos;fatEnvioStatus(`${r.avisos_reset.length} boleto(s) Inter podem continuar ativos após a limpeza. Confira os avisos abaixo.`);}
+  _fatEnvioAvisosReset=avisos;
+  const atual=JSON.stringify(r.itens);
+  if(atual!==_fatKanbanUltimosItens){_fatKanbanItens=r.itens;_fatKanbanUltimosItens=atual;fatKanbanRender();}
+  fatKanbanInit();
 }
 let _fatKanbanItens=[],_fatKanbanInit=false;const _fatKanbanEnviando=new Set();
 function fatKanbanColunas(i){
@@ -555,18 +595,20 @@ function fatKanbanCard(i){
 function fatKanbanRender(){
   ['pendente','hoje','enviar'].forEach(e=>{
     const lista=_fatKanbanItens.filter(i=>fatKanbanColunas(i).includes(e)), total=lista.reduce((t,i)=>t+Number(i.valor||0),0);
-    document.getElementById('fat-col-'+e).innerHTML=lista.length?lista.map(fatKanbanCard).join(''):'<div class="fat-vazio">Nenhum faturamento.</div>';
+    const coluna=document.getElementById('fat-col-'+e),scroll=coluna.scrollTop;
+    coluna.innerHTML=lista.length?lista.map(fatKanbanCard).join(''):'<div class="fat-vazio">Nenhum faturamento.</div>';
+    coluna.scrollTop=scroll;
     document.getElementById('fat-sum-'+e).innerHTML=`${lista.length} card(s)<br>${total.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}`;
   });
 }
 function fatKanbanInit(){
   if(_fatKanbanInit)return;_fatKanbanInit=true;
   const kb=document.getElementById('fat-kanban');let dragId=null;
-  kb.addEventListener('dragstart',ev=>{const c=ev.target.closest?.('.fat-card');if(!c||c.draggable===false)return;dragId=c.dataset.id;ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain',dragId);setTimeout(()=>c.classList.add('dragging'),0);});
-  kb.addEventListener('dragend',()=>{dragId=null;kb.querySelectorAll('.dragging').forEach(x=>x.classList.remove('dragging'));kb.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));});
+  kb.addEventListener('dragstart',ev=>{const c=ev.target.closest?.('.fat-card');if(!c||c.draggable===false)return;dragId=c.dataset.id;_fatKanbanArrastando=true;ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain',dragId);setTimeout(()=>c.classList.add('dragging'),0);});
+  kb.addEventListener('dragend',()=>{dragId=null;_fatKanbanArrastando=false;kb.querySelectorAll('.dragging').forEach(x=>x.classList.remove('dragging'));kb.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));if(_fatEnvioPendente)fatEnvioCarregar();});
   kb.addEventListener('dragover',ev=>{const col=ev.target.closest?.('.fat-col');if(!col||!dragId)return;ev.preventDefault();ev.dataTransfer.dropEffect='move';kb.querySelectorAll('.over').forEach(x=>x!==col&&x.classList.remove('over'));col.classList.add('over');});
   kb.addEventListener('dragleave',ev=>{const col=ev.target.closest?.('.fat-col');if(col&&!col.contains(ev.relatedTarget))col.classList.remove('over');});
-  kb.addEventListener('drop',ev=>{const col=ev.target.closest?.('.fat-col');if(!col||!dragId)return;ev.preventDefault();col.classList.remove('over');fatKanbanMover(Number(dragId),col.dataset.etapa);});
+  kb.addEventListener('drop',ev=>{const col=ev.target.closest?.('.fat-col');if(!col||!dragId)return;ev.preventDefault();col.classList.remove('over');_fatKanbanArrastando=false;if(_fatEnvioPendente)fatEnvioAgendar();fatKanbanMover(Number(dragId),col.dataset.etapa);});
 }
 async function fatKanbanMover(id,etapa){
   const item=_fatKanbanItens.find(i=>Number(i.id)===id);
@@ -579,7 +621,7 @@ async function fatKanbanMover(id,etapa){
     const r=await api('/api/cobranca/faturamento/'+id+'/enviar','POST',{});
     if(r?.erro)fatEnvioStatus(r.erro);
     else fatEnvioStatus('Faturamento enviado para '+item.cliente_nome+'.',true);
-  }finally{_fatKanbanEnviando.delete(id);await fatEnvioCarregar();}
+  }finally{_fatKanbanEnviando.delete(id);fatKanbanRender();await fatEnvioCarregar();}
 }
 async function fatEnvioEditarContrato(clienteId,contratoId){
   if(!todos.length)todos=await api('/api/clientes');
@@ -780,7 +822,10 @@ document.addEventListener('DOMContentLoaded',async()=>{
   if(detalhe){document.querySelectorAll('.pg').forEach(p=>p.classList.remove('on'));document.getElementById('pg-faturamento-envio-detalhe')?.classList.add('on');document.getElementById('fat-det-valor')?.addEventListener('input',fatDetalheAtualizarLiquido);document.getElementById('fat-det-desconto')?.addEventListener('input',fatDetalheAtualizarLiquido);fatDetalheCarregar(detalhe);}
   const medicaoId=new URLSearchParams(location.search).get('medicao_id');
   if(medicaoId&&/^\d+$/.test(medicaoId)){await _appInitPromise;await abrirMedicao(Number(medicaoId));}
-  if(document.getElementById('pg-cobrancas'))fatEnvioCarregar();
+  document.addEventListener('visibilitychange',fatEnvioAgendar);
+  window.addEventListener('focus',fatEnvioAgendar);
+  setInterval(fatEnvioAgendar,20000);
+  fatEnvioAgendar();
 });
 async function cobrancarProcessar(){
   const tipos=[];
@@ -1697,7 +1742,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     <!-- ══ RÉGUA DE COBRANÇA ══ -->
     <div id="pg-cobrancas" class="pg">
       <div class="card" style="margin-bottom:12px">
-        <div class="card-header"><span class="card-title">Envio de faturamento</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn b-gh b-sm" onclick="fatEnvioCarregar()">Atualizar</button>{% if session.get('perfil') == 'dono' %}<button id="fat-zerar-todos" class="btn b-gh b-sm" onclick="fatZerarFaturamentos()">Zerar faturamentos</button><button id="fat-restaurar-todos" class="btn b-gh b-sm" onclick="fatRestaurarTodos()">Restaurar enviados e excluídos</button>{% endif %}<button class="btn b-gh b-sm" onclick="fatAbrirConfigCnab400()">Configurar CNAB400</button><button id="fat-cnab-gerar" class="btn b-az b-sm" onclick="fatGerarRemessaCnab400()">Gerar REM CNAB400</button></div></div>
+        <div class="card-header"><span class="card-title">Envio de faturamento</span><div style="display:flex;gap:6px;flex-wrap:wrap">{% if session.get('perfil') == 'dono' %}<button id="fat-zerar-todos" class="btn b-gh b-sm" onclick="fatZerarFaturamentos()">Zerar faturamentos</button><button id="fat-restaurar-todos" class="btn b-gh b-sm" onclick="fatRestaurarTodos()">Restaurar enviados e excluídos</button>{% endif %}<button class="btn b-gh b-sm" onclick="fatAbrirConfigCnab400()">Configurar CNAB400</button><button id="fat-cnab-gerar" class="btn b-az b-sm" onclick="fatGerarRemessaCnab400()">Gerar REM CNAB400</button></div></div>
         <div style="padding:12px 0;color:var(--text-muted);font-size:13px">Faturamentos automáticos são gerados somente para contratos ativos de clientes ativos. O envio avulso aceita um CNPJ e busca o cadastro automaticamente.</div>
         <div class="g4" style="margin-bottom:10px">
           <div class="f"><label>Buscar cliente ou CNPJ</label><input id="fat-envio-busca" placeholder="Digite o CNPJ" oninput="fatEnvioBuscarCliente()"><div id="fat-envio-sugestoes" style="font-size:11px"></div></div>
@@ -1708,6 +1753,7 @@ document.addEventListener('DOMContentLoaded',()=>{
           <div class="f"><label>Data de envio</label><input id="fat-envio-data" type="date"></div>
         </div>
         <div id="fat-envio-status" class="st"></div>
+        <div id="fat-envio-atualizacao-status" class="st"></div>
         <div id="fat-restaurar-erros" style="white-space:pre-wrap;color:var(--verm);font-size:12px"></div>
         <div class="fat-kanban" id="fat-kanban">
           <div class="fat-col" data-etapa="pendente"><div class="fat-col-h"><b>Para faturar / Atrasados</b><span class="fat-col-s" id="fat-sum-pendente"></span></div><div class="fat-col-b" id="fat-col-pendente"></div></div>
@@ -1738,6 +1784,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         <div style="padding:12px 0;color:var(--text-muted);font-size:13px">O faturamento avulso criado aqui aparece automaticamente nos blocos de cobrança. O CNPJ é buscado no cadastro.</div>
         <div id="fat-avulso-sugestoes" style="font-size:12px;margin-bottom:8px"></div>
         <div id="fat-avulso-status" class="st"></div>
+        <div id="fat-avulso-empresa-erro" class="st"></div>
           <div class="g4">
             <div class="f"><label>Empresa emissora do boleto</label><select id="fat-avulso-empresa"><option value="">Selecione a empresa emissora</option></select></div>
             <div class="f"><label>Nome *</label><input id="fat-avulso-nome" autocomplete="off" placeholder="Digite para buscar no cadastro" oninput="fatAvulsoBuscar('nome')"></div>
@@ -6057,6 +6104,7 @@ let _sseConn = null;
 let _sseReconnectTimer = null;
 // Funções que cada tipo de evento deve chamar para atualizar o dado na tela
 const _sseHandlers = {
+  faturamento: async () => { fatEnvioAgendar(); },
   ponto: async () => {
     _pontoDiaData = null; // invalida cache do modal
     await loadDash();
@@ -6093,10 +6141,11 @@ function _initSSE() {
     if (fn) { try { await fn(); } catch(e) { console.warn('SSE handler error', tipo, e); } }
   };
 
-  ['ponto','funcionario','cliente','dash'].forEach(ev => {
+  ['ponto','funcionario','cliente','dash','faturamento'].forEach(ev => {
     es.addEventListener(ev, () => _handle(ev));
   });
 
+  es.onopen = () => fatEnvioAgendar();
   es.onerror = () => {
     es.close();
     _sseConn = null;
@@ -6545,6 +6594,10 @@ function setSubAba(pgId,idx){
   itens.forEach((it,i)=>{ it.style.display=(i===alvo)?'':'none'; });
   const botoes=Array.from(pg.querySelectorAll(':scope > .subaba-blocos .subaba-bloco'));
   botoes.forEach((b,i)=>b.classList.toggle('on',i===alvo));
+  if(pgId==='pg-cobrancas'&&pg.classList.contains('on')){
+    if(fatEnvioVisivel())fatEnvioAgendar();
+    else if(!_fatEnvioEmpresasCarregadas)fatEnvioCarregar();
+  }
 }
 
 function ativarSubAbaPagina(targetId){

@@ -11,6 +11,26 @@ import app as app_module
 
 
 class BillingDeliveryTests(unittest.TestCase):
+    def test_billing_changes_emit_refresh_events_only_on_success(self):
+        cases = [
+            ("/api/cobranca/faturamento/1/nf", "POST", 200, True),
+            ("/api/cobranca/faturamento/1", "PUT", 200, True),
+            ("/api/clientes/1/contratos", "POST", 201, True),
+            ("/api/contratos/1", "PUT", 200, True),
+            ("/api/cobranca/faturamento", "GET", 200, False),
+            ("/api/cobranca/faturamento/1", "PUT", 409, False),
+            ("/api/contratos-ps/1/status", "PATCH", 200, False),
+        ]
+        for path, method, status, expected in cases:
+            with self.subTest(path=path, method=method, status=status):
+                with app_module.app.test_request_context(path, method=method):
+                    with patch.object(app_module, "_sse_broadcast") as broadcast:
+                        app_module._sse_after(app_module.Response(status=status))
+                self.assertEqual(
+                    any(call.args[0] == "faturamento" for call in broadcast.call_args_list),
+                    expected,
+                )
+
     def test_smtp_send_text_uses_each_semicolon_separated_recipient(self):
         smtp_client = MagicMock()
         smtp_connection = MagicMock()

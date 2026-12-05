@@ -1,0 +1,131 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+function setup() {
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const script = html.slice(html.indexOf('let _fatEnvioSugestoesTimer=null;'), html.indexOf('async function fatEnvioEditarContrato'));
+  const events = {};
+  const card = { style: { display: '' } };
+  const nodes = {
+    'pg-cobrancas': { classList: { contains: () => true } },
+    'fat-kanban': { closest: () => card, addEventListener: (name, fn) => { events[name] = fn; }, querySelectorAll: () => [] },
+    'fat-envio-comp': { value: '2026-12' },
+    'fat-envio-filtro': { value: '' },
+    'fat-envio-dia-ini': { value: '' },
+    'fat-envio-dia-fim': { value: '' },
+    'fat-envio-atualizacao-status': { textContent: '' },
+    'fat-restaurar-erros': { textContent: '' },
+  };
+  const timers = new Map();
+  let nextTimer = 0;
+  const ctx = vm.createContext({
+    document: { visibilityState: 'visible', getElementById: id => nodes[id] || null },
+    URLSearchParams, Date, Promise, Set, console,
+    setTimeout: fn => { timers.set(++nextTimer, fn); return nextTimer; },
+    clearTimeout: id => timers.delete(id),
+    api: null,
+  });
+  vm.runInContext(script, ctx);
+  vm.runInContext('_fatEnvioEmpresasCarregadas=true; fatKanbanRender=()=>{ renderCount++; };', ctx);
+  ctx.renderCount = 0;
+  return { ctx, nodes, card, events, timers };
+}
+
+test('coalesces requests and applies only the latest filters', async () => {
+  const { ctx, nodes } = setup();
+  const pending = [];
+  ctx.api = url => new Promise(resolve => pending.push({ url, resolve }));
+  const first = ctx.fatEnvioCarregar();
+  await Promise.resolve();
+  nodes['fat-envio-filtro'].value = 'enviado';
+  const second = ctx.fatEnvioCarregar();
+  assert.equal(first, second);
+  pending[0].resolve({ itens: [{ id: 1 }] });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ctx.renderCount, 0);
+  assert.match(pending[1].url, /status=enviado/);
+  pending[1].resolve({ itens: [{ id: 2 }] });
+  await second;
+  assert.equal(ctx.renderCount, 1);
+  assert.equal(vm.runInContext('_fatKanbanItens[0].id', ctx), 2);
+
+  ctx.api = async () => ({ itens: [{ id: 2 }] });
+  await ctx.fatEnvioCarregar();
+  assert.equal(ctx.renderCount, 1);
+});
+
+test('automatic updates run only when visible and report failures separately', async () => {
+  const { ctx, nodes, card, timers } = setup();
+  let requests = 0;
+  ctx.api = async () => { requests++; return { erro: 'Falha de conexão' }; };
+  ctx.document.visibilityState = 'hidden';
+  ctx.fatEnvioAgendar();
+  assert.equal(timers.size, 0);
+  ctx.document.visibilityState = 'visible';
+  card.style.display = 'none';
+  ctx.fatEnvioAgendar();
+  assert.equal(timers.size, 0);
+  card.style.display = '';
+  ctx.fatEnvioAgendar();
+  ctx.fatEnvioAgendar();
+  assert.equal(timers.size, 1);
+  const callback = [...timers.values()][0];
+  timers.clear();
+  callback();
+  await vm.runInContext('_fatEnvioCarregando', ctx);
+  assert.equal(requests, 1);
+  assert.match(nodes['fat-envio-atualizacao-status'].textContent, /Falha de conexão/);
+  assert.equal(nodes['fat-envio-atualizacao-status'].className, 'st er');
+  ctx.api = async () => ({ itens: [] });
+  await ctx.fatEnvioCarregar();
+  assert.equal(nodes['fat-envio-atualizacao-status'].textContent, '');
+  assert.equal(nodes['fat-envio-atualizacao-status'].className, 'st');
+});
+
+test('defers an in-flight update while dragging', async () => {
+  const { ctx, events } = setup();
+  let resolve;
+  ctx.api = () => new Promise(r => { resolve = r; });
+  ctx.fatKanbanInit();
+  const request = ctx.fatEnvioCarregar();
+  await Promise.resolve();
+  events.dragstart({
+    target: { closest: () => ({ draggable: true, dataset: { id: '1' }, classList: { add() {} } }) },
+    dataTransfer: { setData() {} },
+  });
+  resolve({ itens: [{ id: 1 }] });
+  await request;
+  assert.equal(ctx.renderCount, 0);
+  ctx.api = async () => ({ itens: [{ id: 2 }] });
+  events.dragend();
+  await vm.runInContext('_fatEnvioCarregando', ctx);
+  assert.equal(ctx.renderCount, 1);
+  assert.equal(vm.runInContext('_fatKanbanItens[0].id', ctx), 2);
+});
+
+test('billing events from another tab schedule a visible board update', async () => {
+  const { ctx, timers } = setup();
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const sse = html.slice(html.indexOf('let _sseConn = null;'), html.indexOf('function tick(){'));
+  const listeners = {};
+  function EventSource() {
+    this.addEventListener = (name, fn) => { listeners[name] = fn; };
+    this.close = () => {};
+  }
+  ctx.EventSource = EventSource;
+  ctx.window = { EventSource };
+  vm.runInContext(sse, ctx);
+  ctx._initSSE();
+  let requests = 0;
+  ctx.api = async () => { requests++; return { itens: [] }; };
+  listeners.faturamento();
+  assert.equal(timers.size, 1);
+  const callback = [...timers.values()][0];
+  timers.clear();
+  callback();
+  await vm.runInContext('_fatEnvioCarregando', ctx);
+  assert.equal(requests, 1);
+});

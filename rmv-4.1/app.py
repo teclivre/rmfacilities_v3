@@ -38204,6 +38204,17 @@ def _sse_after(response):
             except Exception:
                 pass
             break
+    if (
+        path == "/api/cobranca/faturamento"
+        or path.startswith("/api/cobranca/faturamento/")
+        or path == "/api/clientes"
+        or path.startswith("/api/clientes/")
+        or path.startswith("/api/contratos/")
+    ):
+        try:
+            _sse_broadcast("faturamento", "{}")
+        except Exception:
+            app.logger.exception("Falha ao notificar atualização de faturamento")
     # Invalida cache do dashboard quando dados financeiros/funcionários/clientes mudam
     _dashboard_invalidating = (
         "/api/clientes",
