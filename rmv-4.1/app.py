@@ -2167,7 +2167,7 @@ def api_cobranca_faturamento_enviar(id):
         lista_docs = ", ".join(nomes_docs[:-1]) + " e " + nomes_docs[-1] if len(nomes_docs) > 1 else nomes_docs[0]
 
         corpo = (
-            f"Prezado cliente,\n\n"
+            f"Prezado(a) {(item.cliente_nome or 'cliente').strip()},\n\n"
             f"Segue o faturamento referente à competência {item.competencia}.\n"
             f"Valor bruto: R$ {item.valor:.2f}\n"
             f"Desconto: R$ {item.desconto:.2f}\n"
@@ -2340,15 +2340,50 @@ def faturamento_documentos_publico(token):
         docs.append(("Relatório de medição", "medicao"))
     from html import escape
 
-    links = "".join(
-        f'<li><a href="/faturamento/documentos/{token}/{k}">{n}</a></li>' for n, k in docs
-    )
+    empresa = db.session.get(Empresa, item.empresa_id) if item.empresa_id else None
+    empresa_nome = escape((empresa.nome if empresa else "") or "RM Facilities")
+    valor_liquido = max(0, (item.valor or 0) - (item.desconto or 0))
+    valor_fmt = f"R$ {valor_liquido:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    venc = item.data_prevista or ""
+    if len(venc) == 10:
+        venc = f"{venc[8:10]}/{venc[5:7]}/{venc[0:4]}"
+    comp = item.competencia or ""
+    if len(comp) == 7:
+        comp = f"{comp[5:7]}/{comp[0:4]}"
+    icones = {"boleto": "🧾", "nf": "📄", "medicao": "📊"}
+    cards = "".join(
+        f'<div class="doc"><div class="ic">{icones[k]}</div><div class="nm">{n}</div>'
+        f'<a class="bt" href="/faturamento/documentos/{token}/{k}" target="_blank">Visualizar / baixar</a></div>'
+        for n, k in docs
+    ) or '<p class="vz">Nenhum documento disponível no momento.</p>'
     html = (
-        '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        "<title>Documentos do faturamento</title>"
-        '<body style="font-family:Arial,sans-serif;max-width:520px;margin:40px auto;padding:0 16px">'
-        f"<h2>Faturamento {escape(item.competencia or '')}</h2>"
-        f"<p>{escape(item.cliente_nome or '')}</p><ul>{links}</ul></body>"
+        '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        "<title>Documentos do faturamento</title><style>"
+        "*{box-sizing:border-box}body{margin:0;background:#eef3f9;font-family:'Segoe UI',Arial,sans-serif;color:#1f2d3d}"
+        ".top{background:#1f5a8c;color:#fff;padding:28px 16px;text-align:center;border-bottom:5px solid #f28c28}"
+        ".top h1{margin:0;font-size:20px}.top p{margin:6px 0 0;opacity:.85;font-size:14px}"
+        ".wrap{max-width:560px;margin:-18px auto 40px;padding:0 14px}"
+        ".card{background:#fff;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.08);padding:20px;margin-bottom:16px}"
+        ".cl{font-size:17px;font-weight:600;margin-bottom:12px}"
+        ".row{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #edf0f4;font-size:14px}"
+        ".row span{color:#6b7a8c}.tot{font-size:20px;font-weight:700;color:#1f7a4d}"
+        ".doc{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #edf0f4}"
+        ".doc:first-of-type{border-top:0}.ic{font-size:26px}.nm{flex:1;font-weight:600}"
+        ".bt{background:#1f5a8c;color:#fff;text-decoration:none;padding:9px 14px;border-radius:8px;font-size:13px;white-space:nowrap}"
+        ".bt:hover{background:#174769}.vz{color:#6b7a8c;text-align:center}"
+        ".ft{text-align:center;color:#8896a6;font-size:12px}"
+        "@media(max-width:420px){.doc{flex-wrap:wrap}.bt{width:100%;text-align:center}}"
+        "</style></head><body>"
+        f'<div class="top"><h1>{empresa_nome}</h1><p>Documentos do seu faturamento</p></div>'
+        '<div class="wrap">'
+        f'<div class="card"><div class="cl">{escape(item.cliente_nome or "")}</div>'
+        f'<div class="row"><span>Competência</span><b>{escape(comp)}</b></div>'
+        f'<div class="row"><span>Vencimento</span><b>{escape(venc)}</b></div>'
+        f'<div class="row"><span>Valor a pagar</span><b class="tot">{valor_fmt}</b></div></div>'
+        f'<div class="card"><div class="cl">Seus documentos</div>{cards}</div>'
+        f'<div class="ft">Em caso de dúvidas, responda o e-mail recebido.<br>{empresa_nome}</div>'
+        "</div></body></html>"
     )
     return html
 
