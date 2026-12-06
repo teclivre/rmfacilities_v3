@@ -425,6 +425,7 @@ body.sidebar-collapsed .subnav-lv3{display:none!important}
 .st{border-radius:var(--r);padding:9px 14px;font-size:13px;font-weight:700;margin-bottom:12px;display:none;align-items:center;gap:7px}
 .st.ok{background:var(--verde-cl);color:var(--verde);display:flex}
 .st.er{background:var(--verm-cl);color:var(--verm);display:flex}
+.st.info{background:var(--azul-cc);color:var(--azul);display:flex}
 .dash-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
 @media(max-width:768px){.dash-grid{grid-template-columns:1fr 1fr}}
 .metric{background:linear-gradient(180deg,var(--branco),var(--cinza-cl));border:1px solid var(--borda);border-radius:var(--r2);padding:16px;text-align:center;border-top:3px solid var(--azul);box-shadow:var(--shadow-sm);transition:transform .22s ease,box-shadow .22s ease}

@@ -63,6 +63,15 @@
     <div id="modal-fat-agendado-msg" style="font-size:14px;line-height:1.5;margin-top:12px"></div>
   </div>
 </div>
+<div id="modal-rm-aviso" role="status" aria-live="polite" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:11000;align-items:center;justify-content:center;padding:16px">
+  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:440px;width:100%;padding:24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <strong>Aviso</strong>
+      <button type="button" class="btn b-ci b-sm" onclick="rmFecharAviso()" aria-label="Fechar aviso">×</button>
+    </div>
+    <div id="modal-rm-aviso-msg" style="font-size:14px;line-height:1.5;margin-top:12px;white-space:pre-wrap;max-height:60vh;overflow-y:auto"></div>
+  </div>
+</div>
 <!-- Modal Confirmação Genérica -->
 <div id="modal-rm-confirm" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:3000;align-items:center;justify-content:center;padding:16px">
   <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:420px;width:100%;padding:28px 24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
@@ -204,6 +213,34 @@
 </div>
 <script nonce="{{ g.csp_nonce }}">
 // ── Funções utilitárias de modal (substitutos de prompt/confirm) ──────────────
+let _rmAvisoTimer=null,_rmAvisoAtual='',_rmAvisosPendentes=[];
+function rmMostrarAviso(mensagem){
+  const texto=String(mensagem||'').trim();
+  if(!texto||texto===_rmAvisoAtual||_rmAvisosPendentes.includes(texto))return;
+  _rmAvisosPendentes.push(texto);
+  if(!_rmAvisoAtual)rmProximoAviso();
+}
+function rmProximoAviso(){
+  _rmAvisoAtual=_rmAvisosPendentes.shift()||'';
+  const modal=document.getElementById('modal-rm-aviso');
+  if(!_rmAvisoAtual){modal.style.display='none';return;}
+  document.getElementById('modal-rm-aviso-msg').textContent=_rmAvisoAtual;
+  modal.style.display='flex';
+  _rmAvisoTimer=setTimeout(rmFecharAviso,5000);
+}
+function rmFecharAviso(){
+  clearTimeout(_rmAvisoTimer);
+  _rmAvisoTimer=null;
+  _rmAvisoAtual='';
+  rmProximoAviso();
+}
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&document.getElementById('modal-rm-aviso').style.display==='flex'){
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    rmFecharAviso();
+  }
+});
 function _rmConfirm(titulo, msg, {okLabel='Confirmar', okStyle='background:var(--verm);color:#fff'}={}) {
   return new Promise(resolve => {
     const modal = document.getElementById('modal-rm-confirm');
@@ -513,7 +550,7 @@ async function fatEnvioSelecionarCliente(id){
   document.getElementById('fat-envio-busca').value=c.cnpj||c.nome||'';
   document.getElementById('fat-envio-sugestoes').innerHTML=`Cliente selecionado: <b>${fatEnvioEsc(c.nome)}</b>`;
 }
-function fatEnvioStatus(text,ok=false){const el=document.getElementById('fat-envio-status');if(el){el.textContent=text;el.className='st '+(ok?'ok':'er');}}
+function fatEnvioStatus(text,ok=false){const el=document.getElementById('fat-envio-status');if(el){el.textContent=ok?text:'';el.className='st'+(ok&&text?' ok':'');}if(text&&!ok)rmMostrarAviso(text);}
 let _fatAgendamentoTimer=null;
 function fatFecharAgendamento(){
   clearTimeout(_fatAgendamentoTimer);
@@ -534,7 +571,7 @@ async function fatEnvioCarregarEmpresas(){
   if(_fatEnvioEmpresasCarregadas)return;
   const lista=await api('/api/empresas');
   const erro=document.getElementById('fat-avulso-empresa-erro');
-  if(!Array.isArray(lista)){if(erro){erro.textContent=lista?.erro||'Não foi possível carregar as empresas.';erro.className='st er';}return;}
+  if(!Array.isArray(lista)){const msg=lista?.erro||'Não foi possível carregar as empresas.';if(erro&&erro.textContent!==msg){erro.textContent=msg;rmMostrarAviso(msg);}return;}
   if(erro){erro.textContent='';erro.className='st';}
   _fatEnvioEmpresas=lista;_fatEnvioEmpresasCarregadas=true;
   const sel=document.getElementById('fat-avulso-empresa');
@@ -595,7 +632,7 @@ async function fatEnvioCarregarUmaVez(){
   if(_fatEnvioPendente)return;
   if(_fatKanbanArrastando){_fatEnvioPendente=true;return;}
   const st=document.getElementById('fat-envio-atualizacao-status');
-  if(r?.erro||!Array.isArray(r?.itens)){if(st){st.textContent='Não foi possível atualizar o faturamento: '+(r?.erro||'resposta inesperada do servidor.');st.className='st er';}return;}
+  if(r?.erro||!Array.isArray(r?.itens)){const msg='Não foi possível atualizar o faturamento: '+(r?.erro||'resposta inesperada do servidor.');if(st&&st.textContent!==msg){st.textContent=msg;rmMostrarAviso(msg);}return;}
   if(st){st.textContent='';st.className='st';}
   if(!document.getElementById('fat-kanban'))return;
   const avisos=(r.avisos_reset||[]).join('\n');
@@ -810,7 +847,7 @@ async function fatEnvioEnviar(id){const valor=parseFloat(document.getElementById
 async function fatEnvioCancelar(id){if(!confirm('Cancelar o boleto deste faturamento no Banco Inter?'))return;const motivo=prompt('Motivo do cancelamento','Cancelamento solicitado pelo cliente')||'';if(!motivo)return;const r=await api('/api/cobranca/faturamento/'+id+'/cancelar','POST',{motivo});if(r?.erro){fatEnvioStatus(r.erro);return;}fatEnvioStatus('Boleto cancelado no Banco Inter.',true);fatEnvioCarregar();}
 let _fatDetalheId=0, _fatDetalheMedicaoId=0, _fatDetalheEmpresas=[], _fatDetalheEnviado=false;
 let _fatDetalheSeq=0, _fatDetalheSnapshot=null, _fatDetalheOcupado=0, _fatDetalheFocoAnterior=null;
-function fatDetalheStatus(text,ok=false){for(const id of ['fat-detalhe-status','fat-detalhe-status-acoes']){const el=document.getElementById(id);if(el){el.textContent=text;el.className='st'+(text?(ok?' ok':' er'):'');}}}
+function fatDetalheStatus(text,ok=false){for(const id of ['fat-detalhe-status','fat-detalhe-status-acoes']){const el=document.getElementById(id);if(el){el.textContent=ok?text:'';el.className='st'+(text&&ok?' ok':'');}}if(text&&!ok)rmMostrarAviso(text);}
 async function fatDetalheOperacao(fn){
   _fatDetalheOcupado++;
   const conteudo=document.getElementById('fat-detalhe-conteudo'),fechar=document.getElementById('fat-detalhe-fechar');
@@ -866,7 +903,7 @@ async function fatDetalheCarregar(id){
   const i=r.item||{};
   const avisoEnvio=document.getElementById('fat-detalhe-aviso-envio');
   avisoEnvio.textContent=i.envio_erro||'';
-  avisoEnvio.className='st '+(i.envio_erro?'er':'');
+  avisoEnvio.className='st '+(i.envio_erro?'info':'');
   _fatDetalheEnviado=i.status==='enviado';
   document.querySelectorAll('#pg-faturamento-envio-detalhe input, #pg-faturamento-envio-detalhe select, #pg-faturamento-envio-detalhe textarea').forEach(el=>{el.disabled=_fatDetalheEnviado;});
   document.getElementById('fat-det-bloqueado').style.display=_fatDetalheEnviado?'block':'none';
@@ -955,7 +992,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   if(medicaoId&&/^\d+$/.test(medicaoId)){await _appInitPromise;await abrirMedicao(Number(medicaoId));}
   document.addEventListener('keydown',event=>{
     const modal=document.getElementById('pg-faturamento-envio-detalhe');
-    if(!modal?.classList.contains('on')||document.getElementById('modal-fat-agendado')?.style.display==='flex')return;
+    if(!modal?.classList.contains('on')||document.getElementById('modal-fat-agendado')?.style.display==='flex'||document.getElementById('modal-rm-aviso')?.style.display==='flex')return;
     if(event.key==='Escape'){event.preventDefault();fatDetalheFechar();return;}
     if(event.key==='Tab'){
       const campos=[...modal.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]')].filter(el=>el.offsetParent!==null&&!el.closest('[inert]'));
@@ -1092,7 +1129,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/static/img/pwa-icon.svg">
 <link rel="apple-touch-icon" href="/static/img/pwa-icon.svg">
-<link rel="stylesheet" href="/static/css/main.css?v=config-subabas-1">
+<link rel="stylesheet" href="/static/css/main.css?v=avisos-popup-1">
 <script src="/static/vendor/pdfjs/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
@@ -17362,8 +17399,10 @@ const fmtMes=s=>{if(!s)return'';const ms=['Janeiro','Fevereiro','Março','Abril'
 
 function showSt(id,msg,err){
   const el=document.getElementById(id); if(!el)return;
-  el.textContent=msg; el.className='st '+(err?'er':'ok');
-  clearTimeout(el._t); el._t=setTimeout(()=>{el.className='st';},4500);
+  clearTimeout(el._t);
+  if(err){el.textContent='';el.className='st';rmMostrarAviso(msg);return;}
+  el.textContent=msg; el.className='st ok';
+  el._t=setTimeout(()=>{el.className='st';},4500);
 }
 
 async function cancelarMedicao(id,numero){

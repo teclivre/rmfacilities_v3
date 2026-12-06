@@ -22,19 +22,73 @@ function setup() {
     'modal-fat-agendado-msg': { textContent: '' },
   };
   const timers = new Map();
+  const alerts = [];
   let nextTimer = 0;
   const ctx = vm.createContext({
     document: { visibilityState: 'visible', getElementById: id => nodes[id] || null },
     URLSearchParams, Date, Promise, Set, console,
     setTimeout: fn => { timers.set(++nextTimer, fn); return nextTimer; },
     clearTimeout: id => timers.delete(id),
+    rmMostrarAviso: text => alerts.push(text),
     api: null,
   });
   vm.runInContext(script, ctx);
   vm.runInContext('_fatEnvioEmpresasCarregadas=true; fatKanbanRender=()=>{ renderCount++; };', ctx);
   ctx.renderCount = 0;
-  return { ctx, nodes, card, events, timers };
+  return { ctx, nodes, card, events, timers, alerts };
 }
+
+test('system alerts display safely for five seconds and queue distinct messages', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const script = html.slice(html.indexOf('let _rmAvisoTimer='), html.indexOf('function _rmConfirm('));
+  const nodes = {
+    'modal-rm-aviso': { style: { display: 'none' } },
+    'modal-rm-aviso-msg': { textContent: '' },
+  };
+  const timers = new Map();
+  const listeners = {};
+  let nextTimer = 0;
+  const ctx = vm.createContext({
+    document: { getElementById: id => nodes[id], addEventListener: (name, fn) => { listeners[name] = fn; } },
+    setTimeout: (fn, delay) => { timers.set(++nextTimer, { fn, delay }); return nextTimer; },
+    clearTimeout: id => timers.delete(id),
+  });
+  vm.runInContext(script, ctx);
+  ctx.rmMostrarAviso('<Aviso 1>');
+  ctx.rmMostrarAviso('<Aviso 1>');
+  ctx.rmMostrarAviso('Aviso 2');
+  assert.equal(nodes['modal-rm-aviso'].style.display, 'flex');
+  assert.equal(nodes['modal-rm-aviso-msg'].textContent, '<Aviso 1>');
+  assert.equal(timers.size, 1);
+  assert.equal([...timers.values()][0].delay, 5000);
+  [...timers.values()][0].fn();
+  assert.equal(nodes['modal-rm-aviso-msg'].textContent, 'Aviso 2');
+  assert.equal([...timers.values()][0].delay, 5000);
+  [...timers.values()][0].fn();
+  assert.equal(nodes['modal-rm-aviso'].style.display, 'none');
+  assert.equal(timers.size, 0);
+  ctx.rmMostrarAviso('Fechar');
+  let prevented = false;
+  listeners.keydown({ key: 'Escape', preventDefault: () => { prevented = true; }, stopImmediatePropagation() {} });
+  assert.equal(prevented, true);
+  assert.equal(nodes['modal-rm-aviso'].style.display, 'none');
+  assert.equal(timers.size, 0);
+});
+
+test('shared status errors use popups while success remains inline', () => {
+  const { ctx, alerts } = setup();
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const script = html.slice(html.indexOf('function showSt('), html.indexOf('async function cancelarMedicao('));
+  const node = {};
+  ctx.document.getElementById = () => node;
+  vm.runInContext(script, ctx);
+  ctx.showSt('st-cli', 'Problema', true);
+  assert.deepEqual(alerts, ['Problema']);
+  assert.equal(node.className, 'st');
+  ctx.showSt('st-cli', 'Salvo', false);
+  assert.equal(node.className, 'st ok');
+  assert.equal(node.textContent, 'Salvo');
+});
 
 test('coalesces requests and applies only the latest filters', async () => {
   const { ctx, nodes } = setup();
@@ -60,7 +114,7 @@ test('coalesces requests and applies only the latest filters', async () => {
 });
 
 test('automatic updates run only when visible and report failures separately', async () => {
-  const { ctx, nodes, card, timers } = setup();
+  const { ctx, nodes, card, timers, alerts } = setup();
   let requests = 0;
   ctx.api = async () => { requests++; return { erro: 'Falha de conexão' }; };
   ctx.document.visibilityState = 'hidden';
@@ -80,7 +134,9 @@ test('automatic updates run only when visible and report failures separately', a
   await vm.runInContext('_fatEnvioCarregando', ctx);
   assert.equal(requests, 1);
   assert.match(nodes['fat-envio-atualizacao-status'].textContent, /Falha de conexão/);
-  assert.equal(nodes['fat-envio-atualizacao-status'].className, 'st er');
+  assert.deepEqual(alerts, ['Não foi possível atualizar o faturamento: Falha de conexão']);
+  await ctx.fatEnvioCarregar();
+  assert.equal(alerts.length, 1);
   ctx.api = async () => ({ itens: [] });
   await ctx.fatEnvioCarregar();
   assert.equal(nodes['fat-envio-atualizacao-status'].textContent, '');
@@ -132,8 +188,8 @@ test('billing events from another tab schedule a visible board update', async ()
   assert.equal(requests, 1);
 });
 
-test('billing and detail errors are visible', () => {
-  const { ctx } = setup();
+test('billing and detail errors use popups instead of red banners', () => {
+  const { ctx, alerts } = setup();
   const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
   const detailStatus = html.slice(html.indexOf('function fatDetalheStatus('), html.indexOf('function fatDetalheAtualizarLiquido('));
   const nodes = {
@@ -143,9 +199,19 @@ test('billing and detail errors are visible', () => {
   vm.runInContext(detailStatus, ctx);
   ctx.fatEnvioStatus('Falha');
   ctx.fatDetalheStatus('Falha');
-  assert.equal(nodes['fat-envio-status'].className, 'st er');
-  assert.equal(nodes['fat-detalhe-status'].className, 'st er');
-  assert.equal(nodes['fat-detalhe-status-acoes'].className, 'st er');
+  assert.equal(nodes['fat-envio-status'].className, 'st');
+  assert.equal(nodes['fat-detalhe-status'].className, 'st');
+  assert.equal(nodes['fat-detalhe-status-acoes'].className, 'st');
+  assert.deepEqual(alerts, ['Falha', 'Falha']);
+});
+
+test('moving to an automatic billing column shows its explanation as a popup', async () => {
+  const { ctx, alerts, nodes } = setup();
+  nodes['fat-envio-status'] = {};
+  vm.runInContext("_fatKanbanItens=[{id:1,status:'pendente'}]", ctx);
+  await ctx.fatKanbanMover(1, 'hoje');
+  assert.match(alerts[0], /são preenchidas automaticamente/);
+  assert.equal(nodes['fat-envio-status'].className, 'st');
 });
 
 test('billing board and detail show persisted partial delivery warnings', async () => {

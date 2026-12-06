@@ -448,6 +448,8 @@ class BillingDeliveryTests(unittest.TestCase):
             destinatarios,
             ["financeiro@example.com", "gestor@example.com"],
         )
+        msg = email.message_from_string(smtp_client.sendmail.call_args.args[2])
+        self.assertIsNone(msg.get("Reply-To"))
 
     def test_smtp_sends_html_and_plain_alternatives_with_attachment(self):
         smtp_client = MagicMock()
@@ -468,8 +470,12 @@ class BillingDeliveryTests(unittest.TestCase):
                 app_module.smtp_send_text(
                     "cliente@example.com", "Faturamento", "Texto",
                     anexos=[{"path": path, "name": "nota.pdf"}], corpo_html="<p>HTML</p>",
+                    reply_to="faturamento@rmfacilities.com.br",
                 )
         msg = email.message_from_string(smtp_client.sendmail.call_args.args[2])
+        self.assertEqual(msg["Reply-To"], "faturamento@rmfacilities.com.br")
+        self.assertEqual(email.utils.parseaddr(msg["From"])[1], "billing@example.com")
+        self.assertEqual(smtp_client.sendmail.call_args.args[0], "billing@example.com")
         parts = msg.get_payload()
         self.assertEqual(msg.get_content_type(), "multipart/mixed")
         self.assertEqual(parts[0].get_content_type(), "multipart/alternative")
@@ -1927,6 +1933,7 @@ class BillingDeliveryTests(unittest.TestCase):
                 whatsapp.assert_not_called()
                 whatsapp_media.assert_not_called()
                 self.assertIn("Prezado(a) <strong>Cliente</strong>", smtp.call_args.kwargs["corpo_html"])
+                self.assertEqual(smtp.call_args.kwargs["reply_to"], "faturamento@rmfacilities.com.br")
                 self.assertEqual(pdf.call_args.args[0]["svcs"][0]["desc"], "Revisado")
                 self.assertEqual(pdf.call_args.args[0]["nf_valor_pagamento"], 75)
                 self.assertEqual(inter.call_count, 3 if automatic else 0)

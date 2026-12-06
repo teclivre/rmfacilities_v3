@@ -3407,6 +3407,7 @@ def api_cobranca_faturamento_enviar(id):
                     corpo,
                     anexos=anexos,
                     corpo_html=corpo_html,
+                    reply_to="faturamento@rmfacilities.com.br",
                 )
                 enviado_email = True
                 if recusados:
@@ -7452,7 +7453,7 @@ def _smtp_exec_with_retry(send_fn, attempts=3):
     raise last_exc  # type: ignore[misc]
 
 
-def smtp_send_text(dest, assunto, corpo, anexos=None, corpo_html=None):
+def smtp_send_text(dest, assunto, corpo, anexos=None, corpo_html=None, reply_to=None):
     cfg = smtp_cfg()
     if not cfg["host"] or not cfg["user"]:
         raise ValueError("SMTP nao configurado")
@@ -7464,6 +7465,8 @@ def smtp_send_text(dest, assunto, corpo, anexos=None, corpo_html=None):
     msg["From"] = sender["header_from"]
     msg["To"] = ", ".join(recipients)
     msg["Subject"] = assunto
+    if reply_to:
+        msg["Reply-To"] = reply_to
     if corpo_html is not None:
         alternative = MIMEMultipart("alternative")
         alternative.attach(MIMEText(corpo or "", "plain", "utf-8"))
