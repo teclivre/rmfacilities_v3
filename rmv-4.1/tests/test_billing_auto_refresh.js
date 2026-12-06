@@ -18,6 +18,8 @@ function setup() {
     'fat-envio-dia-fim': { value: '' },
     'fat-envio-atualizacao-status': { textContent: '' },
     'fat-restaurar-erros': { textContent: '' },
+    'modal-fat-agendado': { style: { display: 'none' } },
+    'modal-fat-agendado-msg': { textContent: '' },
   };
   const timers = new Map();
   let nextTimer = 0;
@@ -146,9 +148,11 @@ test('billing and detail errors are visible', () => {
   assert.equal(nodes['fat-detalhe-status-acoes'].className, 'st er');
 });
 
-test('a pending Inter PDF is reported as queued and not reported as sent', async () => {
-  const { ctx } = setup();
+test('a pending Inter PDF opens a five-second popup instead of a red status', async () => {
+  const { ctx, nodes } = setup();
   const messages = [];
+  let callback, delay;
+  ctx.setTimeout = (fn, ms) => { callback = fn; delay = ms; return 1; };
   ctx.confirm = () => true;
   ctx.api = async () => ({ processando_inter: true, envio_automatico: true, mensagem: 'Envio automático agendado' });
   ctx.captureStatus = (text, ok) => messages.push([text, ok]);
@@ -158,8 +162,68 @@ test('a pending Inter PDF is reported as queued and not reported as sent', async
     fatEnvioCarregar=async()=>{};
   `, ctx);
   await ctx.fatKanbanMover(1, 'enviar');
-  assert.equal(messages.at(-1)[0], 'Envio automático agendado');
-  assert.notEqual(messages.at(-1)[1], true);
+  assert.equal(nodes['modal-fat-agendado'].style.display, 'flex');
+  assert.equal(nodes['modal-fat-agendado-msg'].textContent, 'Envio automático agendado');
+  assert.equal(delay, 5000);
+  assert.ok(messages.every(([text]) => text !== 'Envio automático agendado'));
+  callback();
+  assert.equal(nodes['modal-fat-agendado'].style.display, 'none');
+});
+
+test('a new scheduled message replaces the popup and restarts its timer', () => {
+  const { ctx, nodes, timers } = setup();
+  nodes['fat-envio-status'] = { textContent: 'Enviando...', className: 'st ok' };
+  ctx.fatMostrarAgendamento('Primeiro');
+  assert.equal(nodes['fat-envio-status'].textContent, '');
+  assert.equal(nodes['fat-envio-status'].className, 'st');
+  assert.equal(timers.size, 1);
+  ctx.fatMostrarAgendamento('Segundo');
+  assert.equal(timers.size, 1);
+  assert.equal(nodes['modal-fat-agendado-msg'].textContent, 'Segundo');
+  ctx.fatFecharAgendamento();
+  assert.equal(timers.size, 0);
+  assert.equal(nodes['modal-fat-agendado'].style.display, 'none');
+});
+
+test('billing detail shows the scheduled popup but keeps errors visible', async () => {
+  const { ctx } = setup();
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const script = html.slice(html.indexOf('async function fatDetalheEnviar()'), html.indexOf('async function fatDetalheCancelar()'));
+  const button = { disabled: false };
+  const statuses = [], popups = [];
+  ctx.document.getElementById = id => id === 'fat-det-enviar' ? button : null;
+  ctx.fatDetalheSalvar = async () => true;
+  ctx.fatDetalheCarregar = async () => {};
+  ctx.fatEnvioCarregar = async () => {};
+  ctx.fatDetalheStatus = msg => statuses.push(msg);
+  ctx.fatMostrarAgendamento = msg => popups.push(msg);
+  vm.runInContext('let _fatDetalheId=1;', ctx);
+  vm.runInContext(script, ctx);
+  ctx.fatEnviarProcesso = async () => ({ processando_inter: true, mensagem: 'Agendado' });
+  await ctx.fatDetalheEnviar();
+  assert.deepEqual(popups, ['Agendado']);
+  assert.deepEqual(statuses, []);
+  ctx.fatEnviarProcesso = async () => ({ erro: 'Falha ao enviar' });
+  await ctx.fatDetalheEnviar();
+  assert.deepEqual(statuses, ['Falha ao enviar']);
+  assert.deepEqual(popups, ['Agendado']);
+  assert.equal(button.disabled, false);
+});
+
+test('billing quick send shows the popup for scheduled jobs', async () => {
+  const { ctx } = setup();
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const script = html.slice(html.indexOf('async function fatEnvioEnviar('), html.indexOf('async function fatEnvioCancelar('));
+  const popups = [], statuses = [];
+  ctx.document.getElementById = () => null;
+  ctx.fatEnvioCarregar = async () => {};
+  ctx.fatEnvioStatus = msg => statuses.push(msg);
+  ctx.fatMostrarAgendamento = msg => popups.push(msg);
+  ctx.fatEnviarProcesso = async () => ({ processando_inter: true, mensagem: 'Agendado' });
+  vm.runInContext(script, ctx);
+  await ctx.fatEnvioEnviar(1);
+  assert.deepEqual(popups, ['Agendado']);
+  assert.deepEqual(statuses, []);
 });
 
 test('billing request is submitted once because retries run on the server', async () => {

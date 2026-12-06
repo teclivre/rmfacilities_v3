@@ -828,7 +828,7 @@ class BillingDeliveryTests(unittest.TestCase):
             cidade="", estado="", cep="",
         )
         contrato = SimpleNamespace(emails_faturamento=("x" * 51) + "@example.com")
-        medicao = SimpleNamespace(numero="120/2026")
+        medicao = SimpleNamespace(numero="120/2026", servicos='[{"vtot":100}]', desconto=0)
         lookup = {
             app_module.Cliente: cliente, app_module.Contrato: contrato,
             app_module.Medicao: medicao,
@@ -1634,7 +1634,7 @@ class BillingDeliveryTests(unittest.TestCase):
                     cliente_cidade="São Paulo", cliente_estado="SP", cliente_cep="01001000",
                     competencia="2026-12", data_prevista="2026-12-10", valor=100,
                     desconto=10, status="pendente", nf_caminho="nota.pdf", empresa_id=7,
-                    nf_valor=90,
+                    nf_valor=75,
                     boleto_caminho="" if automatic else "boleto.pdf",
                     descricao_servico="Descrição original", observacoes="Mensagem",
                 )
@@ -1697,9 +1697,11 @@ class BillingDeliveryTests(unittest.TestCase):
                 whatsapp_media.assert_not_called()
                 self.assertIn("Prezado(a) <strong>Cliente</strong>", smtp.call_args.kwargs["corpo_html"])
                 self.assertEqual(pdf.call_args.args[0]["svcs"][0]["desc"], "Revisado")
+                self.assertEqual(pdf.call_args.args[0]["nf_valor_pagamento"], 75)
                 self.assertEqual(inter.call_count, 3 if automatic else 0)
                 if automatic:
                     self.assertEqual(inter.call_args_list[0].args[2]["numDiasAgenda"], 60)
+                    self.assertEqual(inter.call_args_list[0].args[2]["valorNominal"], 75)
                     self.assertEqual(inter.call_args_list[0].args[2]["multa"], {"codigo": "PERCENTUAL", "taxa": 4})
                     self.assertEqual(inter.call_args_list[0].args[2]["mora"], {"codigo": "TAXAMENSAL", "taxa": 2})
                     self.assertEqual(inter.call_args_list[0].kwargs["empresa_id"], 7)
@@ -1789,6 +1791,107 @@ class BillingDeliveryTests(unittest.TestCase):
         self.assertEqual(app_module._fat_valor_boleto(item), 1000.0)
         item.nf_caminho, item.nf_valor = "x.pdf", 870.5
         self.assertEqual(app_module._fat_valor_boleto(item), 870.5)
+
+    def test_boleto_uses_reviewed_measurement_net_and_requires_invoice_net(self):
+        medicao = app_module.Medicao(
+            servicos='[{"vtot":120},{"vtot":30}]', desconto=20,
+        )
+        item = app_module.FaturamentoEnvio(valor=100, desconto=10, nf_caminho="")
+        self.assertEqual(app_module._fat_valor_boleto(item, medicao), 130)
+        item.nf_caminho = "nota.pdf"
+        item.nf_valor = 90
+        self.assertEqual(app_module._fat_valor_boleto(item, medicao), 90)
+        item.nf_valor = 0
+        with self.assertRaisesRegex(ValueError, "líquido da nota fiscal"):
+            app_module._fat_valor_boleto(item, medicao)
+
+    def test_inter_emission_uses_measurement_net_when_no_invoice(self):
+        item = app_module.FaturamentoEnvio(
+            id=1, medicao_id=10, cliente_nome="Cliente", cliente_cnpj="12345678000195",
+            cliente_email="teste@example.com", data_prevista="2026-12-10",
+            valor=100, desconto=10, status="pendente",
+        )
+        medicao = app_module.Medicao(
+            id=10, numero="123", cliente_cnpj=item.cliente_cnpj,
+            dt_vencimento=item.data_prevista, desconto=20,
+            servicos='[{"desc":"Serviço revisto","vtot":150}]',
+        )
+        with (
+            app_module.app.test_request_context(json={}),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+            patch.object(app_module.db.session, "get", return_value=medicao),
+            patch.object(app_module.db.session, "commit"),
+            patch.object(app_module, "_inter_config_for_empresa", return_value={
+                "client_id": "a", "client_secret": "b", "cert_arquivo": "c", "conta": "d",
+            }),
+            patch.object(app_module, "_faturamento_inter_pagador", return_value={}),
+            patch.object(app_module, "_inter_request", return_value={"codigoSolicitacao": "codigo-1"}) as inter,
+        ):
+            app_module.request.environ["faturamento_inter_background_worker"] = True
+            response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+        self.assertEqual(status, 202, response.get_json())
+        self.assertEqual(inter.call_args.args[2]["valorNominal"], 130)
+
+    def test_changing_billing_values_updates_measurement_without_losing_services(self):
+        item = app_module.FaturamentoEnvio(
+            id=1, medicao_id=10, valor=100, desconto=10, nf_valor=80,
+            nf_caminho="nota.pdf", status="pendente",
+        )
+        medicao = app_module.Medicao(
+            id=10, numero="123", valor_bruto=100, desconto=10,
+            servicos='[{"desc":"Serviço revisado","vtot":60},{"desc":"Outro","vtot":40}]',
+        )
+        with (
+            app_module.app.test_request_context(json={"valor": 80, "desconto": 5, "nf_valor": 70}),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+            patch.object(app_module.db.session, "get", return_value=medicao),
+            patch.object(app_module.db.session, "commit"),
+            patch.object(app_module, "_build_pdf", return_value=app_module.app.response_class(b"%PDF-")) as pdf,
+        ):
+            response = app_module.api_cobranca_faturamento_editar.__wrapped__(1)
+            self.assertTrue(response.get_json()["ok"])
+            app_module._fat_pdf_medicao(medicao, item)
+        self.assertEqual(item.medicao_id, 10)
+        self.assertEqual(_services := json.loads(medicao.servicos), [
+            {"desc": "Serviço revisado", "vtot": 60},
+            {"desc": "Outro", "vtot": 40},
+            {"desc": "Ajuste de valor do faturamento", "unid": "un", "qtd": 1, "vun": -20, "vtot": -20},
+        ])
+        self.assertEqual(app_module._fat_total_medicao(medicao), 75)
+        self.assertEqual(pdf.call_args.args[0]["nf_valor_pagamento"], 70)
+        self.assertEqual(pdf.call_args.args[0]["svcs"], _services)
+
+    def test_signed_measurement_and_registered_charge_block_value_changes(self):
+        item = app_module.FaturamentoEnvio(id=1, medicao_id=10, valor=100, desconto=0, nf_valor=80)
+        medicao = app_module.Medicao(id=10, assinatura_status="assinado", servicos='[{"vtot":100}]')
+        with (
+            app_module.app.test_request_context(json={"valor": 120}),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+            patch.object(app_module.db.session, "get", return_value=medicao),
+        ):
+            response, status = app_module.api_cobranca_faturamento_editar.__wrapped__(1)
+        self.assertEqual(status, 409)
+        self.assertIn("assinatura", response.get_json()["erro"])
+        self.assertEqual(item.valor, 100)
+        self.assertEqual(json.loads(medicao.servicos), [{"vtot": 100}])
+
+    def test_measurement_pdf_shows_separate_invoice_net(self):
+        from pypdf import PdfReader
+
+        medicao = app_module.Medicao(
+            numero="123", tipo="Fatura de Serviços", cliente_nome="Cliente",
+            cliente_cnpj="", cliente_end="", cliente_resp="", empresa_nome="Empresa",
+            mes_ref="2026-12", dt_emissao="2026-12-01", dt_vencimento="2026-12-10",
+            servicos='[{"desc":"Serviço","unid":"un","qtd":1,"vun":80,"vtot":80}]',
+            desconto=5, observacoes="", criado_por="",
+        )
+        item = app_module.FaturamentoEnvio(nf_caminho="nota.pdf", nf_valor=70)
+        with app_module.app.test_request_context(), patch.object(app_module, "_fat_boleto_dados", return_value=None):
+            pdf = b"".join(app_module._fat_pdf_medicao(medicao, item).response)
+        text = "\n".join(page.extract_text() for page in PdfReader(BytesIO(pdf)).pages)
+        self.assertIn("75,00", text)
+        self.assertIn("70,00", text)
+        self.assertIn("nota fiscal para pagamento", text)
 
     def test_extracts_nfse_access_key_and_net_value_from_pdf_text(self):
         chave = "1234567890" * 5

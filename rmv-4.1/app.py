@@ -1199,6 +1199,15 @@ def api_medicao_detalhe(id):
         return jsonify({"ok": True})
     if request.method == "PUT":
         d = request.json or {}
+        if any(campo in d for campo in ("servicos", "valor_bruto", "desconto")):
+            faturamentos = FaturamentoEnvio.query.filter_by(medicao_id=id).all()
+            if any(
+                (fat.inter_codigo and fat.inter_status != "CANCELADO")
+                or fat.status == "processando" or fat.inter_retry_at
+                or (fat.inter_retry_lock_until and fat.inter_retry_lock_until > utcnow())
+                for fat in faturamentos
+            ):
+                return jsonify({"erro": "Cancele o boleto ou aguarde o processamento antes de alterar os valores da medição."}), 409
         for campo in [
             "numero",
             "tipo",
@@ -1483,11 +1492,67 @@ def _fat_venc(item):
     return item.data_vencimento or item.data_prevista
 
 
-def _fat_valor_boleto(item):
-    liquido = round(max(0, (item.valor or 0) - (item.desconto or 0)), 2)
-    if item.nf_caminho and (item.nf_valor or 0) > 0:
+def _fat_total_medicao(medicao):
+    try:
+        servicos = json.loads(medicao.servicos or "[]")
+        if not isinstance(servicos, list):
+            raise ValueError("Serviços inválidos")
+        total = sum(float(s.get("vtot", 0) or 0) for s in servicos) - float(medicao.desconto or 0)
+        if not math.isfinite(total):
+            raise ValueError("Valor inválido")
+        return round(max(0, total), 2)
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("Não foi possível calcular o valor da medição. Revise e salve a medição.")
+
+
+def _fat_valor_boleto(item, medicao=None):
+    if item.nf_caminho:
+        if not (item.nf_valor or 0) > 0 or not math.isfinite(item.nf_valor):
+            raise ValueError("Informe o valor líquido da nota fiscal antes de emitir o boleto.")
         return round(float(item.nf_valor), 2)
-    return liquido
+    if medicao is None and getattr(item, "medicao_id", None):
+        medicao = db.session.get(Medicao, item.medicao_id)
+        if not medicao:
+            raise ValueError("Medição vinculada não encontrada.")
+    if medicao is not None:
+        return _fat_total_medicao(medicao)
+    return round(max(0, (item.valor or 0) - (item.desconto or 0)), 2)
+
+
+def _fat_atualizar_valores(item, valor, desconto, nf_valor):
+    if not all(math.isfinite(v or 0) for v in (valor, desconto, nf_valor)):
+        raise ValueError("Valor ou desconto inválido.")
+    valor_alterado = valor != item.valor
+    desconto_alterado = desconto != item.desconto
+    nf_alterado = (nf_valor or 0) != (item.nf_valor or 0)
+    if not (valor_alterado or desconto_alterado or nf_alterado):
+        return
+    if item.inter_codigo and item.inter_status != "CANCELADO":
+        raise ValueError("O boleto já foi registrado no Inter. Cancele-o antes de alterar os valores.")
+    medicao = db.session.get(Medicao, item.medicao_id) if item.medicao_id else None
+    if item.medicao_id and not medicao:
+        raise ValueError("Medição vinculada não encontrada.")
+    if medicao and (medicao.assinatura_status or "").lower() in ("assinado", "pendente"):
+        raise ValueError("A medição possui assinatura concluída ou pendente. Não é possível alterar seus valores.")
+    if medicao and valor_alterado:
+        try:
+            servicos = json.loads(medicao.servicos or "[]")
+            if not isinstance(servicos, list):
+                raise ValueError("Serviços inválidos")
+            total = sum(float(s.get("vtot", 0) or 0) for s in servicos)
+            if not math.isfinite(total):
+                raise ValueError("Valor inválido")
+        except (ValueError, TypeError, AttributeError):
+            raise ValueError("Não foi possível calcular o valor da medição. Revise e salve a medição.")
+        diferenca = round(valor - total, 2)
+        if diferenca:
+            servicos.append({"desc": "Ajuste de valor do faturamento", "unid": "un",
+                             "qtd": 1, "vun": diferenca, "vtot": diferenca})
+        medicao.servicos = json.dumps(servicos, ensure_ascii=False)
+        medicao.valor_bruto = valor
+    if medicao and desconto_alterado:
+        medicao.desconto = desconto
+    item.valor, item.desconto, item.nf_valor = valor, desconto, nf_valor
 
 
 def _faturamento_emails_destino(cliente, contrato=None):
@@ -2384,8 +2449,11 @@ def _inter_verificar_cobranca(item, cfg):
         apontar("conta", "Use somente números, incluindo o dígito, sem zeros à esquerda.")
     if medicao and not str(medicao.numero or "")[:15]:
         apontar("seuNumero", "Número da medição ausente.")
-    if not 2.5 <= _fat_valor_boleto(item) <= 99999999.99:
-        apontar("valorNominal", "O valor deve estar entre R$ 2,50 e R$ 99.999.999,99.")
+    try:
+        if not 2.5 <= _fat_valor_boleto(item, medicao) <= 99999999.99:
+            apontar("valorNominal", "O valor deve estar entre R$ 2,50 e R$ 99.999.999,99.")
+    except ValueError as ex:
+        apontar("valorNominal", str(ex))
     try:
         vencimento = date.fromisoformat(_fat_venc(item) or "")
     except (TypeError, ValueError):
@@ -2543,6 +2611,13 @@ def api_cobranca_faturamento_nf(id):
     item = db.get_or_404(FaturamentoEnvio, id)
     if item.inter_codigo and item.inter_status != "CANCELADO":
         return jsonify({"erro": "Cancele o boleto no Banco Inter antes de substituir a nota fiscal."}), 409
+    medicao = db.session.get(Medicao, item.medicao_id) if item.medicao_id else None
+    if medicao and (medicao.assinatura_status or "").lower() in ("assinado", "pendente"):
+        return jsonify({"erro": "A medição possui assinatura concluída ou pendente. Não é possível substituir a nota fiscal."}), 409
+    if item.status == "processando" or item.inter_retry_at or (
+        item.inter_retry_lock_until and item.inter_retry_lock_until > utcnow()
+    ):
+        return jsonify({"erro": "Aguarde a conclusão do processamento antes de substituir a nota fiscal."}), 409
     fs = request.files.get("arquivo")
     if not fs:
         return jsonify({"erro": "Arquivo da NF não enviado."}), 400
@@ -2793,6 +2868,8 @@ def _fat_pdf_medicao(medicao, item=None):
     boleto = _fat_boleto_dados(item)
     if boleto is not None:
         payload["boleto_info"] = boleto
+    if item and item.nf_caminho and (item.nf_valor or 0) > 0:
+        payload["nf_valor_pagamento"] = item.nf_valor
     return _build_pdf(payload)
 
 
@@ -2861,8 +2938,6 @@ def _faturamento_obter_medicao(item, cliente):
 @lr
 def api_cobranca_faturamento_medicao(id):
     item = db.get_or_404(FaturamentoEnvio, id)
-    if round(max(0, (item.valor or 0) - (item.desconto or 0)), 2) < 2.5:
-        return jsonify({"erro": "O valor deve ser igual ou superior a R$ 2,50."}), 400
     if not item.data_prevista:
         return jsonify({"erro": "Informe a data de vencimento."}), 400
     cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
@@ -2988,12 +3063,14 @@ def api_cobranca_faturamento_enviar(id):
         }), 202
     d = request.json or {}
     try:
-        if d.get("valor") is not None:
-            item.valor = max(0, float(d.get("valor") or 0))
-        if d.get("desconto") is not None:
-            item.desconto = max(0, float(d.get("desconto") or 0))
+        novo_valor = max(0, float(d.get("valor") or 0)) if d.get("valor") is not None else item.valor
+        novo_desconto = max(0, float(d.get("desconto") or 0)) if d.get("desconto") is not None else item.desconto
     except (TypeError, ValueError):
         return jsonify({"erro": "Valor ou desconto inválido."}), 400
+    try:
+        _fat_atualizar_valores(item, novo_valor, novo_desconto, item.nf_valor)
+    except ValueError as ex:
+        return jsonify({"erro": str(ex)}), 409
     for campo in ("cliente_email", "cliente_telefone", "observacoes"):
         if campo in d:
             setattr(item, campo, (d.get(campo) or "").strip())
@@ -3003,9 +3080,6 @@ def api_cobranca_faturamento_enviar(id):
             or "Serviços conforme contrato"
         )
 
-    valor_liquido = round(max(0, item.valor - item.desconto), 2)
-    if valor_liquido < 2.5:
-        return jsonify({"erro": "O valor deve ser igual ou superior a R$ 2,50."}), 400
     if not item.data_prevista:
         return jsonify({"erro": "Informe a data de faturamento."}), 400
     cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
@@ -3020,36 +3094,28 @@ def api_cobranca_faturamento_enviar(id):
         _faturamento_recuperar_valor_nf(item, metadata)
         if not (item.nf_valor or 0):
             return jsonify({"erro": "Informe o valor líquido da nota fiscal antes de enviar o faturamento."}), 400
-    valor_boleto = _fat_valor_boleto(item)
     try:
         medicao = _faturamento_obter_medicao(item, cliente)
+        _fat_total_medicao(medicao)
+        valor_boleto = _fat_valor_boleto(item, medicao)
     except ValueError as ex:
-        return jsonify({"erro": str(ex)}), 409
+        return jsonify({"erro": str(ex)}), 400
+    if not 2.5 <= valor_boleto <= 99999999.99:
+        return jsonify({"erro": "O valor do boleto deve estar entre R$ 2,50 e R$ 99.999.999,99."}), 400
     if medicao.dt_vencimento != _fat_venc(item):
         medicao.dt_vencimento = _fat_venc(item)
     item.status = "processando"
     db.session.commit()
 
-    try:
-        servicos = json.loads(medicao.servicos or "[]")
-        total_medicao = round(
-            max(0, sum(float(s.get("vtot", 0) or 0) for s in servicos) - float(medicao.desconto or 0)),
-            2,
-        )
-    except (ValueError, TypeError, AttributeError):
-        item.status = "pendente"
-        db.session.commit()
-        return jsonify({"erro": "Não foi possível calcular o valor da medição. Revise e salve a medição."}), 400
     empresa_id = item.empresa_id or (cliente.empresa_id if cliente else None)
     if (
-        abs(total_medicao - valor_liquido) > 0.01
-        or only_digits(medicao.cliente_cnpj or "") != only_digits(item.cliente_cnpj or "")
+        only_digits(medicao.cliente_cnpj or "") != only_digits(item.cliente_cnpj or "")
         or medicao.empresa_id != empresa_id
     ):
         item.status = "pendente"
         db.session.commit()
         return jsonify({
-            "erro": "Os dados da medição não coincidem com o faturamento. Confira valor, vencimento, CPF/CNPJ e empresa na medição e no faturamento antes de enviar.",
+            "erro": "Os dados da medição não coincidem com o faturamento. Confira CPF/CNPJ e empresa na medição e no faturamento antes de enviar.",
             "medicao_id": medicao.id,
             "medicao_numero": medicao.numero,
         }), 400
@@ -3657,7 +3723,10 @@ def faturamento_documentos_publico(token):
 
     empresa = db.session.get(Empresa, item.empresa_id) if item.empresa_id else None
     empresa_nome = escape((empresa.nome if empresa else "") or "RM Facilities")
-    valor_liquido = _fat_valor_boleto(item)
+    try:
+        valor_liquido = _fat_valor_boleto(item)
+    except ValueError:
+        return "O valor para pagamento ainda não está disponível.", 409
     valor_fmt = f"R$ {valor_liquido:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
     venc = _fat_venc(item) or ""
     if len(venc) == 10:
@@ -3794,7 +3863,18 @@ def api_cobranca_faturamento_editar(id):
             or ("data_vencimento" in d and (d["data_vencimento"] or item.data_prevista) != _fat_venc(item))
         ):
             return jsonify({"erro": "O boleto já foi registrado no Inter. Cancele-o antes de alterar valor, vencimento, CPF/CNPJ ou empresa."}), 409
-    desconto_alterado = novo_desconto != item.desconto
+    valores_alterados = (
+        novo_valor != item.valor or novo_desconto != item.desconto
+        or (novo_nf_valor or 0) != (item.nf_valor or 0)
+    )
+    if valores_alterados and (item.status == "processando" or item.inter_retry_at or (
+        item.inter_retry_lock_until and item.inter_retry_lock_until > utcnow()
+    )):
+        return jsonify({"erro": "Aguarde a conclusão do processamento antes de alterar os valores."}), 409
+    try:
+        _fat_atualizar_valores(item, novo_valor, novo_desconto, novo_nf_valor)
+    except ValueError as ex:
+        return jsonify({"erro": str(ex)}), 409
     for campo in (
         "cliente_nome",
         "cliente_email",
@@ -3820,14 +3900,7 @@ def api_cobranca_faturamento_editar(id):
         item.empresa_id = nova_empresa
     if "whatsapp_faturamento" in d:
         item.whatsapp_faturamento = d["whatsapp_faturamento"]
-    if "valor" in d: item.valor = novo_valor
-    if "desconto" in d: item.desconto = novo_desconto
-    if "nf_valor" in d: item.nf_valor = novo_nf_valor
     if "nf_chave" in d: item.nf_chave = nova_chave_nf
-    if desconto_alterado and item.medicao_id:
-        medicao = db.session.get(Medicao, item.medicao_id)
-        if medicao:
-            medicao.desconto = novo_desconto
     db.session.commit()
     return jsonify({"ok": True, "item": item.to_dict()})
 
@@ -3920,7 +3993,11 @@ def api_cobranca_cnab400_remessa():
         _cnab400_set(record, 109, 110, "01")
         _cnab400_set(record, 111, 120, item.medicao_id or item.id)
         _cnab400_set(record, 121, 126, _cnab400_date(_fat_venc(item)))
-        _cnab400_set(record, 127, 139, _cnab400_num(_fat_valor_boleto(item), 13, 2))
+        try:
+            valor_boleto = _fat_valor_boleto(item)
+        except ValueError as ex:
+            return jsonify({"erro": f"Faturamento {item.id}: {ex}"}), 409
+        _cnab400_set(record, 127, 139, _cnab400_num(valor_boleto, 13, 2))
         _cnab400_set(record, 140, 141, "60")
         _cnab400_set(record, 148, 149, "01")
         _cnab400_set(record, 150, 150, "N")
@@ -40607,7 +40684,9 @@ def _build_pdf(d):
         [
             [
                 Paragraph(
-                    "<b>VALOR TOTAL A RECEBER:</b>", ps("tl", fontSize=13, textColor=VD)
+                    "<b>VALOR LÍQUIDO DA MEDIÇÃO:</b>" if d.get("nf_valor_pagamento") is not None
+                    else "<b>VALOR TOTAL A RECEBER:</b>",
+                    ps("tl", fontSize=13, textColor=VD),
                 ),
                 Paragraph(
                     f"<b>{fmt_brl(total_pdf)}</b>",
@@ -40631,6 +40710,13 @@ def _build_pdf(d):
     )
     story.append(tot)
     story.append(Spacer(1, 10))
+
+    if d.get("nf_valor_pagamento") is not None:
+        story.append(Paragraph(
+            f"<b>Valor líquido da nota fiscal para pagamento: {fmt_brl(d['nf_valor_pagamento'])}</b>",
+            ps("nfliquido", fontSize=10, textColor=AZ),
+        ))
+        story.append(Spacer(1, 8))
 
     impostos_nota = d.get("aliquotas_impostos") or {}
     if isinstance(impostos_nota, str):
