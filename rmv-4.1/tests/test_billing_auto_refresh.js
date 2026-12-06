@@ -68,7 +68,7 @@ test('opening a measurement preserves its saved client and company until explici
   const nodes = {};
   for (const id of ['btn-med-assinatura', 'btn-emitir', 'tipo-doc', 'nmed', 'mesref', 'dtem',
     'dtvenc', 'emp-sel', 'acl', 'busca-box', 'cli-sel-box', 'cs-nm', 'cs-sb', 'cs-med-aviso',
-    'c-cnpj', 'c-end', 'c-resp', 'bcli', 'svcs', 'obs', 'ass1', 'ass2']) {
+    'c-cnpj', 'c-end', 'c-resp', 'bcli', 'svcs', 'obs', 'ass1', 'ass2', 'btn-med-atualizar-doc']) {
     nodes[id] = { value: '', textContent: '', style: {}, innerHTML: '' };
   }
   nodes['emp-sel'].options = [];
@@ -106,6 +106,46 @@ test('opening a measurement preserves its saved client and company until explici
   assert.equal(nodes['c-cnpj'].value, '22222222222');
   assert.equal(nodes['emp-sel'].value, '7');
   assert.equal(nodes['cs-med-aviso'].style.display, 'none');
+});
+
+test('updating the measurement document explicitly saves the registered client document', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const script = html.slice(html.indexOf('async function atualizarDocumentoMedicao()'), html.indexOf('function addS('));
+  const nodes = { 'btn-med-atualizar-doc': {}, 'c-cnpj': {}, 'cs-sb': {} };
+  const calls = [], notices = [];
+  let confirmResult = true, putResponse = { ok: true };
+  const ctx = vm.createContext({
+    document: { getElementById: id => nodes[id] },
+    medicaoAtualId: 23, cliAtual: { id: 4, cnpj: '' },
+    fmtDoc: value => value || '',
+    confirm: () => confirmResult,
+    showSt: (id, message, error) => notices.push({ message, error }),
+    api: async (url, method, data) => {
+      calls.push({ url, method, data });
+      if (method === 'PUT') return putResponse;
+      if (url === '/api/clientes') return [{ id: 4, cnpj: '04.517.241/0023-79' }];
+      return { cliente_id: 4, cliente_cnpj: '', cliente_resp: '' };
+    },
+  });
+  vm.runInContext(script, ctx);
+  confirmResult = false;
+  await ctx.atualizarDocumentoMedicao();
+  assert.equal(calls.filter(c => c.method === 'PUT').length, 0);
+  confirmResult = true;
+  putResponse = { erro: 'Medição assinada' };
+  await ctx.atualizarDocumentoMedicao();
+  assert.equal(nodes['c-cnpj'].value, undefined);
+  assert.equal(notices.at(-1).message, 'Medição assinada');
+  putResponse = { ok: true };
+  await ctx.atualizarDocumentoMedicao();
+  const saved = calls.filter(c => c.method === 'PUT').at(-1);
+  assert.equal(saved.url, '/api/medicoes/23');
+  assert.deepEqual(JSON.parse(JSON.stringify(saved.data)), {
+    cliente_id_esperado: 4, cliente_cnpj_anterior: '', cliente_cnpj: '04517241002379',
+  });
+  assert.equal(nodes['c-cnpj'].value, '04517241002379');
+  assert.equal(nodes['cs-sb'].textContent, '04517241002379');
+  assert.equal(nodes['btn-med-atualizar-doc'].disabled, false);
 });
 
 test('billing detail keeps the identity mismatch visible after the popup', async () => {

@@ -1987,6 +1987,123 @@ class BillingDeliveryTests(unittest.TestCase):
         self.assertIs(result, medicao)
         self.assertIn("Revisado", medicao.servicos)
 
+    def test_billing_recovers_missing_measurement_document_before_scheduling(self):
+        cliente = app_module.Cliente(id=4, cnpj="04.517.241/0023-79", empresa_id=7)
+        item = app_module.FaturamentoEnvio(
+            id=1, medicao_id=10, cliente_id=4, empresa_id=7,
+            cliente_cnpj="04517241002379", cliente_nome="Cliente",
+            cliente_email="teste@example.com", data_prevista="2026-12-10",
+            valor=100, desconto=0, status="pendente",
+        )
+        medicao = app_module.Medicao(
+            id=10, numero="123", cliente_id=4, empresa_id=7, cliente_cnpj="",
+            servicos='[{"desc":"Serviço","vtot":100}]',
+        )
+        with (
+            app_module.app.test_request_context(json={}),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+            patch.object(app_module.db.session, "get", side_effect=lambda model, _: {
+                app_module.Cliente: cliente, app_module.Medicao: medicao,
+            }.get(model)),
+            patch.object(app_module.FaturamentoEnvio, "query") as query,
+            patch.object(app_module.db.session, "commit"),
+            patch.object(app_module, "_inter_request") as inter,
+            patch.object(app_module, "smtp_send_text") as smtp,
+        ):
+            query.filter_by.return_value.all.return_value = [item]
+            response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+            self.assertEqual(status, 202, response.get_json())
+            self.assertTrue(response.get_json()["envio_automatico"])
+            self.assertEqual(medicao.cliente_cnpj, "04517241002379")
+            inter.assert_not_called()
+            smtp.assert_not_called()
+
+    def test_missing_document_recovery_is_persisted_for_existing_billing(self):
+        with app_module.app.app_context():
+            empresa = app_module.Empresa(nome="Empresa de teste")
+            cliente = app_module.Cliente(nome="Cliente de teste", cnpj="04.517.241/0023-79")
+            app_module.db.session.add_all([empresa, cliente])
+            app_module.db.session.flush()
+            cliente.empresa_id = empresa.id
+            medicao = app_module.Medicao(
+                numero="TESTE-DOCUMENTO", cliente_id=cliente.id, empresa_id=empresa.id,
+                cliente_nome=cliente.nome, cliente_cnpj="", servicos='[{"vtot":100}]',
+            )
+            app_module.db.session.add(medicao)
+            app_module.db.session.flush()
+            item = app_module.FaturamentoEnvio(
+                medicao_id=medicao.id, cliente_id=cliente.id, empresa_id=empresa.id,
+                cliente_nome=cliente.nome, cliente_cnpj="04517241002379",
+                cliente_email="teste@example.com", data_prevista="2026-12-10",
+                valor=100, desconto=0, status="pendente",
+            )
+            app_module.db.session.add(item)
+            app_module.db.session.commit()
+            item_id, medicao_id, cliente_id, empresa_id = item.id, medicao.id, cliente.id, empresa.id
+        try:
+            with (
+                app_module.app.test_request_context(json={}),
+                patch.object(app_module, "_faturamento_inter_agendar") as agendar,
+                patch.object(app_module, "_inter_request") as inter,
+                patch.object(app_module, "smtp_send_text") as smtp,
+            ):
+                response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(item_id)
+                self.assertEqual(status, 202, response.get_json())
+                agendar.assert_called_once()
+                app_module.db.session.expire_all()
+                self.assertEqual(app_module.db.session.get(app_module.Medicao, medicao_id).cliente_cnpj, "04517241002379")
+                inter.assert_not_called()
+                smtp.assert_not_called()
+        finally:
+            with app_module.app.app_context():
+                for model, ident in ((app_module.FaturamentoEnvio, item_id), (app_module.Medicao, medicao_id),
+                                     (app_module.Cliente, cliente_id), (app_module.Empresa, empresa_id)):
+                    app_module.db.session.delete(app_module.db.session.get(model, ident))
+                app_module.db.session.commit()
+
+    def test_missing_measurement_document_is_not_filled_when_identity_or_safety_is_uncertain(self):
+        for scenario in (
+            "outro_documento", "documento_existente", "outro_cliente", "outra_empresa",
+            "sem_empresa", "assinada", "assinatura_pendente", "boleto_inter",
+            "boleto_anexado", "emissao_incerta", "processando", "agendado", "outra_fatura",
+            "cancelada", "paga",
+        ):
+            cliente = app_module.Cliente(id=4, cnpj="04.517.241/0023-79", empresa_id=7)
+            item = app_module.FaturamentoEnvio(
+                id=1, medicao_id=10, cliente_id=4, empresa_id=7,
+                cliente_cnpj="04517241002379", status="pendente",
+            )
+            medicao = app_module.Medicao(id=10, cliente_id=4, empresa_id=7, cliente_cnpj="")
+            vinculados = [item]
+            if scenario == "outro_documento": cliente.cnpj = "11111111111"
+            if scenario == "documento_existente": medicao.cliente_cnpj = "11111111111"
+            if scenario == "outro_cliente": medicao.cliente_id = 5
+            if scenario == "outra_empresa": medicao.empresa_id = 8
+            if scenario == "sem_empresa": medicao.empresa_id = item.empresa_id = cliente.empresa_id = None
+            if scenario == "assinada": medicao.assinatura_status = "assinado"
+            if scenario == "assinatura_pendente": medicao.assinatura_status = "pendente"
+            if scenario == "boleto_inter": item.inter_codigo, item.inter_status = "codigo", "ATIVO"
+            if scenario == "boleto_anexado": item.boleto_caminho = "boleto.pdf"
+            if scenario == "emissao_incerta": item.inter_status = "EMISSAO_DESCONHECIDA"
+            if scenario == "processando": item.status = "processando"
+            if scenario == "agendado": item.inter_retry_at = datetime.now()
+            if scenario == "outra_fatura": vinculados.append(app_module.FaturamentoEnvio(id=2))
+            if scenario in ("cancelada", "paga"): medicao.status = scenario
+            anterior = medicao.cliente_cnpj
+            with self.subTest(scenario=scenario), app_module.app.app_context(), \
+                 patch.object(app_module.FaturamentoEnvio, "query") as query:
+                query.filter_by.return_value.all.return_value = vinculados
+                self.assertFalse(app_module._fat_preencher_documento_medicao(item, medicao, cliente))
+                self.assertEqual(medicao.cliente_cnpj, anterior)
+
+    def test_new_billing_measurement_requires_client_document(self):
+        item = app_module.FaturamentoEnvio(cliente_cnpj="", data_prevista="2026-12-10")
+        with app_module.app.test_request_context(json={}), \
+             patch.object(app_module.db, "get_or_404", return_value=item):
+            response, status = app_module.api_cobranca_faturamento_medicao.__wrapped__(1)
+            self.assertEqual(status, 409)
+            self.assertIn("CPF/CNPJ", response.get_json()["erro"])
+
     def test_measurement_can_be_created_before_uploading_nf_with_correct_discount(self):
         item = app_module.FaturamentoEnvio(
             id=1, cliente_nome="Cliente", cliente_cnpj="12345678000195",
@@ -2549,6 +2666,8 @@ class BillingDeliveryTests(unittest.TestCase):
             ("pendente", None),
             ("assinado", None),
             (None, app_module.FaturamentoEnvio(inter_codigo="codigo", inter_status="ATIVO")),
+            (None, app_module.FaturamentoEnvio(boleto_caminho="boleto.pdf")),
+            (None, app_module.FaturamentoEnvio(inter_status="EMISSAO_DESCONHECIDA")),
             (None, app_module.FaturamentoEnvio(status="processando")),
         ):
             medicao = app_module.Medicao(
@@ -2590,6 +2709,26 @@ class BillingDeliveryTests(unittest.TestCase):
             self.assertEqual(medicao.cliente_cnpj, "04.517.241/0023-79")
             self.assertEqual(medicao.empresa_id, 7)
             self.assertEqual(medicao.status, "emitida")
+
+    def test_measurement_document_update_rejects_stale_client_or_document(self):
+        medicao = app_module.Medicao(id=10, cliente_id=4, cliente_cnpj="11111111111")
+        for expected_id, previous in ((5, "11111111111"), (4, "")):
+            with (
+                self.subTest(expected_id=expected_id, previous=previous),
+                app_module.app.test_request_context(method="PUT", json={
+                    "cliente_id_esperado": expected_id, "cliente_cnpj_anterior": previous,
+                    "cliente_cnpj": "04517241002379",
+                }),
+                patch.object(app_module.db, "get_or_404", return_value=medicao),
+                patch.object(app_module.FaturamentoEnvio, "query") as query,
+                patch.object(app_module.db.session, "commit") as commit,
+            ):
+                query.filter_by.return_value.first.return_value = None
+                response, status = app_module.api_medicao_detalhe.__wrapped__(10)
+                self.assertEqual(status, 409)
+                self.assertIn("foram alterados", response.get_json()["erro"])
+                self.assertEqual(medicao.cliente_cnpj, "11111111111")
+                commit.assert_not_called()
 
     def test_removing_pending_billing_with_active_inter_boleto_is_blocked(self):
         item = app_module.FaturamentoEnvio(

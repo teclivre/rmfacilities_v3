@@ -1199,6 +1199,12 @@ def api_medicao_detalhe(id):
         return jsonify({"ok": True})
     if request.method == "PUT":
         d = request.json or {}
+        if (
+            ("cliente_id_esperado" in d and (to_num(d["cliente_id_esperado"]) or None) != m.cliente_id)
+            or ("cliente_cnpj_anterior" in d
+                and only_digits(d["cliente_cnpj_anterior"] or "") != only_digits(m.cliente_cnpj or ""))
+        ):
+            return jsonify({"erro": "Os dados da medição foram alterados. Reabra a medição e tente novamente."}), 409
         identidade_alterada = (
             ("cliente_cnpj" in d and only_digits(d["cliente_cnpj"] or "") != only_digits(m.cliente_cnpj or ""))
             or ("empresa_id" in d and (to_num(d["empresa_id"]) or None) != m.empresa_id)
@@ -1210,8 +1216,11 @@ def api_medicao_detalhe(id):
             return jsonify({"erro": "A medição possui assinatura concluída ou pendente. Não é possível alterar os dados de identificação."}), 409
         if identidade_alterada or any(campo in d for campo in ("servicos", "valor_bruto", "desconto")):
             faturamentos = FaturamentoEnvio.query.filter_by(medicao_id=id).all()
+            if identidade_alterada and any(fat.inter_status == "EMISSAO_DESCONHECIDA" for fat in faturamentos):
+                return jsonify({"erro": "A emissão anterior do boleto pode ter sido concluída. Consulte o banco antes de alterar a identificação."}), 409
             if any(
-                (fat.inter_codigo and fat.inter_status != "CANCELADO")
+                (identidade_alterada and fat.boleto_caminho)
+                or (fat.inter_codigo and fat.inter_status != "CANCELADO")
                 or fat.status == "processando" or fat.inter_retry_at
                 or (fat.inter_retry_lock_until and fat.inter_retry_lock_until > utcnow())
                 for fat in faturamentos
@@ -1793,7 +1802,11 @@ def api_cobranca_faturamento_avulso():
         item.whatsapp_faturamento = d["whatsapp_faturamento"]
     db.session.add(item)
     if servicos_avulsos is not None:
-        medicao = _faturamento_obter_medicao(item, cliente)
+        try:
+            medicao = _faturamento_obter_medicao(item, cliente)
+        except ValueError as ex:
+            db.session.rollback()
+            return jsonify({"erro": str(ex)}), 400
         medicao.servicos = json.dumps(servicos_avulsos, ensure_ascii=False)
         medicao.valor_bruto = total_servicos
         medicao.observacoes = item.descricao_servico
@@ -2930,6 +2943,8 @@ def _fat_pdf_medicao(medicao, item=None):
 
 def _faturamento_obter_medicao(item, cliente):
     if not item.medicao_id:
+        if not only_digits(item.cliente_cnpj or ""):
+            raise ValueError("Informe o CPF/CNPJ do cliente no faturamento antes de gerar a medição.")
         servicos_med = [{
             "desc": item.descricao_servico or "Serviços conforme contrato",
             "unid": "Mês",
@@ -2987,6 +3002,36 @@ def _faturamento_obter_medicao(item, cliente):
         if not medicao:
             raise ValueError("Medição vinculada não encontrada.")
     return medicao
+
+
+def _fat_preencher_documento_medicao(item, medicao, cliente):
+    documento = only_digits(item.cliente_cnpj or "")
+    empresa_id = item.empresa_id or (cliente.empresa_id if cliente else None)
+    if (
+        (medicao.cliente_cnpj or "").strip()
+        or not cliente or not item.cliente_id
+        or medicao.cliente_id != item.cliente_id or cliente.id != item.cliente_id
+        or len(documento) not in (11, 14)
+        or documento != only_digits(cliente.cnpj or "")
+        or not empresa_id or medicao.empresa_id != empresa_id
+        or (medicao.status or "").strip().lower() in ("cancelada", "paga")
+        or (medicao.assinatura_status or "").strip().lower() in ("assinado", "pendente")
+    ):
+        return False
+    vinculados = FaturamentoEnvio.query.filter_by(medicao_id=medicao.id).all()
+    if len(vinculados) != 1 or vinculados[0].id != item.id:
+        return False
+    if (
+        item.status not in ("pendente", "erro")
+        or item.boleto_caminho
+        or (item.inter_codigo and item.inter_status != "CANCELADO")
+        or item.inter_status == "EMISSAO_DESCONHECIDA"
+        or item.inter_retry_at
+        or (item.inter_retry_lock_until and item.inter_retry_lock_until > utcnow())
+    ):
+        return False
+    medicao.cliente_cnpj = item.cliente_cnpj
+    return True
 
 
 @app.route("/api/cobranca/faturamento/<int:id>/medicao", methods=["POST"])
@@ -3161,10 +3206,13 @@ def api_cobranca_faturamento_enviar(id):
         return jsonify({"erro": str(ex)}), 400
     if not 2.5 <= valor_boleto <= 99999999.99:
         return jsonify({"erro": "O valor do boleto deve estar entre R$ 2,50 e R$ 99.999.999,99."}), 400
+    documento_preenchido = _fat_preencher_documento_medicao(item, medicao, cliente)
     if medicao.dt_vencimento != _fat_venc(item):
         medicao.dt_vencimento = _fat_venc(item)
     item.status = "processando"
     db.session.commit()
+    if documento_preenchido:
+        app.logger.info("CPF/CNPJ ausente preenchido na medição %s pelo faturamento %s, após conferência do cadastro.", medicao.id, item.id)
 
     empresa_id = item.empresa_id or (cliente.empresa_id if cliente else None)
     divergencias = []

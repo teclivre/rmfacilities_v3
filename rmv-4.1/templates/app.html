@@ -2214,8 +2214,9 @@ document.addEventListener('DOMContentLoaded',()=>{
         <div class="card-header"><span class="card-title">Cliente da medição</span></div>
         <div id="cli-sel-box" style="display:none" class="cli-card">
           <div><div class="nm" id="cs-nm"></div><div class="sb" id="cs-sb"></div><div class="sb" id="cs-med-aviso" style="display:none"></div></div>
-          <div style="display:flex;gap:7px">
-            <button class="btn b-gh b-sm" onclick="editCliAtual()">Editar</button>
+          <div style="display:flex;gap:7px;flex-wrap:wrap">
+            <button class="btn b-gh b-sm" onclick="editCliAtual()">Editar cadastro</button>
+            <button id="btn-med-atualizar-doc" class="btn b-az b-sm" style="display:none" onclick="atualizarDocumentoMedicao()">Atualizar CPF/CNPJ na medição</button>
             <button class="btn b-ci b-sm" onclick="clearCli()">Trocar</button>
           </div>
         </div>
@@ -7794,6 +7795,7 @@ async function selCli(id,manterServicos=false,preservarEmpresa=false){
   document.getElementById('cs-nm').textContent=c.nome;
   document.getElementById('cs-sb').textContent=[fmtDoc(c.cnpj),c.responsavel,fmtTelefone(c.telefone)].filter(Boolean).join(' · ');
   document.getElementById('cs-med-aviso').style.display='none';
+  document.getElementById('btn-med-atualizar-doc').style.display=medicaoAtualId?'':'none';
   document.getElementById('c-cnpj').value=fmtDoc(c.cnpj);
   document.getElementById('c-end').value=c.end_fmt||'';
   document.getElementById('c-resp').value=c.responsavel||'';
@@ -7830,6 +7832,42 @@ function clearCli(){
 }
 
 function editCliAtual(){if(cliAtual)openModal('editar',cliAtual.id);}
+
+async function atualizarDocumentoMedicao(){
+  const medicaoId=medicaoAtualId, clienteId=cliAtual?.id;
+  if(!medicaoId||!clienteId)return;
+  const btn=document.getElementById('btn-med-atualizar-doc');
+  if(btn.disabled)return;
+  btn.disabled=true;
+  try{
+    const [medicao,clientes]=await Promise.all([api('/api/medicoes/'+medicaoId),api('/api/clientes')]);
+    if(medicao?.erro||!Array.isArray(clientes)){
+      showSt('st-med',medicao?.erro||clientes?.erro||'Não foi possível consultar o cadastro do cliente.',true);return;
+    }
+    if(medicaoAtualId!==medicaoId||cliAtual?.id!==clienteId)return;
+    const cliente=clientes.find(c=>c.id===clienteId);
+    if(medicao.cliente_id!==clienteId||!cliente){
+      showSt('st-med','O cliente selecionado não corresponde ao cliente salvo na medição. Salve a seleção antes de atualizar o CPF/CNPJ.',true);return;
+    }
+    const documento=String(cliente.cnpj||'').replace(/\D/g,'');
+    if(![11,14].includes(documento.length)){
+      showSt('st-med','Informe um CPF/CNPJ completo no cadastro do cliente antes de atualizar a medição.',true);return;
+    }
+    const anterior=String(medicao.cliente_cnpj||'').replace(/\D/g,'');
+    if(anterior!==documento){
+      if(!confirm(`Atualizar o CPF/CNPJ da medição de ${fmtDoc(anterior)||'não informado'} para ${fmtDoc(documento)}?\n\nIsso não altera o faturamento nem envia documentos.`))return;
+      const r=await api('/api/medicoes/'+medicaoId,'PUT',{
+        cliente_id_esperado:clienteId,cliente_cnpj_anterior:medicao.cliente_cnpj||'',cliente_cnpj:documento
+      });
+      if(r?.erro||!r?.ok){showSt('st-med',r?.erro||'Não foi possível atualizar o CPF/CNPJ da medição.',true);return;}
+    }
+    if(medicaoAtualId!==medicaoId||cliAtual?.id!==clienteId)return;
+    cliAtual={...cliAtual,cnpj:documento};
+    document.getElementById('c-cnpj').value=fmtDoc(documento);
+    document.getElementById('cs-sb').textContent=[fmtDoc(documento),medicao.cliente_resp].filter(Boolean).join(' · ');
+    showSt('st-med',anterior===documento?'O CPF/CNPJ já estava salvo na medição.':'CPF/CNPJ atualizado na medição.',false);
+  }finally{btn.disabled=false;}
+}
 
 function addS(desc,unid,qtd,vun,fornMat=false,fornEqp=false){
   const id=++svcId; const n=document.getElementById('svcs').children.length+1;
