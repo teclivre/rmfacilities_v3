@@ -136,14 +136,21 @@ class NfseCompanyConfigTests(unittest.TestCase):
         with patch.object(app_module, "is_owner_user", return_value=False):
             self.assertEqual(client.post(url, json={"numero": "42"}).status_code, 403)
         with patch.object(app_module, "is_owner_user", return_value=True), \
-                patch("nfse_sefin.consultar_dps", return_value={"situacao": "encontrada", "http_status": 200}) as consulta:
+                patch("nfse_sefin.consultar_dps", side_effect=lambda *args: {"situacao": "encontrada", "http_status": 200}) as consulta:
             response = client.post(url, json={"numero": "42"})
             other_response = client.post("/api/empresas/999999999/nfse/consultar-dps", json={"numero": "42"})
+            web_response = client.post(url, json={"numero": "21", "serie": "70000"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(other_response.status_code, 404)
-        self.assertEqual(response.get_json(), {"situacao": "encontrada", "http_status": 200})
-        consulta.assert_called_once_with(
+        self.assertEqual(response.get_json(), {"situacao": "encontrada", "http_status": 200, "ultimo_numero_sistema": "15"})
+        self.assertEqual(web_response.get_json(), {"situacao": "encontrada", "http_status": 200})
+        self.assertEqual(consulta.call_count, 2)
+        consulta.assert_any_call(
             "homologacao", "3549904", "39416796000101", "1", "42",
+            b"certificado-teste", "senha-teste",
+        )
+        consulta.assert_any_call(
+            "homologacao", "3549904", "39416796000101", "70000", "21",
             b"certificado-teste", "senha-teste",
         )
 

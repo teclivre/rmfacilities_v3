@@ -5642,7 +5642,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       <label class="hint"><input id="enfse-cultural" type="checkbox"> Incentivador cultural</label>
       <div class="g3">
         <div class="f"><label>Ambiente NFS-e</label><select id="enfse-ambiente" onchange="nfseSerieAlterada()"><option value="homologacao">Homologação</option><option value="producao">Produção</option></select></div>
-        <div class="f"><label>Série DPS</label><input id="enfse-serie" inputmode="numeric" maxlength="5" value="1" oninput="nfseSerieAlterada()"></div>
+        <div class="f"><label>Série DPS para emissão pelo sistema</label><input id="enfse-serie" inputmode="numeric" maxlength="5" value="1" oninput="nfseSerieAlterada()"><div id="enfse-serie-info" class="hint"></div></div>
         <div class="f"><label>Último número da DPS</label><input id="enfse-numero" inputmode="numeric" maxlength="15" placeholder="Vazio mantém o número"><div id="enfse-numero-info" class="hint"></div></div>
       </div>
       <div class="g2">
@@ -5654,8 +5654,11 @@ document.addEventListener('DOMContentLoaded',()=>{
       <div id="enfse-status" class="hint" role="status"></div>
       <button type="button" id="enfse-salvar" class="btn b-gh b-sm" onclick="salvarNfseEmpresa()" disabled>Salvar dados fiscais</button>
       <button type="button" class="btn b-gh b-sm" onclick="if(document.getElementById('eid').value)nfseCarregarEmpresa(document.getElementById('eid').value)">Recarregar dados fiscais</button>
-      <div class="f"><label>Número de DPS para consulta na SEFIN</label><input id="enfse-consulta-numero" inputmode="numeric" maxlength="15" placeholder="Número de uma DPS da série salva"></div>
-      <div class="hint">Consulta somente leitura usando CNPJ, município, ambiente, série e certificado salvos. Não emite nota nem verifica autorização ou cancelamento.</div>
+      <div class="g2">
+        <div class="f"><label>Série da DPS para consulta</label><input id="enfse-consulta-serie" inputmode="numeric" maxlength="5" placeholder="Vazio usa a série salva"></div>
+        <div class="f"><label>Número de DPS para consulta na SEFIN</label><input id="enfse-consulta-numero" inputmode="numeric" maxlength="15" placeholder="Número da DPS na nota"></div>
+      </div>
+      <div class="hint">Consulte a série e o número da DPS que aparecem na nota, mesmo que a série seja diferente da usada pelo sistema. A consulta é somente leitura: não emite nota nem verifica autorização ou cancelamento.</div>
       <button type="button" id="enfse-consultar" class="btn b-gh b-sm" onclick="consultarDpsEmpresa()">Consultar DPS na SEFIN</button>
       <div id="enfse-consulta-status" class="hint" role="status"></div>
       <div class="sep"></div>
@@ -8598,10 +8601,23 @@ async function nfservSalvar(){
 function nfseSerieAlterada(){
   document.getElementById('enfse-numero').value='';
   document.getElementById('enfse-numero-info').textContent='Série ou ambiente alterado. Salve para consultar o número correspondente.';
+  nfseAtualizarAvisoSerie(false);
+}
+function nfseAtualizarAvisoSerie(mostrarPopup){
+  const serie=document.getElementById('enfse-serie').value.trim();
+  const foraFaixa=/^[0-9]{1,5}$/.test(serie) && (Number(serie)<1 || Number(serie)>49999);
+  const aviso=foraFaixa?'Para emissão por aplicativo próprio, a série DPS deve estar entre 1 e 49999. A série 70000 é do emissor web. Confira a série com seu contador.':'';
+  document.getElementById('enfse-serie-info').textContent=aviso;
+  if(aviso && mostrarPopup)rmMostrarAviso(aviso);
+}
+function nfseAvisarErro(status,mensagem){
+  status.textContent=mensagem;
+  rmMostrarAviso(mensagem);
 }
 function nfsePreencherEmpresa(d={}){
   const campos={im:'inscricao_municipal',ie:'inscricao_estadual',ibge:'municipio_ibge',regime:'regime_tributario',especial:'regime_especial',simples:'simples_nacional',apuracao:'apuracao_simples',cnae:'cnae_principal',ambiente:'ambiente',serie:'serie'};
   for(const [id,campo] of Object.entries(campos))document.getElementById('enfse-'+id).value=d[campo]||({especial:'0',ambiente:'homologacao',serie:'1'}[id]||'');
+  nfseAtualizarAvisoSerie(!!d.serie);
   document.getElementById('enfse-cnaes').value=(d.cnaes_secundarios||[]).join(', ');
   document.getElementById('enfse-cultural').checked=!!d.incentivador_cultural;
   document.getElementById('enfse-auto').checked=!!d.emissao_automatica;
@@ -8622,13 +8638,13 @@ async function nfseCarregarEmpresa(id){
   try{
     const d=await api('/api/empresas/'+id+'/nfse');
     if(String(document.getElementById('eid').value)!==String(id))return;
-    if(!d||d.erro){status.textContent=d?.erro||'Não foi possível carregar a configuração fiscal.';return;}
+    if(!d||d.erro){nfseAvisarErro(status,d?.erro||'Não foi possível carregar a configuração fiscal.');return;}
     nfsePreencherEmpresa(d);status.textContent='';document.getElementById('enfse-salvar').disabled=false;
-  }catch(e){if(String(document.getElementById('eid').value)===String(id))status.textContent='Não foi possível carregar a configuração fiscal. Verifique a conexão.';}
+  }catch(e){if(String(document.getElementById('eid').value)===String(id))nfseAvisarErro(status,'Não foi possível carregar a configuração fiscal. Verifique a conexão.');}
 }
 async function salvarNfseEmpresa(){
   const id=document.getElementById('eid').value, status=document.getElementById('enfse-status');
-  if(!id){status.textContent='Salve a empresa antes de configurar a NFS-e.';return;}
+  if(!id){nfseAvisarErro(status,'Salve a empresa antes de configurar a NFS-e.');return;}
   const valor=id=>document.getElementById('enfse-'+id).value.trim();
   const dados={inscricao_municipal:valor('im'),inscricao_estadual:valor('ie'),municipio_ibge:valor('ibge'),regime_tributario:valor('regime'),regime_especial:valor('especial'),simples_nacional:valor('simples'),apuracao_simples:valor('apuracao'),cnae_principal:valor('cnae'),cnaes_secundarios:valor('cnaes').split(',').map(x=>x.trim()).filter(Boolean),ambiente:valor('ambiente'),serie:valor('serie'),ultimo_numero:valor('numero'),incentivador_cultural:document.getElementById('enfse-cultural').checked,emissao_automatica:document.getElementById('enfse-auto').checked};
   const form=new FormData();form.append('dados',JSON.stringify(dados));
@@ -8638,25 +8654,32 @@ async function salvarNfseEmpresa(){
   try{
     const r=await apiForm('/api/empresas/'+id+'/nfse',form,'POST');
     if(String(document.getElementById('eid').value)!==String(id))return;
-    if(!r||r.erro){status.textContent=r?.erro||'Não foi possível salvar a configuração fiscal.';return;}
+    if(!r||r.erro){nfseAvisarErro(status,r?.erro||'Não foi possível salvar a configuração fiscal.');return;}
     nfsePreencherEmpresa(r);status.textContent='Configuração fiscal salva. A emissão nacional ainda não está disponível.';
-  }catch(e){status.textContent='Não foi possível salvar a configuração fiscal. Verifique a conexão.';}
+  }catch(e){if(String(document.getElementById('eid').value)===String(id))nfseAvisarErro(status,'Não foi possível salvar a configuração fiscal. Verifique a conexão.');}
 }
 
 async function consultarDpsEmpresa(){
   const id=document.getElementById('eid').value, status=document.getElementById('enfse-consulta-status');
-  if(!id){status.textContent='Salve a empresa e os dados fiscais antes da consulta.';return;}
+  if(!id){nfseAvisarErro(status,'Salve a empresa e os dados fiscais antes da consulta.');return;}
   const numero=document.getElementById('enfse-consulta-numero').value.trim();
-  if(!/^[0-9]{1,15}$/.test(numero)||/^0+$/.test(numero)){status.textContent='Informe um número de DPS válido.';return;}
+  if(!/^[0-9]{1,15}$/.test(numero)||/^0+$/.test(numero)){nfseAvisarErro(status,'Informe um número de DPS válido.');return;}
+  const serie=document.getElementById('enfse-consulta-serie').value.trim();
+  if(serie && !/^[0-9]{1,5}$/.test(serie)){nfseAvisarErro(status,'Informe uma série de DPS com até cinco dígitos.');return;}
   const botao=document.getElementById('enfse-consultar');
   botao.disabled=true;status.textContent='Consultando a SEFIN com os dados fiscais salvos...';
   try{
-    const r=await api('/api/empresas/'+id+'/nfse/consultar-dps','POST',{numero});
+    const dados={numero};if(serie)dados.serie=serie;
+    const r=await api('/api/empresas/'+id+'/nfse/consultar-dps','POST',dados);
     if(document.getElementById('eid').value!==id)return;
-    if(r?.situacao==='encontrada')status.textContent='A SEFIN informou que existe uma NFS-e para esta DPS. Esta consulta não verifica autorização ou cancelamento.';
-    else if(r?.situacao==='http_404')status.textContent='A SEFIN respondeu HTTP 404. A DPS pode não existir; a resposta também pode indicar endereço indisponível. Isso não comprova a habilitação para emitir.';
-    else status.textContent=r?.erro||'Não foi possível consultar a SEFIN.';
-  }catch(e){if(document.getElementById('eid').value===id)status.textContent='Não foi possível consultar a SEFIN. Verifique a conexão.';}
+    if(r?.situacao==='encontrada'){
+      const info='A SEFIN informou que existe uma NFS-e para esta DPS. Esta consulta não verifica autorização ou cancelamento.';
+      if(r.ultimo_numero_sistema!==undefined && Number(numero)>Number(r.ultimo_numero_sistema)){
+        nfseAvisarErro(status,info+' A DPS consultada é maior que o último número registrado no sistema ('+r.ultimo_numero_sistema+'). Se a mesma série for usada para emitir, confira o maior número já utilizado antes de atualizar o contador; a consulta não identifica automaticamente a última DPS.');
+      }else status.textContent=info;
+    }else if(r?.situacao==='http_404')nfseAvisarErro(status,'A SEFIN respondeu HTTP 404. A DPS pode não existir; a resposta também pode indicar endereço indisponível. Isso não comprova a habilitação para emitir.');
+    else nfseAvisarErro(status,r?.erro||'Não foi possível consultar a SEFIN.');
+  }catch(e){if(document.getElementById('eid').value===id)nfseAvisarErro(status,'Não foi possível consultar a SEFIN. Verifique a conexão.');}
   finally{botao.disabled=false;}
 }
 
@@ -8665,6 +8688,7 @@ function openModalEmp(modo,id){
   if(document.getElementById('enfse-consulta-status')){
     document.getElementById('enfse-consulta-status').textContent='';
     document.getElementById('enfse-consulta-numero').value='';
+    document.getElementById('enfse-consulta-serie').value='';
   }
   ['enome','erazao','ecnpj','esite','econtato','econtato-email','econtato-tel','elogo','etel','eemail','ecep','elogr','enum-end','ebairro','ecidade','estado','ecompl','epix','ebanco','eagencia','econta','eboleto'].forEach(k=>document.getElementById(k).value='');
   if(document.getElementById('einter-ambiente')){

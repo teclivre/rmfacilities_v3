@@ -14241,13 +14241,14 @@ def api_empresa_nfse_consultar_dps(id):
     dados = request.get_json(silent=True)
     if not isinstance(dados, dict):
         return jsonify({"erro": "Informe o número da DPS para consulta."}), 400
+    serie_consulta = dados.get("serie", fiscal.serie)
     try:
         cifrador = _nfse_fernet()
         certificado = cifrador.decrypt(fiscal.certificado_cifrado)
         senha = cifrador.decrypt(fiscal.certificado_senha_cifrada.encode()).decode("utf-8")
         resultado = consultar_dps(
             fiscal.ambiente, fiscal.municipio_ibge, only_digits(empresa.cnpj or ""),
-            fiscal.serie, dados.get("numero"), certificado, senha,
+            serie_consulta, dados.get("numero"), certificado, senha,
         )
     except (InvalidToken, UnicodeDecodeError):
         return jsonify({"erro": "Não foi possível ler o certificado salvo. Verifique a chave de criptografia do servidor."}), 400
@@ -14255,6 +14256,13 @@ def api_empresa_nfse_consultar_dps(id):
         return jsonify({"erro": str(ex)}), 400
     except SefinErro as ex:
         return jsonify({"erro": str(ex)}), 502
+    if resultado.get("situacao") == "encontrada" and int(serie_consulta) == int(fiscal.serie):
+        contador = NfseDpsSerie.query.filter_by(
+            cnpj=only_digits(empresa.cnpj or ""),
+            ambiente=fiscal.ambiente,
+            serie=str(int(fiscal.serie)),
+        ).first()
+        resultado["ultimo_numero_sistema"] = str(contador.ultimo_numero if contador else 0)
     return jsonify(resultado)
 
 

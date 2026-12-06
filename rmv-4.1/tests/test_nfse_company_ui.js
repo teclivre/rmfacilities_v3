@@ -6,17 +6,18 @@ const vm = require('node:vm');
 
 function setup() {
   const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
-  const script = html.slice(html.indexOf('function nfsePreencherEmpresa('), html.indexOf('function openModalEmp('));
+  const script = html.slice(html.indexOf('function nfseSerieAlterada('), html.indexOf('function openModalEmp('));
   const nodes = {};
   const document = { getElementById(id) { return nodes[id] ||= { value: '', textContent: '', checked: false, disabled: false, files: [] }; } };
   class FormData {
     constructor() { this.values = {}; }
     append(key, value) { this.values[key] = value; }
   }
-  const ctx = vm.createContext({ document, FormData, Date, JSON });
+  const avisos = [];
+  const ctx = vm.createContext({ document, FormData, Date, JSON, rmMostrarAviso: msg => avisos.push(msg) });
   vm.runInContext(script, ctx);
   nodes.eid = { value: '7' };
-  return { ctx, nodes };
+  return { ctx, nodes, avisos };
 }
 
 test('company fiscal settings load and credentials are not redisplayed', async () => {
@@ -35,11 +36,12 @@ test('company fiscal settings load and credentials are not redisplayed', async (
 });
 
 test('loading error does not permit overwriting saved fiscal data', async () => {
-  const { ctx, nodes } = setup();
+  const { ctx, nodes, avisos } = setup();
   ctx.api = async () => ({ erro: 'Falha ao carregar' });
   await ctx.nfseCarregarEmpresa(7);
   assert.equal(nodes['enfse-salvar'].disabled, true);
   assert.equal(nodes['enfse-status'].textContent, 'Falha ao carregar');
+  assert.deepEqual(avisos, ['Falha ao carregar']);
 });
 
 test('save sends company configuration and only newly selected certificate', async () => {
@@ -63,7 +65,7 @@ test('save sends company configuration and only newly selected certificate', asy
 });
 
 test('DPS consultation uses the saved company and describes an ambiguous 404', async () => {
-  const { ctx, nodes } = setup();
+  const { ctx, nodes, avisos } = setup();
   nodes['enfse-consulta-numero'] = { value: '42' };
   let sent;
   ctx.api = async (url, method, data) => {
@@ -73,5 +75,43 @@ test('DPS consultation uses the saved company and describes an ambiguous 404', a
   await ctx.consultarDpsEmpresa();
   assert.deepEqual(sent, { url: '/api/empresas/7/nfse/consultar-dps', method: 'POST', numero: '42' });
   assert.match(nodes['enfse-consulta-status'].textContent, /não comprova a habilitação/);
+  assert.equal(avisos[0], nodes['enfse-consulta-status'].textContent);
   assert.equal(nodes['enfse-consultar'].disabled, false);
+});
+
+test('a found DPS greater than the saved counter shows a warning without changing it', async () => {
+  const { ctx, nodes, avisos } = setup();
+  ctx.nfsePreencherEmpresa({ ultimo_numero: 0 });
+  nodes['enfse-consulta-numero'] = { value: '21' };
+  ctx.api = async () => ({ situacao: 'encontrada', ultimo_numero_sistema: '0' });
+  await ctx.consultarDpsEmpresa();
+  assert.match(avisos[0], /maior que o último número registrado no sistema \(0\)/);
+  assert.match(avisos[0], /não identifica automaticamente a última DPS/);
+  assert.equal(nodes['enfse-numero'].value, '');
+});
+
+test('fiscal save errors appear in popup and remain visible', async () => {
+  const { ctx, nodes, avisos } = setup();
+  ctx.nfsePreencherEmpresa();
+  ctx.apiForm = async () => ({ erro: 'A série da DPS deve conter até cinco dígitos.' });
+  await ctx.salvarNfseEmpresa();
+  assert.equal(avisos[0], 'A série da DPS deve conter até cinco dígitos.');
+  assert.equal(nodes['enfse-status'].textContent, avisos[0]);
+});
+
+test('series from web issuer is warned and can be consulted separately', async () => {
+  const { ctx, nodes, avisos } = setup();
+  ctx.nfsePreencherEmpresa({ serie: '70000' });
+  assert.match(avisos[0], /série 70000 é do emissor web/);
+  assert.match(nodes['enfse-serie-info'].textContent, /entre 1 e 49999/);
+  nodes['enfse-consulta-serie'] = { value: '70000' };
+  nodes['enfse-consulta-numero'] = { value: '21' };
+  let sent;
+  ctx.api = async (url, method, data) => {
+    sent = { serie: data.serie, numero: data.numero };
+    return { situacao: 'encontrada' };
+  };
+  await ctx.consultarDpsEmpresa();
+  assert.deepEqual(sent, { serie: '70000', numero: '21' });
+  assert.equal(avisos.length, 1);
 });
