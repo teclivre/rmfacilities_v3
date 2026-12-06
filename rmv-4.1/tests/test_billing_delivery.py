@@ -19,6 +19,92 @@ from cryptography.x509.oid import NameOID
 
 
 class BillingDeliveryTests(unittest.TestCase):
+    def test_contract_whatsapp_option_defaults_off_and_persists_changes(self):
+        with app_module.app.app_context():
+            cliente = app_module.Cliente(nome="Cliente de teste")
+            app_module.db.session.add(cliente)
+            app_module.db.session.commit()
+            cliente_id = cliente.id
+        contrato_id = None
+        try:
+            with app_module.app.test_request_context(
+                f"/api/clientes/{cliente_id}/contratos", method="POST", json={},
+            ):
+                response, status = app_module.api_criar_contrato.__wrapped__(cliente_id)
+                self.assertEqual(status, 201)
+                self.assertFalse(response.get_json()["whatsapp_faturamento"])
+                contrato_id = response.get_json()["id"]
+            with app_module.app.test_request_context(
+                f"/api/contratos/{contrato_id}", method="PUT",
+                json={"whatsapp_faturamento": True},
+            ):
+                response = app_module.api_atualizar_contrato.__wrapped__(contrato_id)
+                self.assertTrue(response.get_json()["whatsapp_faturamento"])
+            with app_module.app.test_request_context(
+                f"/api/contratos/{contrato_id}", method="PUT",
+                json={"whatsapp_faturamento": "false"},
+            ):
+                _, status = app_module.api_atualizar_contrato.__wrapped__(contrato_id)
+                self.assertEqual(status, 400)
+            with app_module.app.app_context():
+                saved = app_module.db.session.get(app_module.Contrato, contrato_id)
+                self.assertTrue(saved.whatsapp_faturamento)
+        finally:
+            with app_module.app.app_context():
+                if contrato_id:
+                    contrato = app_module.db.session.get(app_module.Contrato, contrato_id)
+                    if contrato:
+                        app_module.db.session.delete(contrato)
+                cliente = app_module.db.session.get(app_module.Cliente, cliente_id)
+                if cliente:
+                    app_module.db.session.delete(cliente)
+                app_module.db.session.commit()
+
+    def test_billing_whatsapp_requires_opt_in_and_does_not_affect_email(self):
+        cases = [
+            (None, "teste@example.com", "11987654321", 200, True, False),
+            (False, "teste@example.com", "11987654321", 200, True, False),
+            (True, "teste@example.com", "11987654321", 200, True, True),
+            (True, "", "11987654321", 200, False, True),
+            (False, "", "11987654321", 400, False, False),
+            (True, "teste@example.com", "", 400, False, False),
+        ]
+        for enabled, email_destino, telefone, expected_status, email_expected, wa_expected in cases:
+            with self.subTest(enabled=enabled, email=email_destino, telefone=telefone), tempfile.TemporaryDirectory() as root:
+                item = app_module.FaturamentoEnvio(
+                    id=1, medicao_id=10, contrato_id=11 if enabled is not None else None,
+                    cliente_nome="Cliente", cliente_cnpj="12345678000195",
+                    cliente_email=email_destino, cliente_telefone=telefone,
+                    competencia="2026-12", data_prevista="2026-12-10",
+                    valor=100, desconto=0, status="pendente",
+                )
+                medicao = app_module.Medicao(
+                    id=10, numero="110/2026", cliente_cnpj=item.cliente_cnpj,
+                    dt_vencimento=item.data_prevista, desconto=0,
+                    servicos=json.dumps([{"desc": "Revisado", "vtot": 100}]),
+                )
+                contrato = app_module.Contrato(whatsapp_faturamento=enabled, emails_faturamento="")
+                with (
+                    app_module.app.test_request_context(json={}),
+                    patch.object(app_module, "UPLOAD_ROOT", root),
+                    patch.object(app_module.db, "get_or_404", return_value=item),
+                    patch.object(app_module.db.session, "get", side_effect=lambda model, _: contrato if model is app_module.Contrato else None),
+                    patch.object(app_module.db.session, "commit"),
+                    patch.object(app_module, "_faturamento_obter_medicao", return_value=medicao),
+                    patch.object(app_module, "_inter_config_for_empresa", return_value={}),
+                    patch.object(app_module, "_build_pdf", return_value=app_module.app.response_class(b"%PDF-medicao")),
+                    patch.object(app_module, "smtp_send_text", return_value=None) as smtp,
+                    patch.object(app_module, "wa_send_pdf") as whatsapp,
+                    patch.object(app_module, "wa_send_media_bytes") as whatsapp_media,
+                    patch.object(app_module, "audit_event"),
+                ):
+                    app_module.request.environ["faturamento_inter_background_worker"] = True
+                    response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+                    self.assertEqual(status, expected_status, response.get_json())
+                    self.assertEqual(smtp.called, email_expected)
+                    self.assertEqual(whatsapp.called, wa_expected)
+                    whatsapp_media.assert_not_called()
+
     def test_billing_changes_emit_refresh_events_only_on_success(self):
         cases = [
             ("/api/cobranca/faturamento/1/nf", "POST", 200, True),
@@ -1494,7 +1580,7 @@ class BillingDeliveryTests(unittest.TestCase):
                 item = app_module.FaturamentoEnvio(
                     id=1, medicao_id=10, cliente_nome="Cliente",
                     cliente_cnpj="12345678000195", cliente_email="teste@example.com",
-                    cliente_telefone="", cliente_endereco="Rua A", cliente_bairro="Centro",
+                    cliente_telefone="11987654321", cliente_endereco="Rua A", cliente_bairro="Centro",
                     cliente_cidade="São Paulo", cliente_estado="SP", cliente_cep="01001000",
                     competencia="2026-12", data_prevista="2026-12-10", valor=100,
                     desconto=10, status="pendente", nf_caminho="nota.pdf", empresa_id=7,
@@ -1531,6 +1617,8 @@ class BillingDeliveryTests(unittest.TestCase):
                     patch.object(app_module, "_inter_request", side_effect=bank) as inter,
                     patch.object(app_module, "_build_pdf", return_value=pdf_data) as pdf,
                     patch.object(app_module, "smtp_send_text", side_effect=capture_email) as smtp,
+                    patch.object(app_module, "wa_send_pdf") as whatsapp,
+                    patch.object(app_module, "wa_send_media_bytes") as whatsapp_media,
                     patch.object(app_module, "audit_event"),
                 ):
                     response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
@@ -1555,6 +1643,8 @@ class BillingDeliveryTests(unittest.TestCase):
                 self.assertEqual(status, 200, response.get_json())
                 self.assertTrue(response.get_json()["ok"])
                 self.assertEqual(attachments, [b"%PDF-boleto", b"%PDF-nota", b"%PDF-medicao"])
+                whatsapp.assert_not_called()
+                whatsapp_media.assert_not_called()
                 self.assertIn("Prezado(a) <strong>Cliente</strong>", smtp.call_args.kwargs["corpo_html"])
                 self.assertEqual(pdf.call_args.args[0]["svcs"][0]["desc"], "Revisado")
                 self.assertEqual(inter.call_count, 3 if automatic else 0)

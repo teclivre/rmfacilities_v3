@@ -171,6 +171,38 @@ test('billing request is submitted once because retries run on the server', asyn
   assert.equal(result.envio_automatico, true);
 });
 
+test('contract form defaults WhatsApp off, restores the option and saves it', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const script = html.slice(html.indexOf('function openModalContrato('), html.indexOf('async function excluirContrato('));
+  const nodes = new Map();
+  const getNode = id => {
+    if (!nodes.has(id)) nodes.set(id, { value: '', checked: false, style: {}, classList: { add() {}, contains: () => false } });
+    return nodes.get(id);
+  };
+  let saved;
+  const ctx = vm.createContext({
+    document: { getElementById: getNode },
+    todos: [{ id: 1, nome: 'Cliente' }],
+    api: async (url, method, data) => {
+      if (method) { saved = data; return { ok: true }; }
+      return { id: 2, cliente_id: 1, whatsapp_faturamento: true };
+    },
+    toggleTipoVencimento() {}, calcVencimentoContrato() {}, setModalClean() {},
+    numBR: () => 0, showSt() {}, closeModal() {}, renderCli() {}, renderContratosCli() {},
+  });
+  vm.runInContext(script, ctx);
+  ctx.openModalContrato(1);
+  assert.equal(getNode('mct-whatsapp-fat').checked, false);
+  ctx.openModalContrato(1, 2);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(getNode('mct-whatsapp-fat').checked, true);
+  getNode('mct-whatsapp-fat').checked = false;
+  await ctx.salvarContratoCliente();
+  assert.equal(saved.whatsapp_faturamento, false);
+  ctx.openModalContrato(1);
+  assert.equal(getNode('mct-whatsapp-fat').checked, false);
+});
+
 test('API helpers never expose gateway HTML or invalid JSON', async () => {
   const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
   const script = html.slice(html.indexOf('async function api(url'), html.indexOf('function certInfoHtml('));

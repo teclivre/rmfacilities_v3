@@ -3052,12 +3052,22 @@ def api_cobranca_faturamento_enviar(id):
 
     contrato_fat = db.session.get(Contrato, item.contrato_id) if item.contrato_id else None
     emails = _faturamento_emails_inter(item, contrato_fat)
-    if not emails and not item.cliente_telefone:
+    enviar_whatsapp = bool(contrato_fat and contrato_fat.whatsapp_faturamento)
+    if enviar_whatsapp and not (item.cliente_telefone or "").strip():
+        item.status = "pendente"
+        db.session.commit()
+        return jsonify({
+            "erro": "O envio por WhatsApp está habilitado no contrato. Informe o telefone do cliente no faturamento.",
+            "medicao_id": medicao.id,
+            "medicao_numero": medicao.numero,
+            "item": item.to_dict(),
+        }), 400
+    if not emails and not enviar_whatsapp:
         item.status = "pendente"
         db.session.commit()
         return jsonify(
             {
-                "erro": "Informe um e-mail ou telefone para receber o faturamento.",
+                "erro": "Informe um e-mail para receber o faturamento ou habilite o envio por WhatsApp no contrato.",
                 "medicao_id": medicao.id,
                 "medicao_numero": medicao.numero,
                 "item": item.to_dict(),
@@ -3286,7 +3296,7 @@ def api_cobranca_faturamento_enviar(id):
             except Exception as ex:
                 erros.append(f"E-mail: {ex}")
 
-        if item.cliente_telefone:
+        if enviar_whatsapp:
             mensagem = (
                 f"Olá, {item.cliente_nome}! Segue o faturamento {medicao.numero} "
                 f"da competência {item.competencia}, no valor de R$ {valor_boleto:.2f}. "
@@ -4316,6 +4326,7 @@ class Contrato(db.Model):
     ultimo_reajuste_em = db.Column(db.String(10))
     obs = db.Column(db.Text, default="")
     emails_faturamento = db.Column(db.Text, default="")
+    whatsapp_faturamento = db.Column(db.Boolean, nullable=False, default=False)
     tipo_vencimento = db.Column(db.String(10), default="dias")
     dia_vencimento = db.Column(db.Integer, default=0)
     criado_em = db.Column(db.DateTime, default=utcnow)
@@ -14533,6 +14544,8 @@ def api_listar_contratos():
 def api_criar_contrato(cid):
     db.get_or_404(Cliente, cid)
     d = request.json or {}
+    if "whatsapp_faturamento" in d and not isinstance(d["whatsapp_faturamento"], bool):
+        return jsonify({"erro": "A opção de WhatsApp no faturamento deve ser verdadeira ou falsa."}), 400
     skip = ["id", "criado_em"]
     cols = [c.name for c in Contrato.__table__.columns if c.name not in skip]
     kw = {k: d[k] for k in cols if k in d}
@@ -14554,6 +14567,8 @@ def api_get_contrato(id):
 def api_atualizar_contrato(id):
     ct = db.get_or_404(Contrato, id)
     d = request.json or {}
+    if "whatsapp_faturamento" in d and not isinstance(d["whatsapp_faturamento"], bool):
+        return jsonify({"erro": "A opção de WhatsApp no faturamento deve ser verdadeira ou falsa."}), 400
     skip = {"id", "cliente_id", "criado_em"}
     cols = {col.name for col in Contrato.__table__.columns}
     for k, v in d.items():
@@ -43472,6 +43487,7 @@ with app.app_context(), _StartupSchemaLock():
         "contrato",
         [
             "emails_faturamento TEXT DEFAULT ''",
+            "whatsapp_faturamento BOOLEAN NOT NULL DEFAULT 0",
             "tipo_vencimento VARCHAR(10) DEFAULT 'dias'",
             "dia_vencimento INTEGER DEFAULT 0",
         ],

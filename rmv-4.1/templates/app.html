@@ -5364,6 +5364,10 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
       <div id="prev-vencimento" style="font-size:12px;color:var(--azul);margin:-6px 0 6px 2px;display:none"></div>
       <div class="f"><label>E-mails para envio de medição, NF e boleto</label><textarea id="mct-emails-fat" rows="2" placeholder="financeiro@cliente.com.br; fiscal@cliente.com.br"></textarea><div style="font-size:11px;color:var(--text-muted)">Separe por vírgula ou ponto e vírgula. Se vazio, usa o e-mail do cadastro do cliente.</div></div>
+      <div class="f">
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="mct-whatsapp-fat" style="width:auto">Enviar faturamento também por WhatsApp</label>
+        <div style="font-size:11px;color:var(--text-muted)">Quando marcado, envia boleto, medição e nota fiscal ao telefone informado no faturamento. O e-mail continua independente.</div>
+      </div>
       <div class="f"><label>Observação</label><textarea id="mct-obs" rows="2" placeholder="Observações sobre o contrato..."></textarea></div>
       <div class="brow" style="margin-top:6px">
         <button class="btn b-ci" onclick="closeModal('contrato')">Cancelar</button>
@@ -8148,6 +8152,7 @@ function openModalContrato(clienteId, contratoId){
   toggleTipoVencimento();
   document.getElementById('mct-obs').value='';
   document.getElementById('mct-emails-fat').value='';
+  document.getElementById('mct-whatsapp-fat').checked=false;
   document.getElementById('mct-status').value='Ativo';
   document.getElementById('btn-excluir-contrato').style.display='none';
   if(clienteId) document.getElementById('mcid').value=String(clienteId);
@@ -8177,6 +8182,7 @@ function openModalContrato(clienteId, contratoId){
       toggleTipoVencimento();
       document.getElementById('mct-obs').value=ct.obs||'';
       document.getElementById('mct-emails-fat').value=ct.emails_faturamento||'';
+      document.getElementById('mct-whatsapp-fat').checked=ct.whatsapp_faturamento===true;
       calcVencimentoContrato();
       document.getElementById('mod-contrato-tit').textContent='Editar contrato';
       document.getElementById('btn-excluir-contrato').style.display='';
@@ -8214,6 +8220,7 @@ async function salvarContratoCliente(){
     tipo_vencimento:document.getElementById('mtipo-venc').value,
     dia_vencimento:Math.min(31,Math.max(1,parseInt(document.getElementById('mdia-venc').value)||1)),
     emails_faturamento:(document.getElementById('mct-emails-fat').value||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).join('; '),
+    whatsapp_faturamento:document.getElementById('mct-whatsapp-fat').checked,
     obs:document.getElementById('mct-obs').value||''
   };
   const url=contratoId ? '/api/contratos/'+contratoId : '/api/clientes/'+clienteId+'/contratos';
