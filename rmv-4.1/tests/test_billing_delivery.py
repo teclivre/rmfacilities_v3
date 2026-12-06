@@ -352,6 +352,119 @@ class BillingDeliveryTests(unittest.TestCase):
         self.assertTrue(context.check_hostname)
         self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
 
+    def test_inter_reuses_unexpired_token_per_scope_and_account_but_tests_authentication(self):
+        cfg = {"base": "https://example.invalid", "client_id": "id", "client_secret": "secret",
+               "cert_arquivo": __file__, "cert_senha": "", "conta": "123"}
+        auth = []
+        now = [1000.0]
+
+        def urlopen(req, **kwargs):
+            response = MagicMock()
+            if req.full_url.endswith("/oauth/v2/token"):
+                auth.append(req)
+                data = {"access_token": f"token-{len(auth)}", "expires_in": 120}
+            else:
+                data = {"ok": True}
+            response.__enter__.return_value.read.return_value = json.dumps(data).encode()
+            return response
+
+        with (
+            patch.dict(app_module._INTER_TOKEN_CACHE, {}, clear=True),
+            patch.object(app_module, "_inter_config_for_empresa", return_value=cfg),
+            patch.object(ssl, "create_default_context"),
+            patch.object(app_module.time, "monotonic", side_effect=lambda: now[0]),
+            patch.object(app_module.urllib.request, "urlopen", side_effect=urlopen),
+        ):
+            for path in ("/one", "/two"):
+                app_module._inter_request("GET", path, scope="boleto-cobranca.read")
+            self.assertEqual(len(auth), 1)
+            app_module._inter_request("POST", "/other", scope="boleto-cobranca.write")
+            self.assertEqual(len(auth), 2)
+            app_module._inter_request("POST", None, scope="boleto-cobranca.read")
+            self.assertEqual(len(auth), 3)
+            cfg["conta"] = "456"
+            app_module._inter_request("GET", "/one", scope="boleto-cobranca.read")
+            self.assertEqual(len(auth), 4)
+            now[0] += 91
+            app_module._inter_request("GET", "/one", scope="boleto-cobranca.read")
+            self.assertEqual(len(auth), 5)
+
+    def test_inter_invalidates_unauthorized_token_without_retrying_operation(self):
+        cfg = {"base": "https://example.invalid", "client_id": "id", "client_secret": "secret",
+               "cert_arquivo": __file__, "cert_senha": "", "conta": "123"}
+        auth = []
+        operations = []
+
+        def urlopen(req, **kwargs):
+            response = MagicMock()
+            if req.full_url.endswith("/oauth/v2/token"):
+                auth.append(req)
+                data = {"access_token": f"token-{len(auth)}", "expires_in": 120}
+            else:
+                operations.append(req)
+                if len(operations) == 1:
+                    raise app_module.urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, BytesIO(b""))
+                data = {"ok": True}
+            response.__enter__.return_value.read.return_value = json.dumps(data).encode()
+            return response
+
+        with (
+            patch.dict(app_module._INTER_TOKEN_CACHE, {}, clear=True),
+            patch.object(app_module, "_inter_config_for_empresa", return_value=cfg),
+            patch.object(ssl, "create_default_context"),
+            patch.object(app_module.urllib.request, "urlopen", side_effect=urlopen),
+        ):
+            with self.assertRaises(app_module.InterHTTPError) as raised:
+                app_module._inter_request("POST", "/cobranca/v3/cobrancas", {})
+            self.assertEqual(len(operations), 1)
+            self.assertEqual(app_module._inter_classificar_falha(raised.exception)["etapa"], "operacao")
+            app_module._inter_request("GET", "/other")
+        self.assertEqual(len(auth), 2)
+
+    def test_inter_token_cache_tracks_certificate_and_requires_expiry(self):
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = b'{"access_token":"token","expires_in":120}'
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "certificate.pem")
+            with open(path, "wb") as file:
+                file.write(b"primeiro")
+            cfg = {"base": "https://example.invalid", "client_id": "id", "client_secret": "secret",
+                   "cert_senha": "", "conta": "123"}
+            with (
+                patch.dict(app_module._INTER_TOKEN_CACHE, {}, clear=True),
+                patch.object(app_module.urllib.request, "urlopen", return_value=response) as urlopen,
+            ):
+                app_module._inter_token(cfg, None, path, "read")
+                app_module._inter_token(cfg, None, path, "read")
+                self.assertEqual(urlopen.call_count, 1)
+                with open(path, "wb") as file:
+                    file.write(b"certificado substituido")
+                app_module._inter_token(cfg, None, path, "read")
+                self.assertEqual(urlopen.call_count, 2)
+                cfg["client_secret"] = "novo"
+                response.__enter__.return_value.read.return_value = b'{"access_token":"token"}'
+                app_module._inter_token(cfg, None, path, "read")
+                app_module._inter_token(cfg, None, path, "read")
+                self.assertEqual(urlopen.call_count, 4)
+
+    def test_inter_http_diagnostic_identifies_token_rate_limit(self):
+        cfg = {"base": "https://example.invalid", "client_id": "id", "client_secret": "secret",
+               "cert_arquivo": __file__, "cert_senha": "", "conta": "123"}
+        error = app_module.urllib.error.HTTPError(
+            "https://example.invalid/oauth/v2/token", 429, "Too Many Requests", {}, BytesIO(b"")
+        )
+        with (
+            patch.dict(app_module._INTER_TOKEN_CACHE, {}, clear=True),
+            patch.object(app_module, "_inter_config_for_empresa", return_value=cfg),
+            patch.object(ssl, "create_default_context"),
+            patch.object(app_module.urllib.request, "urlopen", side_effect=error),
+        ):
+            with self.assertRaises(app_module.InterHTTPError) as raised:
+                app_module._inter_request("GET", "/cobranca/v3/cobrancas/codigo/pdf")
+        self.assertEqual(app_module._inter_classificar_falha(raised.exception), {
+            "categoria": "resposta_http", "codigo_http": 429, "etapa": "autenticacao",
+        })
+
     def test_inter_reports_only_known_validation_fields_in_diagnostic(self):
         cfg = {"base": "https://example.invalid", "client_id": "id", "client_secret": "secret",
                "cert_arquivo": __file__, "cert_senha": "", "conta": "123"}
@@ -470,6 +583,10 @@ class BillingDeliveryTests(unittest.TestCase):
         self.assertEqual(result["cobranca"]["falha"], {"categoria": "resposta_http", "codigo_http": 403})
         self.assertEqual(result["pdf"]["status"], "resposta_invalida")
         self.assertNotIn("segredo", json.dumps(result))
+        with patch.object(app_module, "_inter_request", side_effect=RuntimeError("Banco Inter retornou HTTP 429")) as inter:
+            result = app_module._inter_diagnosticar_cobranca("codigo", None, True)
+        self.assertEqual(result["pdf"]["motivo"], "limite_de_requisicoes")
+        inter.assert_called_once()
 
     def test_billing_diagnostic_queries_only_existing_active_charge(self):
         cert, _ = self.inter_pem_pair()
@@ -875,6 +992,14 @@ class BillingDeliveryTests(unittest.TestCase):
                 app_module._inter_obter_pdf("codigo-1", 7, permitir_global=False)
         inter.assert_called_once()
         sleep.assert_not_called()
+        with (
+            patch.object(app_module, "_inter_request", side_effect=RuntimeError("Banco Inter retornou HTTP 429")) as inter,
+            patch.object(app_module.time, "sleep") as sleep,
+        ):
+            with self.assertRaises(app_module.InterPdfLimiteExcedido):
+                app_module._inter_obter_pdf("codigo-1", 7, permitir_global=False)
+        inter.assert_called_once()
+        sleep.assert_not_called()
 
     def test_pending_inter_pdf_reuses_charge_and_does_not_send_until_ready(self):
         processing = RuntimeError(
@@ -893,7 +1018,8 @@ class BillingDeliveryTests(unittest.TestCase):
             dt_vencimento=item.data_prevista, desconto=0,
             servicos=json.dumps([{"desc": "Revisado", "vtot": 100}]),
         )
-        bank = [processing, processing, processing, {"pdf": base64.b64encode(b"%PDF-boleto").decode()}]
+        bank = [RuntimeError("Banco Inter retornou HTTP 429"), processing, processing, processing,
+                {"pdf": base64.b64encode(b"%PDF-boleto").decode()}]
         with (
             tempfile.TemporaryDirectory() as root,
             app_module.app.test_request_context(json={}),
@@ -910,6 +1036,11 @@ class BillingDeliveryTests(unittest.TestCase):
         ):
             response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
             self.assertEqual(status, 202)
+            self.assertIn("HTTP 429", response.get_json()["mensagem"])
+            self.assertEqual(item.inter_codigo, "codigo-1")
+            smtp.assert_not_called()
+            response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+            self.assertEqual(status, 202)
             self.assertTrue(response.get_json()["processando_inter"])
             self.assertEqual(item.status, "pendente")
             self.assertEqual(item.inter_codigo, "codigo-1")
@@ -920,7 +1051,7 @@ class BillingDeliveryTests(unittest.TestCase):
             self.assertTrue(response.get_json()["ok"])
             smtp.assert_called_once()
             self.assertEqual(item.status, "enviado")
-        self.assertEqual(inter.call_count, 4)
+        self.assertEqual(inter.call_count, 5)
         self.assertTrue(all(call.args[0] == "GET" and call.args[1].endswith("/codigo-1/pdf")
                             for call in inter.call_args_list))
 

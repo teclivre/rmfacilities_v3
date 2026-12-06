@@ -1823,6 +1823,59 @@ _INTER_CAMPOS_COBRANCA = frozenset({
     "formasRecebimento",
 })
 _INTER_CAMPOS_ERRO_PREFIXO = "Campos indicados pelo Inter: "
+_INTER_TOKEN_CACHE = {}
+_INTER_TOKEN_LOCK = threading.Lock()
+
+
+class InterHTTPError(RuntimeError):
+    def __init__(self, mensagem, etapa):
+        super().__init__(mensagem)
+        self.etapa = etapa
+
+
+def _inter_token(cfg, context, cert_path, scope, testar=False):
+    stat = os.stat(cert_path)
+    identificador = json.dumps([
+        cfg["base"], cfg["client_id"], cfg["client_secret"], cfg["conta"],
+        cert_path, cfg.get("cert_senha") or "", stat.st_dev, stat.st_ino,
+        stat.st_size, stat.st_mtime_ns, scope,
+    ], ensure_ascii=False).encode()
+    chave = hashlib.sha256(identificador).digest()
+
+    def solicitar():
+        inicio = time.monotonic()
+        token_data = urllib.parse.urlencode({
+            "client_id": cfg["client_id"], "client_secret": cfg["client_secret"],
+            "grant_type": "client_credentials", "scope": scope,
+        }).encode()
+        token_req = urllib.request.Request(cfg["base"] + "/oauth/v2/token", data=token_data, method="POST")
+        token_req.add_header("Content-Type", "application/x-www-form-urlencoded")
+        with urllib.request.urlopen(token_req, context=context, timeout=30) as resp:
+            resposta = json.loads(resp.read().decode())
+        token = resposta.get("access_token")
+        if not token:
+            raise RuntimeError("O Banco Inter não retornou um token de acesso.")
+        try:
+            validade = float(resposta.get("expires_in", 0))
+        except (TypeError, ValueError):
+            validade = 0
+        validade = min(validade, 3600) if math.isfinite(validade) else 0
+        return token, inicio + max(0, validade - 30)
+
+    if testar:
+        return solicitar()[0], chave
+    with _INTER_TOKEN_LOCK:
+        cached = _INTER_TOKEN_CACHE.get(chave)
+        if cached and cached[1] > time.monotonic():
+            return cached[0], chave
+        token, expira = solicitar()
+        if expira > time.monotonic():
+            if len(_INTER_TOKEN_CACHE) >= 128 and chave not in _INTER_TOKEN_CACHE:
+                _INTER_TOKEN_CACHE.pop(next(iter(_INTER_TOKEN_CACHE)))
+            _INTER_TOKEN_CACHE[chave] = (token, expira)
+        else:
+            _INTER_TOKEN_CACHE.pop(chave, None)
+        return token, chave
 
 
 def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empresa_id=None, permitir_global=True):
@@ -1833,6 +1886,7 @@ def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empre
     cert_path = _cert_rel_to_abs(cfg["cert_arquivo"])
     if not cert_path or not os.path.exists(cert_path):
         raise RuntimeError("Certificado da integração Inter não encontrado.")
+    cert_original = cert_path
     import ssl
     import tempfile
     context = ssl.create_default_context()
@@ -1873,16 +1927,13 @@ def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empre
                 except OSError:
                     pass
             raise
+    etapa = "autenticacao"
+    token = chave_token = None
     try:
-        token_data = urllib.parse.urlencode({"client_id": cfg["client_id"], "client_secret": cfg["client_secret"], "grant_type": "client_credentials", "scope": scope}).encode()
-        token_req = urllib.request.Request(cfg["base"] + "/oauth/v2/token", data=token_data, method="POST")
-        token_req.add_header("Content-Type", "application/x-www-form-urlencoded")
-        with urllib.request.urlopen(token_req, context=context, timeout=30) as resp:
-            token = json.loads(resp.read().decode()).get("access_token")
-        if not token:
-            raise RuntimeError("O Banco Inter não retornou um token de acesso.")
+        token, chave_token = _inter_token(cfg, context, cert_original, scope, testar=path is None)
         if path is None:
             return {}
+        etapa = "operacao"
         payload = json.dumps(body or {}).encode() if body is not None else None
         req = urllib.request.Request(cfg["base"] + path, data=payload, method=method)
         req.add_header("Authorization", f"Bearer {token}")
@@ -1893,6 +1944,10 @@ def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empre
             raw = resp.read().decode()
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as ex:
+        if ex.code == 401 and etapa == "operacao" and chave_token:
+            with _INTER_TOKEN_LOCK:
+                if _INTER_TOKEN_CACHE.get(chave_token, (None,))[0] == token:
+                    _INTER_TOKEN_CACHE.pop(chave_token, None)
         detalhe = ex.read().decode("utf-8", errors="replace").strip()
         campos = []
         try:
@@ -1913,10 +1968,11 @@ def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empre
             )
         except (ValueError, AttributeError):
             pass
-        raise RuntimeError(
+        raise InterHTTPError(
             f"Banco Inter retornou HTTP {ex.code}"
             + (f". {_INTER_CAMPOS_ERRO_PREFIXO}{', '.join(campos)}." if campos else "")
-            + (f": {detalhe[:500]}" if detalhe else ".")
+            + (f": {detalhe[:500]}" if detalhe else "."),
+            etapa,
         ) from ex
     except urllib.error.URLError as ex:
         if isinstance(ex.reason, ssl.SSLError) and "TLSV1_ALERT_UNKNOWN_CA" in str(ex.reason).upper():
@@ -1944,6 +2000,7 @@ def _inter_classificar_falha(erro):
     http = None
     timeout = False
     tls = False
+    etapa = None
     while pendentes:
         atual = pendentes.pop()
         if id(atual) in visitados:
@@ -1952,6 +2009,8 @@ def _inter_classificar_falha(erro):
         textos.append(str(atual).upper())
         if isinstance(atual, urllib.error.HTTPError):
             http = atual.code
+        if isinstance(atual, InterHTTPError):
+            etapa = atual.etapa
         if isinstance(atual, (socket.timeout, TimeoutError)):
             timeout = True
         if isinstance(atual, ssl.SSLError):
@@ -1970,6 +2029,8 @@ def _inter_classificar_falha(erro):
         http = int(match.group(1)) if match else None
     if http is not None:
         resultado = {"categoria": "resposta_http", "codigo_http": http}
+        if etapa:
+            resultado["etapa"] = etapa
         match = re.search(
             re.escape(_INTER_CAMPOS_ERRO_PREFIXO) + r"([A-Za-z., ]+)",
             str(erro),
@@ -1992,6 +2053,10 @@ class InterPdfEmProcessamento(RuntimeError):
     pass
 
 
+class InterPdfLimiteExcedido(RuntimeError):
+    pass
+
+
 def _inter_pdf_em_processamento(ex):
     return (
         _inter_classificar_falha(ex).get("codigo_http") == 400
@@ -2008,6 +2073,11 @@ def _inter_obter_pdf(codigo, empresa_id, permitir_global):
                 empresa_id=empresa_id, permitir_global=permitir_global,
             )
         except RuntimeError as ex:
+            if _inter_classificar_falha(ex).get("codigo_http") == 429:
+                raise InterPdfLimiteExcedido(
+                    "O Inter limitou as consultas (HTTP 429). A cobrança já está registrada; "
+                    "aguarde alguns minutos e envie o faturamento novamente para recuperar o PDF."
+                ) from ex
             if not _inter_pdf_em_processamento(ex):
                 raise
             if tentativa == 2:
@@ -2036,6 +2106,9 @@ def _inter_diagnosticar_cobranca(codigo, empresa_id, permitir_global):
     except Exception as ex:
         resultado["cobranca"] = {"status": "falhou", "falha": _inter_classificar_falha(ex)}
         app.logger.warning("Diagnóstico Inter: consulta da cobrança falhou (%s)", type(ex).__name__)
+        if resultado["cobranca"]["falha"].get("codigo_http") == 429:
+            resultado["pdf"] = {"status": "nao_consultado", "motivo": "limite_de_requisicoes"}
+            return resultado
     try:
         dados_pdf = _inter_request("GET", caminho + "/pdf", **opcoes)
         pdf = dados_pdf.get("pdf") if isinstance(dados_pdf, dict) else None
@@ -2809,6 +2882,15 @@ def api_cobranca_faturamento_enviar(id):
         except InterPdfEmProcessamento as ex:
             item.inter_status = "EM_PROCESSAMENTO"
             item.inter_erro = ""
+            item.status = "pendente"
+            db.session.commit()
+            return jsonify({
+                "processando_inter": True, "mensagem": str(ex),
+                "medicao_id": medicao.id, "medicao_numero": medicao.numero,
+                "item": item.to_dict(),
+            }), 202
+        except InterPdfLimiteExcedido as ex:
+            item.inter_erro = str(ex)
             item.status = "pendente"
             db.session.commit()
             return jsonify({
