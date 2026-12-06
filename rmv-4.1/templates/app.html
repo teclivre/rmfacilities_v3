@@ -1187,7 +1187,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/static/img/pwa-icon.svg">
 <link rel="apple-touch-icon" href="/static/img/pwa-icon.svg">
-<link rel="stylesheet" href="/static/css/main.css?v=avisos-popup-1">
+<link rel="stylesheet" href="/static/css/main.css?v=folha-ux-1">
 <script src="/static/vendor/pdfjs/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
@@ -1580,19 +1580,20 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
 
       <!-- Workspace: lado esquerdo (funcionários disponíveis) + lado direito (folha selecionada) -->
-      <div id="fp-workspace" style="display:none;grid-template-columns:340px 1fr;gap:12px">
+      <div id="fp-status" class="fp-status" role="status" aria-live="polite"></div>
+      <div id="fp-workspace" class="fp-workspace" style="display:none">
         <!-- Coluna esquerda: funcionários disponíveis -->
-        <div class="card" style="margin:0;display:flex;flex-direction:column;max-height:78vh">
+        <div class="card fp-disponiveis" style="margin:0;display:flex;flex-direction:column;max-height:78vh">
           <div class="card-header" style="flex-direction:column;align-items:stretch;gap:6px">
             <span class="card-title">Funcionários disponíveis</span>
-            <input id="fp-busca-func" type="text" placeholder="Buscar por nome, RE, cargo…" oninput="fpFiltrarDisponiveis()" style="width:100%;padding:6px 8px;font-size:13px">
+            <input id="fp-busca-func" type="text" placeholder="Buscar por nome, RE, cargo…" oninput="fpFiltrarDisponiveis()" aria-label="Buscar funcionário disponível">
             <select id="fp-situacao-func" onchange="fpCarregarDisponiveis()" style="width:100%;padding:6px 8px;font-size:13px">
               <option value="ativos" selected>Ativos (inclui funcionários em férias)</option>
               <option value="inativos">Inativos e demitidos</option>
               <option value="todos">Ativos e inativos</option>
             </select>
             <select id="fp-posto-func" onchange="fpFiltrarDisponiveis()" style="width:100%;padding:6px 8px;font-size:13px"><option value="">Todos os postos</option></select>
-            <div style="font-size:11px;color:var(--text-muted)">Arraste para a folha à direita para incluir.</div>
+            <div class="fp-hint">Arraste para a folha ou clique em + para incluir.</div>
           </div>
           <div id="fp-lista-disponiveis" style="overflow-y:auto;padding:8px 12px;flex:1"></div>
         </div>
@@ -1640,7 +1641,9 @@ document.addEventListener('DOMContentLoaded',()=>{
             <button class="btn b-ghost b-sm" onclick="fpLimparFiltrosItens()" title="Limpar filtros">✕ Limpar</button>
           </div>
           <!-- Drop zone + tabela de itens -->
-          <div id="fp-drop-zone" class="tbl-wrap" style="max-height:55vh;overflow:auto;border:2px dashed transparent;transition:border-color .15s">
+          <div id="fp-drop-zone" class="fp-drop-zone">
+            <div class="fp-drop-hint" aria-hidden="true">↓ Arraste funcionários para esta área ou use o botão +</div>
+            <div class="tbl-wrap" style="max-height:55vh;overflow:auto">
             <table class="tbl">
               <thead><tr>
                 <th style="width:60px">#</th>
@@ -1658,6 +1661,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 <tr><td colspan="10" style="text-align:center;padding:30px;color:var(--text-muted)">Selecione ou crie uma folha para começar.</td></tr>
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       </div>
@@ -1719,11 +1723,11 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
 
       <!-- Modal: criar/editar folha -->
-      <div id="fp-mod-folha" class="modal-overlay" style="display:none" onclick="if(event.target===this)this.style.display='none'">
-        <div class="modal-box" style="max-width:480px;width:95vw">
-          <div class="modal-header">
+      <div id="fp-mod-folha" class="rm-modal-overlay" style="display:none" onclick="if(event.target===this)fpFecharModalFolha()" onkeydown="if(event.key==='Escape')fpFecharModalFolha()">
+        <div class="rm-modal-box fp-modal" role="dialog" aria-modal="true" aria-labelledby="fp-mod-folha-titulo">
+          <div class="fp-modal-header">
             <span id="fp-mod-folha-titulo" style="font-weight:700">Nova folha</span>
-            <button class="btn b-ghost b-sm" onclick="document.getElementById('fp-mod-folha').style.display='none'">✕</button>
+            <button type="button" class="btn b-gh b-sm" onclick="fpFecharModalFolha()" aria-label="Fechar">✕</button>
           </div>
           <div style="padding:16px">
             <input type="hidden" id="fp-mod-folha-id">
@@ -1747,8 +1751,8 @@ document.addEventListener('DOMContentLoaded',()=>{
             </div>
             <div class="f"><label>Observação</label><textarea id="fp-mod-folha-obs" rows="2" style="width:100%;resize:vertical"></textarea></div>
             <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">
-              <button class="btn b-ghost" onclick="document.getElementById('fp-mod-folha').style.display='none'">Cancelar</button>
-              <button class="btn b-az" onclick="fpSalvarFolha()">Salvar</button>
+              <button type="button" class="btn b-gh" onclick="fpFecharModalFolha()">Cancelar</button>
+              <button type="button" id="fp-mod-folha-salvar" class="btn b-az" onclick="fpSalvarFolha()">Salvar</button>
             </div>
           </div>
         </div>
@@ -13976,6 +13980,14 @@ const FP_STATE = {
   filtroDispText: '',
   filtroDispPosto: '',
 };
+const _fpPendentes = new Map(), _fpFilas = new Map();
+function fpPendencias(folhaId){return _fpPendentes.get(folhaId)||new Map();}
+
+function fpAviso(texto, tipo='i'){
+  const el=document.getElementById('fp-status');
+  if(el){el.textContent=texto;el.classList.toggle('is-error',tipo==='e');}
+  if(tipo==='e')rmMostrarAviso(texto);
+}
 
 function fpFmtMoeda(v){
   v = Number(v||0);
@@ -14033,7 +14045,7 @@ function fpStartAutoRefresh(){
             if(det && !det.error && !det.erro){
               FP_STATE.folhaSelecionada = det;
               fpRenderFolhaPainel();
-              toast('Folha atualizada por outro usuário.','i');
+              fpAviso('Folha atualizada por outro usuário.','i');
             }
           }
         }
@@ -14126,12 +14138,24 @@ function fpNovaFolha(){
   document.getElementById('fp-mod-folha-tipo').value = 'mensal';
   document.getElementById('fp-mod-folha-empresa').value = fpEmpresaFiltro() || '';
   document.getElementById('fp-mod-folha-obs').value = '';
-  document.getElementById('fp-mod-folha').style.display = 'flex';
+  fpAbrirModalFolha();
+}
+
+function fpAbrirModalFolha(){
+  const modal=document.getElementById('fp-mod-folha');
+  document.body.appendChild(modal);
+  modal.style.display='flex';
+  document.getElementById('fp-mod-folha-nome').focus();
+}
+
+function fpFecharModalFolha(){
+  if(document.getElementById('fp-mod-folha-salvar').disabled)return;
+  document.getElementById('fp-mod-folha').style.display='none';
 }
 
 function fpEditarFolha(){
   const f = FP_STATE.folhaSelecionada;
-  if(!f){ toast('Selecione uma folha.','e'); return; }
+  if(!f){ fpAviso('Selecione uma folha.','e'); return; }
   document.getElementById('fp-mod-folha-titulo').textContent = 'Editar folha';
   document.getElementById('fp-mod-folha-id').value = f.id;
   document.getElementById('fp-mod-folha-nome').value = f.nome || '';
@@ -14139,10 +14163,12 @@ function fpEditarFolha(){
   document.getElementById('fp-mod-folha-tipo').value = f.tipo || 'mensal';
   document.getElementById('fp-mod-folha-empresa').value = f.empresa_id || '';
   document.getElementById('fp-mod-folha-obs').value = f.obs || '';
-  document.getElementById('fp-mod-folha').style.display = 'flex';
+  fpAbrirModalFolha();
 }
 
 async function fpSalvarFolha(){
+  const btn = document.getElementById('fp-mod-folha-salvar');
+  if(btn.disabled)return;
   const id = document.getElementById('fp-mod-folha-id').value;
   const body = {
     nome: document.getElementById('fp-mod-folha-nome').value.trim(),
@@ -14151,31 +14177,36 @@ async function fpSalvarFolha(){
     empresa_id: document.getElementById('fp-mod-folha-empresa').value || null,
     obs: document.getElementById('fp-mod-folha-obs').value.trim(),
   };
-  if(!body.nome || !body.competencia){ toast('Nome e competência são obrigatórios.','e'); return; }
-  let r;
-  if(id){ r = await api('/api/folhas/'+id, 'PUT', body); }
-  else { r = await api('/api/folhas', 'POST', body); }
-  if(!r || r.error || r.erro){ toast(r?.error || r?.erro || 'Erro ao salvar folha.','e'); return; }
-  document.getElementById('fp-mod-folha').style.display='none';
-  toast(id?'Folha atualizada.':'Folha criada.','s');
-  // Se mudou de competência, refresh do filtro
-  if(body.competencia !== fpCompetenciaAtual()){
-    document.getElementById('fp-comp').value = body.competencia;
-  }
-  // Limpa selecao para evitar restaurar selecao antiga em fpCarregarFolhas
-  FP_STATE.folhaSelecionada = null;
-  const novoId = r.id || (id ? parseInt(id) : null);
-  await fpCarregarFolhas();
-  if(novoId){ await fpSelecionarFolha(novoId); }
+  if(!body.nome || !body.competencia){ fpAviso('Nome e competência são obrigatórios.','e'); return; }
+  btn.disabled=true;
+  try{
+    const r = id ? await api('/api/folhas/'+id, 'PUT', body) : await api('/api/folhas', 'POST', body);
+    if(!r || r.error || r.erro){ fpAviso(r?.error || r?.erro || 'Erro ao salvar folha.','e'); return; }
+    document.getElementById('fp-mod-folha').style.display='none';
+    fpAviso(id?'Folha atualizada.':'Folha criada.','s');
+    if(body.competencia !== fpCompetenciaAtual()) document.getElementById('fp-comp').value = body.competencia;
+    if(fpEmpresaFiltro() && String(fpEmpresaFiltro()) !== String(body.empresa_id || ''))
+      document.getElementById('fp-empresa').value = body.empresa_id || '';
+    FP_STATE.folhaSelecionada = null;
+    const novoId = r.id || (id ? parseInt(id,10) : null);
+    await fpCarregarFolhas();
+    if(novoId) await fpSelecionarFolha(novoId);
+  }finally{btn.disabled=false;}
 }
 
+let _fpSelecaoSeq = 0, _fpSelecaoDesejada = null;
 async function fpSelecionarFolha(fid){
+  const seq=++_fpSelecaoSeq;
+  _fpSelecaoDesejada=fid;
   const r = await api('/api/folhas/'+fid);
-  if(!r || r.error || r.erro){ toast(r?.error||r?.erro||'Erro ao carregar folha.','e'); return; }
+  if(seq!==_fpSelecaoSeq)return;
+  if(!r || r.error || r.erro){ fpAviso(r?.error||r?.erro||'Erro ao carregar folha.','e'); return; }
   FP_STATE.folhaSelecionada = r;
+  FP_STATE.disponiveis = [];
   document.getElementById('fp-workspace').style.display = 'grid';
   fpRenderListaFolhas();
   fpRenderFolhaPainel();
+  fpRenderDisponiveis();
   await fpCarregarDisponiveis();
 }
 
@@ -14227,6 +14258,7 @@ function fpSetupDropZone(editavel){
   // O drop zone aceita itens do grupo 'fp-func' (clone vindo da lista de disponíveis)
   _fpSortableDropZone = new Sortable(dz, {
     group: { name: 'fp-func', pull: false, put: true },
+    draggable: '.fp-disp-item',
     animation: 150,
     ghostClass: 'fp-sortable-ghost',
     onAdd: async (evt) => {
@@ -14239,24 +14271,27 @@ function fpSetupDropZone(editavel){
   });
 }
 
+let _fpDisponiveisSeq = 0;
 async function fpCarregarDisponiveis(){
   const f = FP_STATE.folhaSelecionada;
   if(!f) return;
+  const seq=++_fpDisponiveisSeq;
   const p = new URLSearchParams();
   p.set('folha_id', f.id);
   if(f.empresa_id) p.set('empresa_id', f.empresa_id);
   if(f.tipo) p.set('tipo', f.tipo);
   const situacao = document.getElementById('fp-situacao-func')?.value || 'ativos';
   p.set('situacao', situacao);
-  if(FP_STATE.filtroDispText) p.set('q', FP_STATE.filtroDispText);
   const r = await api('/api/folhas/disponiveis-funcionarios?'+p.toString());
-  FP_STATE.disponiveis = Array.isArray(r) ? r : [];
+  if(seq!==_fpDisponiveisSeq || FP_STATE.folhaSelecionada?.id!==f.id || _fpSelecaoDesejada!==f.id)return;
+  if(!Array.isArray(r)){fpAviso(r?.erro||r?.error||'Não foi possível carregar os funcionários disponíveis.','e');return;}
+  FP_STATE.disponiveis = r;
   // Popula select de posto preservando seleção atual
   const sel = document.getElementById('fp-posto-func');
   if(sel){
     const curr = sel.value;
     const postos = [...new Set(FP_STATE.disponiveis.map(x=>(x.posto_operacional||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
-    sel.innerHTML = '<option value="">Todos os postos</option>' + postos.map(p=>`<option value="${p}">${p}</option>`).join('');
+    sel.innerHTML = '<option value="">Todos os postos</option>' + postos.map(p=>`<option value="${fpEsc(p)}">${fpEsc(p)}</option>`).join('');
     if(postos.includes(curr)) sel.value = curr;
   }
   fpRenderDisponiveis();
@@ -14268,9 +14303,12 @@ function fpRenderDisponiveis(){
   if(!cont) return;
   const editavel = FP_STATE.folhaSelecionada && FP_STATE.folhaSelecionada.status === 'rascunho';
   const postoFiltro = (FP_STATE.filtroDispPosto||'').toLowerCase();
-  const lista = postoFiltro
-    ? FP_STATE.disponiveis.filter(x=>(x.posto_operacional||'').toLowerCase()===postoFiltro)
-    : FP_STATE.disponiveis;
+  const busca = FP_STATE.filtroDispText.toLowerCase();
+  const pendentes = fpPendencias(FP_STATE.folhaSelecionada?.id);
+  const lista = FP_STATE.disponiveis.filter(x=>
+    (!postoFiltro||(x.posto_operacional||'').toLowerCase()===postoFiltro) &&
+    (!busca||[x.nome,x.re,x.cargo,x.cpf].some(v=>String(v||'').toLowerCase().includes(busca)))
+  );
   if(!lista.length){
     cont.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:10px">Nenhum funcionário disponível.</div>';
     return;
@@ -14283,14 +14321,13 @@ function fpRenderDisponiveis(){
         ? `<span style="font-size:10px;background:var(--verm-cl);color:var(--verm);padding:1px 6px;border-radius:99px;font-weight:700;margin-left:4px">${fpEsc(f.status)}</span>`
         : '');
     return `
-    <div class="fp-disp-item" data-func-id="${f.id}"
-         style="border:1px solid var(--borda);border-radius:8px;padding:8px 10px;margin-bottom:6px;${editavel?'cursor:grab':'cursor:default;opacity:.7'};display:flex;align-items:center;gap:8px;background:var(--bg-card);color:var(--preto);transition:transform .12s,box-shadow .12s">
-      <div style="flex:1;min-width:0">
-        <div style="font-weight:700;font-size:13px;color:var(--preto);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${fpEsc(f.nome)}${statusBadge}</div>
-        <div style="font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${fpEsc(f.re)} ${f.cargo?'• '+fpEsc(f.cargo):''}${f.posto_operacional?' • '+fpEsc(f.posto_operacional):''}</div>
-        ${f.empresa_nome?'<div style="font-size:10px;color:var(--text-muted)">'+fpEsc(f.empresa_nome)+'</div>':''}
+    <div class="fp-disp-item${editavel?' is-editable':''}${pendentes.has(f.id)?' is-pending':''}" data-func-id="${f.id}">
+      <div class="fp-disp-info">
+        <div class="fp-disp-name">${fpEsc(f.nome)}${statusBadge}</div>
+        <div class="fp-disp-meta">${fpEsc(f.re)} ${f.cargo?'• '+fpEsc(f.cargo):''}${f.posto_operacional?' • '+fpEsc(f.posto_operacional):''}</div>
+        ${f.empresa_nome?'<div class="fp-disp-meta">'+fpEsc(f.empresa_nome)+'</div>':''}
       </div>
-      ${editavel?`<button class="btn b-az b-sm" onclick="fpAdicionarFuncionarios([${f.id}])" title="Adicionar">+</button>`:''}
+      ${editavel?`<button type="button" class="btn b-az b-sm fp-add-btn" onclick="fpAdicionarFuncionarios([${f.id}])" aria-label="Adicionar ${fpEsc(f.nome)}" title="Adicionar" ${pendentes.has(f.id)?'disabled':''}>${pendentes.has(f.id)?'…':'+'}</button>`:''}
     </div>
   `}).join('');
   // (Re)inicializa SortableJS na lista de disponíveis — clone pull para o drop-zone
@@ -14305,6 +14342,9 @@ function fpRenderDisponiveis(){
         dragClass: 'fp-sortable-drag',
         forceFallback: true,
         fallbackOnBody: true,
+        draggable: '.fp-disp-item:not(.is-pending)',
+        filter: 'button',
+        preventOnFilter: false,
       });
     }
   }
@@ -14324,19 +14364,59 @@ function fpOnDragStart(ev, fid){
 async function fpAdicionarFuncionarios(ids){
   const f = FP_STATE.folhaSelecionada;
   if(!f) return;
-  if(f.status !== 'rascunho'){ toast('Folha fechada não aceita alterações.','e'); return; }
-  const r = await api(`/api/folhas/${f.id}/funcionarios`, 'POST', {funcionario_ids: ids});
-  if(!r || r.error || r.erro){ toast(r?.error||r?.erro||'Erro ao adicionar.','e'); return; }
-  toast(`${r.adicionados||0} funcionário(s) adicionado(s).`,'s');
-  // Usa folha já retornada pelo POST — sem roundtrip extra, evita render fora de ordem
-  if(r.folha){
-    FP_STATE.folhaSelecionada = r.folha;
-    const idx = FP_STATE.folhas.findIndex(x => x.id === r.folha.id);
-    if(idx >= 0) FP_STATE.folhas[idx] = r.folha;
-  }
-  fpRenderFolhaPainel();
-  fpRenderListaFolhas();
-  await fpCarregarDisponiveis();
+  if(f.status !== 'rascunho'){ fpAviso('Folha fechada não aceita alterações.','e'); return; }
+  const pendentes=fpPendencias(f.id);
+  const novos=[...new Set(ids.map(Number))].filter(id=>Number.isInteger(id)&&id>0&&!pendentes.has(id));
+  if(!novos.length)return;
+  _fpPendentes.set(f.id,pendentes);
+  novos.forEach(id=>pendentes.set(id,FP_STATE.disponiveis.find(x=>x.id===id)||{id,nome:'Funcionário'}));
+  const nomeFiltro=document.getElementById('fp-filtro-nome'), postoFiltro=document.getElementById('fp-filtro-posto');
+  if(nomeFiltro)nomeFiltro.value='';
+  if(postoFiltro)postoFiltro.value='';
+  fpFiltrarItens();
+  fpRenderDisponiveis();
+  const executar=async()=>{
+    try{
+      const r=await api(`/api/folhas/${f.id}/funcionarios`, 'POST', {funcionario_ids: novos});
+      if(!r || r.error || r.erro){fpAviso(r?.error||r?.erro||'Erro ao adicionar funcionário.','e');return;}
+      let folha=r.folha;
+      if(!folha || !Array.isArray(folha.itens)) folha=await api('/api/folhas/'+f.id);
+      if(!folha || folha.error || folha.erro || !Array.isArray(folha.itens)){
+        fpAviso('A inclusão foi processada, mas não foi possível atualizar a folha. Reabra a folha para conferir antes de tentar novamente.','e');return;
+      }
+      const idx=FP_STATE.folhas.findIndex(x=>x.id===f.id);
+      if(idx>=0)FP_STATE.folhas[idx]=folha;
+      if(FP_STATE.folhaSelecionada?.id===f.id && _fpSelecaoDesejada===f.id){
+        ++_fpSelecaoSeq;
+        ++_fpDisponiveisSeq;
+        FP_STATE.folhaSelecionada=folha;
+        const incluidos=new Set(folha.itens.map(it=>it.funcionario_id));
+        FP_STATE.disponiveis=FP_STATE.disponiveis.filter(x=>!incluidos.has(x.id));
+        fpRenderFolhaPainel();
+        fpRenderListaFolhas();
+      }
+      if(r.adicionados)fpAviso(`${r.adicionados} funcionário(s) incluído(s) na folha.`, 's');
+      else fpAviso('Nenhum funcionário foi incluído. Confira se já está na folha ou pertence à empresa selecionada.', 'e');
+    }catch(error){
+      console.error('Falha ao atualizar inclusão na folha',error);
+      fpAviso('Não foi possível confirmar a inclusão. Reabra a folha para conferir antes de tentar novamente.','e');
+    }finally{
+      novos.forEach(id=>pendentes.delete(id));
+      if(!pendentes.size)_fpPendentes.delete(f.id);
+      if(FP_STATE.folhaSelecionada?.id===f.id && _fpSelecaoDesejada===f.id){
+        fpFiltrarItens();
+        fpRenderDisponiveis();
+        void fpCarregarDisponiveis().catch(error=>{
+          console.error('Falha ao atualizar funcionários disponíveis',error);
+          fpAviso('Não foi possível atualizar os funcionários disponíveis.','e');
+        });
+      }
+    }
+  };
+  const anterior=_fpFilas.get(f.id)||Promise.resolve();
+  const operacao=anterior.then(executar,executar);
+  _fpFilas.set(f.id,operacao);
+  try{await operacao;}finally{if(_fpFilas.get(f.id)===operacao)_fpFilas.delete(f.id);}
 }
 
 async function fpRemoverItem(funcId){
@@ -14344,7 +14424,7 @@ async function fpRemoverItem(funcId){
   if(!f) return;
   if(!confirm('Remover este funcionário da folha?')) return;
   const r = await api(`/api/folhas/${f.id}/funcionarios/${funcId}`, 'DELETE');
-  if(!r || r.error || r.erro){ toast(r?.error||r?.erro||'Erro ao remover.','e'); return; }
+  if(!r || r.error || r.erro){ fpAviso(r?.error||r?.erro||'Erro ao remover.','e'); return; }
   await fpSelecionarFolha(f.id);
   await fpCarregarFolhas();
 }
@@ -14353,7 +14433,7 @@ async function fpAtualizarSalarioBase(itemId, valor){
   const f = FP_STATE.folhaSelecionada;
   if(!f) return;
   const r = await api(`/api/folhas/${f.id}/itens/${itemId}`, 'PUT', {salario_base: parseFloat(valor)||0});
-  if(!r || r.error || r.erro){ toast(r?.error||r?.erro||'Erro ao atualizar.','e'); return; }
+  if(!r || r.error || r.erro){ fpAviso(r?.error||r?.erro||'Erro ao atualizar.','e'); return; }
   await fpRecarregarFolhaAtual();
 }
 
@@ -14369,8 +14449,8 @@ async function fpFecharFolha(){
   if(!f) return;
   if(!confirm(`Fechar a folha "${f.nome}"? Após fechar, ela não poderá ser editada (só reaberta).`)) return;
   const r = await api(`/api/folhas/${f.id}/fechar`, 'POST');
-  if(!r || r.error || r.erro){ toast(r?.error||r?.erro||'Erro ao fechar.','e'); return; }
-  toast('Folha fechada.','s');
+  if(!r || r.error || r.erro){ fpAviso(r?.error||r?.erro||'Erro ao fechar.','e'); return; }
+  fpAviso('Folha fechada.','s');
   await fpSelecionarFolha(f.id);
   await fpCarregarFolhas();
 }
@@ -14380,8 +14460,8 @@ async function fpReabrirFolha(){
   if(!f) return;
   if(!confirm('Reabrir esta folha? Ela voltará para rascunho e poderá ser editada.')) return;
   const r = await api(`/api/folhas/${f.id}/reabrir`, 'POST');
-  if(!r || r.error || r.erro){ toast(r?.error||r?.erro||'Erro ao reabrir.','e'); return; }
-  toast('Folha reaberta.','s');
+  if(!r || r.error || r.erro){ fpAviso(r?.error||r?.erro||'Erro ao reabrir.','e'); return; }
+  fpAviso('Folha reaberta.','s');
   await fpSelecionarFolha(f.id);
   await fpCarregarFolhas();
 }
@@ -14393,19 +14473,19 @@ async function fpMarcarPaga(){
   const dt = prompt('Data do pagamento (AAAA-MM-DD):', hoje);
   if(!dt) return;
   const r = await api(`/api/folhas/${f.id}/marcar-paga`, 'POST', {data_pagamento: dt});
-  if(!r || r.error || r.erro){ toast(r?.error||r?.erro||'Erro.','e'); return; }
-  toast('Folha marcada como paga.','s');
+  if(!r || r.error || r.erro){ fpAviso(r?.error||r?.erro||'Erro.','e'); return; }
+  fpAviso('Folha marcada como paga.','s');
   await fpSelecionarFolha(f.id);
   await fpCarregarFolhas();
 }
 
 async function fpNotificarPagamento(){
   const f=FP_STATE.folhaSelecionada;
-  if(!f){ toast('Selecione uma folha.','e'); return; }
+  if(!f){ fpAviso('Selecione uma folha.','e'); return; }
   if(!confirm(`Enviar aviso de pagamento da folha "${f.nome}" para os colaboradores?`)) return;
   const r=await api(`/api/folhas/${f.id}/notificar`,'POST');
-  if(!r||r.error||r.erro){ toast(r?.error||r?.erro||'Erro ao notificar pagamento.','e'); return; }
-  toast(`Notificações enviadas: ${r.enviados_push||0} app, ${r.enviados_whatsapp||0} WhatsApp, ${r.sem_contato||0} sem contato.`,'s');
+  if(!r||r.error||r.erro){ fpAviso(r?.error||r?.erro||'Erro ao notificar pagamento.','e'); return; }
+  fpAviso(`Notificações enviadas: ${r.enviados_push||0} app, ${r.enviados_whatsapp||0} WhatsApp, ${r.sem_contato||0} sem contato.`,'s');
 }
 
 async function fpExcluirFolha(){
@@ -14413,8 +14493,8 @@ async function fpExcluirFolha(){
   if(!f) return;
   if(!confirm(`Excluir definitivamente a folha "${f.nome}"? Esta ação não pode ser desfeita.`)) return;
   const r = await api(`/api/folhas/${f.id}`, 'DELETE');
-  if(!r || r.error || r.erro){ toast(r?.error||r?.erro||'Erro ao excluir.','e'); return; }
-  toast('Folha excluída.','s');
+  if(!r || r.error || r.erro){ fpAviso(r?.error||r?.erro||'Erro ao excluir.','e'); return; }
+  fpAviso('Folha excluída.','s');
   FP_STATE.folhaSelecionada = null;
   document.getElementById('fp-workspace').style.display = 'none';
   await fpCarregarFolhas();
@@ -14422,14 +14502,14 @@ async function fpExcluirFolha(){
 
 function fpExportar(fmt){
   const f = FP_STATE.folhaSelecionada;
-  if(!f){ toast('Selecione uma folha.','e'); return; }
+  if(!f){ fpAviso('Selecione uma folha.','e'); return; }
   const url = `/api/folhas/${f.id}/export.${fmt==='pdf'?'pdf':'xlsx'}`;
   window.open(url, '_blank');
 }
 
 async function fpExportarCnab(){
   const f = FP_STATE.folhaSelecionada;
-  if(!f){ toast('Selecione uma folha.','e'); return; }
+  if(!f){ fpAviso('Selecione uma folha.','e'); return; }
   const hoje = new Date().toISOString().slice(0,10);
   const data = prompt('Data de pagamento (AAAA-MM-DD):', f.data_pagamento || hoje);
   if(!data) return;
@@ -14437,7 +14517,7 @@ async function fpExportarCnab(){
     const resp=await fetch(`/api/folhas/${f.id}/export.cnab240?data_pagamento=${encodeURIComponent(data)}`,{credentials:'same-origin'});
     if(!resp.ok){
       const erro=await resp.json().catch(()=>({}));
-      toast(erro.error||'Não foi possível gerar o CNAB240.','e');
+      fpAviso(erro.error||'Não foi possível gerar o CNAB240.','e');
       return;
     }
     const arquivo=await resp.blob();
@@ -14452,13 +14532,13 @@ async function fpExportarCnab(){
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }catch(error){
     console.error('Falha ao gerar CNAB240:',error);
-    toast('Erro ao gerar o CNAB240. Verifique a conexão e tente novamente.','e');
+    fpAviso('Erro ao gerar o CNAB240. Verifique a conexão e tente novamente.','e');
   }
 }
 
 async function fpImportarRetornoCnab(){
   const f = FP_STATE.folhaSelecionada;
-  if(!f){ toast('Selecione uma folha.','e'); return; }
+  if(!f){ fpAviso('Selecione uma folha.','e'); return; }
   const input = document.createElement('input');
   input.type = 'file'; input.accept = '.ret,.rem,.txt';
   input.onchange = async ()=>{
@@ -14466,8 +14546,8 @@ async function fpImportarRetornoCnab(){
     const fd = new FormData(); fd.append('arquivo', input.files[0]);
     const resp = await fetch(`/api/folhas/${f.id}/importar-retorno-cnab240`, {method:'POST', body:fd, credentials:'same-origin'});
     const r = await resp.json().catch(()=>({}));
-    if(!resp.ok || r.error){ toast(r.error||'Erro ao importar retorno.','e'); return; }
-    toast(`${r.atualizados} atualizado(s), ${r.rejeitados} rejeitado(s).`,'s');
+    if(!resp.ok || r.error){ fpAviso(r.error||'Erro ao importar retorno.','e'); return; }
+    fpAviso(`${r.atualizados} atualizado(s), ${r.rejeitados} rejeitado(s).`,'s');
     await fpSelecionarFolha(f.id);
   };
   input.click();
@@ -14480,11 +14560,11 @@ function fpFiltrarItens(){
   const q = (document.getElementById('fp-filtro-nome')?.value||'').trim().toLowerCase();
   const posto = (document.getElementById('fp-filtro-posto')?.value||'').trim().toLowerCase();
   const itens = (f.itens||[]).filter(it=>{
-    const okNome = !q || (it.nome||'').toLowerCase().includes(q) || (it.re||'').toLowerCase().includes(q);
+    const okNome = !q || String(it.nome||'').toLowerCase().includes(q) || String(it.re||'').toLowerCase().includes(q);
     const okPosto = !posto || (it.posto_operacional||'').toLowerCase()===posto;
     return okNome && okPosto;
   });
-  fpRenderItensTbody(itens, f.status==='rascunho');
+  fpRenderItensTbody(itens, f.status==='rascunho', [...fpPendencias(f.id).values()]);
 }
 
 function fpLimparFiltrosItens(){
@@ -14500,19 +14580,23 @@ function fpPopularFiltroPostoItens(itens){
   if(!sel) return;
   const curr = sel.value;
   const postos = [...new Set((itens||[]).map(it=>(it.posto_operacional||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
-  sel.innerHTML = '<option value="">Todos os postos</option>' + postos.map(p=>`<option value="${p.toLowerCase()}">${p}</option>`).join('');
+  sel.innerHTML = '<option value="">Todos os postos</option>' + postos.map(p=>`<option value="${fpEsc(p.toLowerCase())}">${fpEsc(p)}</option>`).join('');
   const found = postos.find(p=>p.toLowerCase()===curr);
   if(found) sel.value=curr;
 }
 
-function fpRenderItensTbody(itens, editavel){
+function fpRenderItensTbody(itens, editavel, pendentes=[]){
   const tb = document.getElementById('fp-tb-itens');
   if(!tb) return;
-  if(!itens.length){
+  if(!itens.length&&!pendentes.length){
     const msg = editavel ? 'Arraste funcionários da coluna esquerda para incluir nesta folha.' : 'Folha sem funcionários.';
     tb.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:30px;color:var(--text-muted)">${msg}</td></tr>`;
     return;
   }
+  const confirmados=new Set(itens.map(it=>it.funcionario_id));
+  const pendentesHtml=pendentes.filter(it=>!confirmados.has(it.id)).map(it=>
+    `<tr class="fp-pending-row"><td>…</td><td><b>${fpEsc(it.nome)}</b></td><td>${fpEsc(it.re)}</td><td>${fpEsc(it.cargo)}</td><td colspan="6">Adicionando à folha…</td></tr>`
+  ).join('');
   tb.innerHTML = itens.map((it,idx)=>{
     const baseCell = editavel
       ? `<input type="number" step="0.01" value="${Number(it.salario_base||0).toFixed(2)}" onchange="fpAtualizarSalarioBase(${it.id}, this.value)" style="width:110px;text-align:right;padding:4px 6px">`
@@ -14536,13 +14620,13 @@ function fpRenderItensTbody(itens, editavel){
       <td>${it.cnab_status==='processado'?'<span style="color:var(--verd);font-weight:700">Processado</span>':it.cnab_status==='rejeitado'?'<span style="color:var(--verm);font-weight:700" title="'+fpEsc(it.cnab_ocorrencias||'')+'">Rejeitado</span>':'<span style="color:var(--text-muted)">Pendente</span>'}</td>
       <td>${acao}</td>
     </tr>`;
-  }).join('');
+  }).join('')+pendentesHtml;
 }
 
 // ── Prévia da folha (nova aba) ───────────────────────────────────────────────
 function fpAbrirPrevia(){
   const f = FP_STATE.folhaSelecionada;
-  if(!f){ toast('Selecione uma folha.','e'); return; }
+  if(!f){ fpAviso('Selecione uma folha.','e'); return; }
   window.open(`/api/folhas/${f.id}/preview`, '_blank');
 }
 
