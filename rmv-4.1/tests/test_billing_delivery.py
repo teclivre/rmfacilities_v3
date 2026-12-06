@@ -289,6 +289,41 @@ class BillingDeliveryTests(unittest.TestCase):
         self.assertTrue(context.check_hostname)
         self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
 
+    def test_inter_reports_only_known_validation_fields_in_diagnostic(self):
+        cfg = {"base": "https://example.invalid", "client_id": "id", "client_secret": "secret",
+               "cert_arquivo": __file__, "cert_senha": "", "conta": "123"}
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = b'{"access_token":"token"}'
+        body = json.dumps({
+            "detail": "Dados inválidos.",
+            "violacoes": [
+                {"propriedade": "numDiasAgenda", "valor": "segredo"},
+                {"propriedade": "pagador.cep", "razao": "endereço privado"},
+                {"propriedade": "dados-privados", "valor": "segredo"},
+                {"propriedade": ["pagador.nome"]},
+            ],
+        }).encode()
+        error = app_module.urllib.error.HTTPError(
+            "https://example.invalid", 400, "Bad Request", {}, BytesIO(body)
+        )
+        with (
+            patch.object(app_module, "_inter_config_for_empresa", return_value=cfg),
+            patch.object(ssl, "create_default_context") as context,
+            patch.object(app_module.urllib.request, "urlopen", side_effect=[response, error]),
+        ):
+            with self.assertRaises(RuntimeError) as raised:
+                app_module._inter_request("POST", "/cobranca/v3/cobrancas", {})
+        context.return_value.load_cert_chain.assert_called_once()
+        message = str(raised.exception)
+        self.assertIn("Campos indicados pelo Inter: numDiasAgenda, pagador.cep", message)
+        self.assertNotIn("segredo", message)
+        self.assertNotIn("endereço privado", message)
+        self.assertNotIn("dados-privados", message)
+        self.assertEqual(app_module._inter_classificar_falha(message), {
+            "categoria": "resposta_http", "codigo_http": 400,
+            "campos": ["numDiasAgenda", "pagador.cep"],
+        })
+
     def test_inter_diagnostic_reports_failure_without_sensitive_data(self):
         cert, key = self.inter_pem_pair()
         package = pkcs12.serialize_key_and_certificates(
@@ -702,6 +737,7 @@ class BillingDeliveryTests(unittest.TestCase):
                 self.assertEqual(pdf.call_args.args[0]["svcs"][0]["desc"], "Revisado")
                 self.assertEqual(inter.call_count, 2 if automatic else 0)
                 if automatic:
+                    self.assertEqual(inter.call_args_list[0].args[2]["numDiasAgenda"], 60)
                     self.assertEqual(inter.call_args_list[0].kwargs["empresa_id"], 7)
                     self.assertFalse(inter.call_args_list[0].kwargs["permitir_global"])
                     self.assertFalse(inter.call_args_list[1].kwargs["permitir_global"])

@@ -1794,6 +1794,18 @@ def _inter_config_for_empresa(empresa_id=None, permitir_global=True):
     }
 
 
+_INTER_CAMPOS_COBRANCA = frozenset({
+    "seuNumero", "valorNominal", "dataVencimento", "numDiasAgenda",
+    "pagador", "pagador.email", "pagador.cpfCnpj", "pagador.tipoPessoa",
+    "pagador.nome", "pagador.endereco", "pagador.bairro", "pagador.cidade",
+    "pagador.uf", "pagador.cep", "pagador.ddd", "pagador.telefone",
+    "email", "cpfCnpj", "tipoPessoa", "nome", "endereco", "bairro",
+    "cidade", "uf", "cep", "ddd", "telefone",
+    "formasRecebimento",
+})
+_INTER_CAMPOS_ERRO_PREFIXO = "Campos indicados pelo Inter: "
+
+
 def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empresa_id=None, permitir_global=True):
     cfg = _inter_config_for_empresa(empresa_id, permitir_global=permitir_global)
     required = [cfg.get(k) for k in ("client_id", "client_secret", "cert_arquivo", "conta")]
@@ -1863,8 +1875,17 @@ def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empre
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as ex:
         detalhe = ex.read().decode("utf-8", errors="replace").strip()
+        campos = []
         try:
             erro_api = json.loads(detalhe)
+            if ex.code == 400 and method == "POST" and path == "/cobranca/v3/cobrancas":
+                violacoes = erro_api.get("violacoes")
+                if isinstance(violacoes, list):
+                    campos = sorted({
+                        v["propriedade"] for v in violacoes
+                        if isinstance(v, dict) and isinstance(v.get("propriedade"), str)
+                        and v["propriedade"] in _INTER_CAMPOS_COBRANCA
+                    })
             detalhe = (
                 erro_api.get("detail")
                 or erro_api.get("message")
@@ -1875,6 +1896,7 @@ def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empre
             pass
         raise RuntimeError(
             f"Banco Inter retornou HTTP {ex.code}"
+            + (f". {_INTER_CAMPOS_ERRO_PREFIXO}{', '.join(campos)}." if campos else "")
             + (f": {detalhe[:500]}" if detalhe else ".")
         ) from ex
     except urllib.error.URLError as ex:
@@ -1928,7 +1950,16 @@ def _inter_classificar_falha(erro):
         match = re.search(r"\bHTTP\s+([1-5]\d{2})\b", texto)
         http = int(match.group(1)) if match else None
     if http is not None:
-        return {"categoria": "resposta_http", "codigo_http": http}
+        resultado = {"categoria": "resposta_http", "codigo_http": http}
+        match = re.search(
+            re.escape(_INTER_CAMPOS_ERRO_PREFIXO) + r"([A-Za-z., ]+)",
+            str(erro),
+        )
+        if match:
+            campos = sorted(set(match.group(1).rstrip(". ").split(", ")) & _INTER_CAMPOS_COBRANCA)
+            if campos:
+                resultado["campos"] = campos
+        return resultado
     if timeout:
         return {"categoria": "tempo_esgotado"}
     if tls:
@@ -2604,6 +2635,7 @@ def api_cobranca_faturamento_enviar(id):
                         "seuNumero": str(medicao.numero)[:15],
                         "valorNominal": valor_boleto,
                         "dataVencimento": _fat_venc(item),
+                        "numDiasAgenda": 60,
                         "pagador": pagador,
                         "formasRecebimento": ["BOLETO", "PIX"],
                     },
