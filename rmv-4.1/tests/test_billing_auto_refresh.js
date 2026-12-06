@@ -38,6 +38,31 @@ function setup() {
   return { ctx, nodes, card, events, timers, alerts };
 }
 
+test('measurement preview identifies its billing record for invoice net value', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const script = html.slice(html.indexOf('async function gerarPDF(){'), html.indexOf('function limparMed(){'));
+  const nodes = {
+    'btn-pdf': {}, 'emp-sel': { value: '7', selectedIndex: 0, options: [{ text: 'Empresa' }] },
+    'nmed': { value: '123' }, 'tipo-doc': { value: 'Medição' }, 'mesref': { value: '2026-12' },
+    'dtem': { value: '2026-12-01' }, 'dtvenc': { value: '2026-12-10' },
+    'c-cnpj': { value: '12345678000195' }, 'c-end': { value: '' }, 'c-resp': { value: '' },
+    'obs': { value: '' }, 'ass1': { value: '' }, 'ass2': { value: '' },
+  };
+  let submitted;
+  const ctx = vm.createContext({
+    document: { getElementById: id => nodes[id] }, medicaoAtualId: 42, cliAtual: { nome: 'Cliente' },
+    getSvcs: () => [{ desc: 'Serviço', vtot: 100 }], showSt: () => {},
+    fetch: async (url, opts) => { submitted = { url, body: JSON.parse(opts.body) }; return { ok: true, blob: async () => ({}) }; },
+    URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} },
+    window: { open() {} }, setTimeout() {},
+  });
+  vm.runInContext(script, ctx);
+  await ctx.gerarPDF();
+  assert.equal(submitted.url, '/api/pdf/preview');
+  assert.equal(submitted.body.medicao_id, 42);
+  assert.equal(submitted.body.cliente_cnpj, '12345678000195');
+});
+
 test('fiscal discounts require saved billing and submit the loaded version', async () => {
   const { ctx, nodes, alerts } = setup();
   const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');

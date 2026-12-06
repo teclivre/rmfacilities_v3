@@ -2892,14 +2892,30 @@ def _fat_boleto_dados(item):
     return _boleto_dados_pdf(caminho)
 
 
+def _fat_pdf_nota(payload, item):
+    if item and item.nf_caminho:
+        if (item.nf_valor or 0) > 0 and math.isfinite(item.nf_valor):
+            payload["nf_valor_pagamento"] = item.nf_valor
+        else:
+            payload["nf_valor_pendente"] = True
+
+
+def _fat_nota_da_medicao(id):
+    faturamentos = FaturamentoEnvio.query.filter_by(medicao_id=id).filter(
+        FaturamentoEnvio.nf_caminho.isnot(None), FaturamentoEnvio.nf_caminho != "",
+    ).all()
+    if len(faturamentos) > 1:
+        raise ValueError("Esta medição está vinculada a mais de um faturamento com nota fiscal. Abra o PDF pelo faturamento correspondente.")
+    return faturamentos[0] if faturamentos else None
+
+
 def _fat_pdf_medicao(medicao, item=None):
     empresa = db.session.get(Empresa, medicao.empresa_id) if medicao.empresa_id else None
     payload = {**medicao.to_dict(), "empresa": empresa.to_dict() if empresa else {}}
     boleto = _fat_boleto_dados(item)
     if boleto is not None:
         payload["boleto_info"] = boleto
-    if item and item.nf_caminho and (item.nf_valor or 0) > 0:
-        payload["nf_valor_pagamento"] = item.nf_valor
+    _fat_pdf_nota(payload, item)
     return _build_pdf(payload)
 
 
@@ -3142,14 +3158,17 @@ def api_cobranca_faturamento_enviar(id):
     db.session.commit()
 
     empresa_id = item.empresa_id or (cliente.empresa_id if cliente else None)
-    if (
-        only_digits(medicao.cliente_cnpj or "") != only_digits(item.cliente_cnpj or "")
-        or medicao.empresa_id != empresa_id
-    ):
+    divergencias = []
+    if only_digits(medicao.cliente_cnpj or "") != only_digits(item.cliente_cnpj or ""):
+        divergencias.append("CPF/CNPJ do cliente")
+    if medicao.empresa_id != empresa_id:
+        divergencias.append("empresa prestadora")
+    if divergencias:
         item.status = "pendente"
         db.session.commit()
         return jsonify({
-            "erro": "Os dados da medição não coincidem com o faturamento. Confira CPF/CNPJ e empresa na medição e no faturamento antes de enviar.",
+            "erro": "A medição e o faturamento têm dados diferentes: " + " e ".join(divergencias)
+                    + ". Abra a medição e confira esses dados antes de enviar. Essa divergência não se refere aos valores.",
             "medicao_id": medicao.id,
             "medicao_numero": medicao.numero,
         }), 400
@@ -41174,6 +41193,12 @@ def api_backup_restore():
 @lr
 def api_pdf(id):
     m = db.get_or_404(Medicao, id)
+    try:
+        faturamento = _fat_nota_da_medicao(id)
+    except ValueError as ex:
+        return jsonify({"erro": str(ex)}), 409
+    if faturamento:
+        return _fat_pdf_medicao(m, faturamento)
     emp = db.session.get(Empresa, m.empresa_id) if m.empresa_id else None
     d = m.to_dict()
     d["empresa"] = emp.to_dict() if emp else {}
@@ -41184,6 +41209,21 @@ def api_pdf(id):
 @lr
 def api_pdf_preview():
     d = request.json
+    medicao_id = to_num(d.get("medicao_id"))
+    if medicao_id:
+        medicao = db.get_or_404(Medicao, medicao_id)
+        d["desconto"] = medicao.desconto or 0
+        try:
+            faturamento = _fat_nota_da_medicao(medicao_id)
+        except ValueError as ex:
+            return jsonify({"erro": str(ex)}), 409
+        if faturamento:
+            cliente = db.session.get(Cliente, faturamento.cliente_id) if faturamento.cliente_id else None
+            empresa_id = faturamento.empresa_id or (cliente.empresa_id if cliente else None)
+            if (only_digits(d.get("cliente_cnpj") or "") != only_digits(faturamento.cliente_cnpj or "")
+                    or (to_num(d.get("empresa_id")) or None) != empresa_id):
+                return jsonify({"erro": "Confira o CPF/CNPJ e a empresa da medição: eles devem corresponder ao faturamento para exibir o valor da nota."}), 409
+            _fat_pdf_nota(d, faturamento)
     if d.get("empresa_id"):
         emp = db.session.get(Empresa, d["empresa_id"])
         d["empresa"] = emp.to_dict() if emp else {}
@@ -41584,6 +41624,17 @@ def _build_pdf(d):
     story.append(svc_tbl)
     story.append(Spacer(1, 6))
 
+    bruto_tbl = Table(
+        [[
+            Paragraph("<b>Valor bruto dos serviços (medição):</b>", ps("brutol", fontSize=10, textColor=AZ)),
+            Paragraph(f"<b>{fmt_brl(sub)}</b>", ps("brutov", fontSize=10, alignment=TA_RIGHT, textColor=AZ)),
+        ]],
+        colWidths=[W * 0.68, W * 0.32],
+    )
+    bruto_tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), CI), ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#CCCCCC")), ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]))
+    story.append(bruto_tbl)
+    story.append(Spacer(1, 4))
+
     if desconto_pdf > 0:
         desconto_tbl = Table(
             [[
@@ -41600,16 +41651,25 @@ def _build_pdf(d):
         story.append(Spacer(1, 4))
         total_pdf = max(0, sub - desconto_pdf)
 
+    nf_valor_pagamento = d.get("nf_valor_pagamento")
+    if nf_valor_pagamento is not None and desconto_pdf > 0:
+        story.append(Paragraph(
+            f"Valor da medição após desconto: {fmt_brl(total_pdf)}",
+            ps("medliquido", fontSize=10, textColor=AZ),
+        ))
+        story.append(Spacer(1, 4))
+
     tot = Table(
         [
             [
                 Paragraph(
-                    "<b>VALOR LÍQUIDO DA MEDIÇÃO:</b>" if d.get("nf_valor_pagamento") is not None
-                    else "<b>VALOR TOTAL A RECEBER:</b>",
+                    "<b>Valor líquido da nota fiscal para pagamento:</b>" if nf_valor_pagamento is not None
+                    else ("<b>VALOR LÍQUIDO DA MEDIÇÃO:</b>" if d.get("nf_valor_pendente")
+                          else "<b>VALOR TOTAL A RECEBER:</b>"),
                     ps("tl", fontSize=13, textColor=VD),
                 ),
                 Paragraph(
-                    f"<b>{fmt_brl(total_pdf)}</b>",
+                    f"<b>{fmt_brl(nf_valor_pagamento if nf_valor_pagamento is not None else total_pdf)}</b>",
                     ps("tv2", fontSize=15, alignment=TA_RIGHT, textColor=VD),
                 ),
             ]
@@ -41631,10 +41691,10 @@ def _build_pdf(d):
     story.append(tot)
     story.append(Spacer(1, 10))
 
-    if d.get("nf_valor_pagamento") is not None:
+    if d.get("nf_valor_pendente"):
         story.append(Paragraph(
-            f"<b>Valor líquido da nota fiscal para pagamento: {fmt_brl(d['nf_valor_pagamento'])}</b>",
-            ps("nfliquido", fontSize=10, textColor=AZ),
+            "Valor líquido da nota fiscal não informado. Confira-o antes de gerar o boleto.",
+            ps("nfpendente", fontSize=10, textColor=AZ),
         ))
         story.append(Spacer(1, 8))
 
@@ -43685,18 +43745,14 @@ def api_medicao_enviar_email(id):
                 "erro": "E-mail do destinatário não informado e cliente não possui e-mail cadastrado."
             }
         ), 400
-    emp = db.session.get(Empresa, m.empresa_id) if m.empresa_id else None
-    md = m.to_dict()
-    md["empresa"] = emp.to_dict() if emp else {}
     try:
-        import io as _io
-
-        # gera PDF em memória
-        buf = _io.BytesIO()
-        _pdf_data = md.copy()
-        # build via _build_pdf retorna Response; precisa gerar bytes direto
-        # Chamamos a mesma lógica mas capturamos os bytes
-        resp = _build_pdf(_pdf_data)
+        faturamento = _fat_nota_da_medicao(id)
+    except ValueError as ex:
+        return jsonify({"erro": str(ex)}), 409
+    emp = db.session.get(Empresa, m.empresa_id) if m.empresa_id else None
+    try:
+        resp = _fat_pdf_medicao(m, faturamento)
+        resp.direct_passthrough = False
         pdf_bytes = resp.get_data()
         # salva temporário
         import tempfile
@@ -43709,9 +43765,15 @@ def api_medicao_enviar_email(id):
         slug = (m.cliente_nome or "cliente").replace(" ", "_")[:20]
         nome_arq = f"{tipo.replace(' ', '_')}_{numero.replace('/', '-')}_{slug}_{m.mes_ref or ''}.pdf"
         assunto = f"{tipo} Nº {numero} — {m.cliente_nome or ''}"
+        if faturamento:
+            valor_texto = (f"Valor líquido da nota fiscal para pagamento: {fmt_brl(faturamento.nf_valor)}\n"
+                           if (faturamento.nf_valor or 0) > 0 and math.isfinite(faturamento.nf_valor)
+                           else "Valor líquido da nota fiscal não informado.\n")
+        else:
+            valor_texto = f"Valor: {fmt_brl(m.valor_bruto)}\n"
         corpo = (
             f"Prezado(a),\n\nSegue em anexo a {tipo} Nº {numero} referente ao período {m.mes_ref or ''}.\n\n"
-            f"Valor: R$ {m.valor_bruto:,.2f}\nVencimento: {m.dt_vencimento or '-'}\n\n"
+            f"{valor_texto}Vencimento: {m.dt_vencimento or '-'}\n\n"
             f"Em caso de dúvidas, entre em contato conosco.\n\nAtenciosamente,\n{emp.nome if emp else 'RM Facilities'}"
         )
         smtp_send_text(

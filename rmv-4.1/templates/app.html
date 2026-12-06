@@ -7909,7 +7909,7 @@ async function gerarPDF(){
   if(!cNome){showSt('st-med','Informe o cliente antes de gerar o PDF.',true);return;}
   const btn=document.getElementById('btn-pdf'); btn.textContent='Gerando...'; btn.disabled=true;
   const svcs=getSvcs(); const ee=document.getElementById('emp-sel');
-  const d={numero:document.getElementById('nmed').value,tipo:document.getElementById('tipo-doc').value,
+  const d={medicao_id:medicaoAtualId,numero:document.getElementById('nmed').value,tipo:document.getElementById('tipo-doc').value,
     mes_ref:document.getElementById('mesref').value,dt_emissao:document.getElementById('dtem').value,
     dt_vencimento:document.getElementById('dtvenc').value,
     empresa_id:parseInt(ee.value)||null,empresa_nome:parseInt(ee.value)?(ee.options[ee.selectedIndex]?.text||''):'',

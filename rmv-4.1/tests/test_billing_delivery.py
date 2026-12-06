@@ -2127,9 +2127,129 @@ class BillingDeliveryTests(unittest.TestCase):
         with app_module.app.test_request_context(), patch.object(app_module, "_fat_boleto_dados", return_value=None):
             pdf = b"".join(app_module._fat_pdf_medicao(medicao, item).response)
         text = "\n".join(page.extract_text() for page in PdfReader(BytesIO(pdf)).pages)
+        self.assertIn("Valor bruto dos serviços (medição):", text)
+        self.assertIn("80,00", text)
+        self.assertIn("Valor da medição após desconto:", text)
         self.assertIn("75,00", text)
         self.assertIn("70,00", text)
         self.assertIn("nota fiscal para pagamento", text)
+        self.assertNotIn("VALOR TOTAL A RECEBER:", text)
+        self.assertEqual(app_module._fat_valor_boleto(item, medicao), 70)
+
+    def test_measurement_pdf_warns_when_invoice_net_is_missing(self):
+        from pypdf import PdfReader
+
+        medicao = app_module.Medicao(
+            numero="123", tipo="Medição", cliente_nome="Cliente", mes_ref="2026-12",
+            servicos='[{"desc":"Serviço","vtot":100}]', desconto=0,
+        )
+        item = app_module.FaturamentoEnvio(nf_caminho="nota.pdf", nf_valor=0)
+        with app_module.app.test_request_context(), patch.object(app_module, "_fat_boleto_dados", return_value=None):
+            pdf = b"".join(app_module._fat_pdf_medicao(medicao, item).response)
+        text = "\n".join(page.extract_text() for page in PdfReader(BytesIO(pdf)).pages)
+        self.assertIn("Valor líquido da nota fiscal não informado", text)
+        self.assertNotIn("VALOR TOTAL A RECEBER:", text)
+
+    def test_measurement_pdf_route_uses_linked_invoice_and_rejects_ambiguous_links(self):
+        from pypdf import PdfReader
+
+        with app_module.app.app_context():
+            medicao = app_module.Medicao(
+                numero="TESTE-PDF", tipo="Medição", cliente_nome="Cliente", mes_ref="2026-12",
+                servicos='[{"desc":"Serviço","vtot":100}]', desconto=10,
+            )
+            app_module.db.session.add(medicao)
+            app_module.db.session.flush()
+            item = app_module.FaturamentoEnvio(medicao_id=medicao.id, nf_caminho="nota.pdf", nf_valor=85)
+            app_module.db.session.add(item)
+            app_module.db.session.commit()
+            medicao_id, item_id = medicao.id, item.id
+        segundo_id = None
+        try:
+            with app_module.app.test_request_context():
+                pdf = b"".join(app_module.api_pdf.__wrapped__(medicao_id).response)
+                text = "\n".join(page.extract_text() for page in PdfReader(BytesIO(pdf)).pages)
+                self.assertIn("Valor bruto dos serviços (medição):", text)
+                self.assertIn("100,00", text)
+                self.assertIn("nota fiscal para pagamento", text)
+                self.assertIn("85,00", text)
+            preview = {
+                "medicao_id": medicao_id, "numero": "TESTE-PDF", "tipo": "Medição",
+                "cliente_nome": "Cliente", "cliente_cnpj": "", "empresa_id": None,
+                "servicos": [{"desc": "Serviço", "vtot": 100}], "mes_ref": "2026-12",
+            }
+            with app_module.app.test_request_context(json=preview):
+                pdf = b"".join(app_module.api_pdf_preview.__wrapped__().response)
+                text = "\n".join(page.extract_text() for page in PdfReader(BytesIO(pdf)).pages)
+                self.assertIn("90,00", text)
+                self.assertIn("85,00", text)
+                self.assertIn("nota fiscal para pagamento", text)
+            with app_module.app.test_request_context(json={**preview, "cliente_cnpj": "11111111111"}):
+                resposta, status = app_module.api_pdf_preview.__wrapped__()
+                self.assertEqual(status, 409)
+                self.assertIn("CPF/CNPJ", resposta.get_json()["erro"])
+            pdf_enviado = []
+
+            def capturar_email(destino, assunto, corpo, anexos):
+                with open(anexos[0]["path"], "rb") as arquivo:
+                    pdf_enviado.append(arquivo.read())
+                self.assertIn("Valor líquido da nota fiscal para pagamento: R$ 85,00", corpo)
+
+            with app_module.app.test_request_context(json={"email": "teste@example.com"}), \
+                 patch.object(app_module, "smtp_send_text", side_effect=capturar_email) as smtp, \
+                 patch.object(app_module, "audit_event"):
+                resposta = app_module.api_medicao_enviar_email.__wrapped__(medicao_id)
+                self.assertTrue(resposta.get_json()["ok"], resposta.get_json())
+                smtp.assert_called_once()
+            text = "\n".join(page.extract_text() for page in PdfReader(BytesIO(pdf_enviado[0])).pages)
+            self.assertIn("nota fiscal para pagamento", text)
+            self.assertIn("85,00", text)
+            with app_module.app.test_request_context():
+                segundo = app_module.FaturamentoEnvio(medicao_id=medicao_id, nf_caminho="outra.pdf", nf_valor=90)
+                app_module.db.session.add(segundo)
+                app_module.db.session.commit()
+                segundo_id = segundo.id
+                resposta, status = app_module.api_pdf.__wrapped__(medicao_id)
+                self.assertEqual(status, 409)
+                self.assertIn("mais de um faturamento", resposta.get_json()["erro"])
+        finally:
+            with app_module.app.app_context():
+                for model, ident in ((app_module.FaturamentoEnvio, segundo_id),
+                                     (app_module.FaturamentoEnvio, item_id), (app_module.Medicao, medicao_id)):
+                    obj = app_module.db.session.get(model, ident) if ident else None
+                    if obj:
+                        app_module.db.session.delete(obj)
+                app_module.db.session.commit()
+
+    def test_measurement_identity_mismatch_explains_fields_and_blocks_delivery(self):
+        for doc, empresa, esperado in (
+            ("11111111111", 7, "CPF/CNPJ do cliente"),
+            ("12345678000195", 8, "empresa prestadora"),
+            ("11111111111", 8, "CPF/CNPJ do cliente e empresa prestadora"),
+        ):
+            item = app_module.FaturamentoEnvio(
+                id=1, medicao_id=10, empresa_id=7, cliente_nome="Cliente",
+                cliente_cnpj="12345678000195", cliente_email="teste@example.com",
+                competencia="2026-12", data_prevista="2026-12-10",
+                valor=100, desconto=0, status="pendente",
+            )
+            medicao = app_module.Medicao(
+                id=10, numero="123", cliente_cnpj=doc, empresa_id=empresa,
+                servicos='[{"desc":"Serviço","vtot":100}]', desconto=0,
+            )
+            with self.subTest(esperado=esperado), app_module.app.test_request_context(json={}), \
+                 patch.object(app_module.db, "get_or_404", return_value=item), \
+                 patch.object(app_module.db.session, "get", return_value=None), \
+                 patch.object(app_module.db.session, "commit"), \
+                 patch.object(app_module, "_faturamento_obter_medicao", return_value=medicao), \
+                 patch.object(app_module, "_inter_request") as inter, \
+                 patch.object(app_module, "smtp_send_text") as smtp:
+                resposta, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+                self.assertEqual(status, 400)
+                self.assertIn(esperado, resposta.get_json()["erro"])
+                self.assertIn("não se refere aos valores", resposta.get_json()["erro"])
+                inter.assert_not_called()
+                smtp.assert_not_called()
 
     def test_extracts_nfse_access_key_and_net_value_from_pdf_text(self):
         chave = "1234567890" * 5
