@@ -3621,6 +3621,9 @@ class Empresa(db.Model):
             and self.inter_conta_corrente
         )
         d["inter_cert_configurado"] = bool(self.inter_cert_arquivo)
+        d["inter_cert_disponivel"] = bool(
+            self.inter_cert_arquivo and os.path.isfile(_cert_rel_to_abs(self.inter_cert_arquivo))
+        )
         d.pop("inter_client_secret", None)
         d.pop("inter_cert_senha", None)
         return d
@@ -13587,7 +13590,11 @@ def api_get_config():
         "cnab400_ambiente",
         "cnab400_retorno_diretorio",
     ]
-    return jsonify({k: gc(k) for k in chaves})
+    dados = {k: gc(k) for k in chaves}
+    dados["inter_cert_disponivel"] = bool(
+        dados["inter_cert_arquivo"] and os.path.isfile(_cert_rel_to_abs(dados["inter_cert_arquivo"]))
+    )
+    return jsonify(dados)
 
 
 @app.route("/api/config", methods=["POST"])

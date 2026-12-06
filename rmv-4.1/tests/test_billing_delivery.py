@@ -272,6 +272,69 @@ class BillingDeliveryTests(unittest.TestCase):
                 self.assertEqual(loaded[0].public_bytes(serialization.Encoding.PEM), cert)
                 self.assertEqual(loaded[1].public_bytes(serialization.Encoding.PEM), intermediate)
 
+    def test_company_inter_keeps_saved_certificate_when_editing_without_files(self):
+        cert, key = self.inter_pem_pair()
+        empresa = app_module.Empresa(id=7, nome="Empresa", inter_client_id="id")
+        with tempfile.TemporaryDirectory() as root:
+            data = {
+                "ambiente": "producao", "client_id": "id", "client_secret": "secret",
+                "conta_corrente": "123", "cert_sem_senha": "1",
+                "certificado": (BytesIO(cert), "inter.crt"),
+                "chave_privada": (BytesIO(key), "inter.key"),
+            }
+            with (
+                patch.object(app_module, "UPLOAD_ROOT", root),
+                patch.object(app_module.db, "get_or_404", return_value=empresa),
+                patch.object(app_module.db.session, "commit"),
+                patch.object(app_module, "audit_event"),
+            ):
+                with app_module.app.test_request_context(method="POST", data=data):
+                    response = app_module.api_empresa_inter_save.__wrapped__(7)
+                self.assertTrue(response.get_json()["empresa"]["inter_cert_disponivel"])
+                caminho, senha, segredo = empresa.inter_cert_arquivo, empresa.inter_cert_senha, empresa.inter_client_secret
+                with app_module.app.test_request_context(method="POST", data={
+                    "ambiente": "producao", "client_id": "id", "conta_corrente": "456",
+                }):
+                    response = app_module.api_empresa_inter_save.__wrapped__(7)
+                self.assertTrue(response.get_json()["empresa"]["inter_cert_disponivel"])
+                self.assertEqual((empresa.inter_cert_arquivo, empresa.inter_cert_senha, empresa.inter_client_secret),
+                                 (caminho, senha, segredo))
+                with open(os.path.join(root, caminho), "rb") as arquivo:
+                    saved_key, saved_cert, _ = pkcs12.load_key_and_certificates(arquivo.read(), None)
+                self.assertIsNotNone(saved_key)
+                self.assertIsNotNone(saved_cert)
+
+    def test_company_inter_reports_configured_but_missing_file(self):
+        empresa = app_module.Empresa(
+            id=7, nome="Empresa", inter_cert_arquivo="nao-existe/certificado.p12"
+        )
+        with tempfile.TemporaryDirectory() as root, patch.object(app_module, "UPLOAD_ROOT", root):
+            payload = empresa.to_dict()
+        self.assertTrue(payload["inter_cert_configurado"])
+        self.assertFalse(payload["inter_cert_disponivel"])
+
+    def test_global_inter_keeps_certificate_when_saving_without_a_file(self):
+        config = {
+            "inter_cert_arquivo": "inter/certificado.p12",
+            "inter_cert_senha": "senha",
+            "inter_client_secret": "segredo",
+        }
+        with (
+            app_module.app.test_request_context(method="POST", data={
+                "ambiente": "producao", "client_id": "id", "conta_corrente": "123",
+            }),
+            patch.object(app_module, "gc", side_effect=lambda key, default="": config.get(key, default)),
+            patch.object(app_module, "sc_cfg", side_effect=lambda key, value: config.update({key: value})),
+            patch.object(app_module, "save_upload") as upload,
+            patch.object(app_module, "audit_event"),
+        ):
+            response = app_module.api_save_config_inter.__wrapped__()
+        self.assertTrue(response.get_json()["ok"])
+        self.assertEqual(config["inter_cert_arquivo"], "inter/certificado.p12")
+        self.assertEqual(config["inter_cert_senha"], "senha")
+        self.assertEqual(config["inter_client_secret"], "segredo")
+        upload.assert_not_called()
+
     def test_inter_reports_rejected_client_ca_without_disabling_tls_validation(self):
         cfg = {"base": "https://example.invalid", "client_id": "id", "client_secret": "secret",
                "cert_arquivo": __file__, "cert_senha": "", "conta": "123"}

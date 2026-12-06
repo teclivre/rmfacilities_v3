@@ -4856,6 +4856,7 @@ document.addEventListener('DOMContentLoaded',()=>{
           <div class="f"><label>Senha do certificado</label><input id="cfg-inter-cert-senha" type="password" placeholder="Deixe vazio para manter"></div>
           <div class="f"><label>Certificado mTLS (.p12/.pfx/.pem/.crt)</label><input id="cfg-inter-cert" type="file" accept=".p12,.pfx,.pem,.crt"></div>
         </div>
+        <div id="cfg-inter-cert-info" class="hint" role="status"></div>
         <div class="brow" style="justify-content:flex-start;margin-top:12px"><button class="btn b-az" onclick="salvarConfigInter()">Salvar integração Inter</button></div>
         <div id="cfg-inter-status" class="st"></div>
       </div>
@@ -5432,7 +5433,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       <div class="g3">
         <div class="f"><label>Ambiente do Inter</label><select id="einter-ambiente"><option value="sandbox">Sandbox</option><option value="producao">Produção</option></select></div>
         <div class="f"><label>Client ID</label><input id="einter-client-id"></div>
-        <div class="f"><label>Conta corrente</label><input id="einter-conta" inputmode="numeric"></div>
+        <div class="f"><label>Conta corrente</label><input id="einter-conta" inputmode="numeric"><span class="hint">Somente números, incluindo o dígito, sem zeros à esquerda.</span></div>
       </div>
       <div class="g3">
         <div class="f"><label>Client Secret</label><input id="einter-secret" type="password" placeholder="Vazio mantém o atual"></div>
@@ -5440,6 +5441,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         <div class="f"><label>Chave privada (.key/.pem, para .crt/.pem)</label><input id="einter-key-file" type="file" accept=".key,.pem"></div>
         <div class="f"><label>Senha do certificado ou chave</label><input id="einter-cert-pass" type="password" placeholder="Vazio mantém a atual"></div>
       </div>
+      <div id="einter-cert-info" class="hint" role="status"></div>
       <label class="hint"><input id="einter-cert-sem-senha" type="checkbox"> O novo certificado ou chave não possui senha</label>
       <div id="einter-status" class="hint" style="margin:0 0 8px"></div>
       <button type="button" class="btn b-gh b-sm" onclick="testarInterEmpresa()">Testar credenciais salvas</button>
@@ -8269,6 +8271,12 @@ async function renderEmps(){
   </div>`).join('');
 }
 
+function interCertInfo(configurado,disponivel){
+  if(!configurado)return 'Nenhum certificado Inter salvo. Selecione um arquivo e salve a configuração.';
+  if(!disponivel)return 'Certificado vinculado, mas o arquivo não está disponível no servidor. Verifique o armazenamento ou envie o certificado novamente.';
+  return 'Certificado Inter salvo e disponível. Por segurança, os campos de arquivo ficam vazios ao reabrir; selecione arquivos somente para substituí-lo.';
+}
+
 function openModalEmp(modo,id){
   document.getElementById('eid').value='';
   ['enome','erazao','ecnpj','esite','econtato','econtato-email','econtato-tel','elogo','etel','eemail','ecep','elogr','enum-end','ebairro','ecidade','estado','ecompl','epix','ebanco','eagencia','econta','eboleto'].forEach(k=>document.getElementById(k).value='');
@@ -8278,6 +8286,7 @@ function openModalEmp(modo,id){
     document.getElementById('einter-cert-sem-senha').checked=false;
     document.getElementById('einter-status').textContent='Integração ainda não configurada.';
     document.getElementById('einter-status').style.color='';
+    document.getElementById('einter-cert-info').textContent=interCertInfo(false,false);
   }
   document.getElementById('ecert-file').value='';
   document.getElementById('ecert-pass').value='';
@@ -8316,6 +8325,7 @@ function openModalEmp(modo,id){
       document.getElementById('einter-ambiente').value=e.inter_ambiente||'sandbox';
       document.getElementById('einter-client-id').value=e.inter_client_id||'';
       document.getElementById('einter-conta').value=e.inter_conta_corrente||'';
+      document.getElementById('einter-cert-info').textContent=interCertInfo(e.inter_cert_configurado,e.inter_cert_disponivel);
       document.getElementById('einter-status').textContent=e.inter_configurada
         ? 'Credenciais cadastradas. Teste a autenticação antes de usar.'
         : (e.inter_cert_configurado?'Certificado cadastrado; complete as credenciais.':'Integração ainda não configurada.');
@@ -8623,6 +8633,7 @@ async function loadConfig(){
   document.getElementById('cfg-inter-ambiente').value=d.inter_ambiente||'sandbox';
   document.getElementById('cfg-inter-client-id').value=d.inter_client_id||'';
   document.getElementById('cfg-inter-conta').value=d.inter_conta_corrente||'';
+  document.getElementById('cfg-inter-cert-info').textContent=interCertInfo(!!d.inter_cert_arquivo,d.inter_cert_disponivel);
   document.getElementById('cfg-cnab-banco').value=d.cnab400_banco||'';
   document.getElementById('cfg-cnab-agencia').value=d.cnab400_agencia||'';
   document.getElementById('cfg-cnab-conta').value=d.cnab400_conta||'';
@@ -8648,6 +8659,13 @@ async function salvarConfigInter(){
   const r=await fetch('/api/config/inter',{method:'POST',body:fd,credentials:'same-origin'}).then(x=>x.json());
   showSt('cfg-inter-status',r?.erro||'Integração Inter salva.',!!r?.erro);
   document.getElementById('cfg-inter-secret').value='';document.getElementById('cfg-inter-cert-senha').value='';
+  if(!r?.erro){
+    const config=await api('/api/config');
+    document.getElementById('cfg-inter-cert-info').textContent=config?.erro
+      ? 'Não foi possível confirmar o certificado salvo. Reabra as configurações.'
+      : interCertInfo(!!config.inter_cert_arquivo,config.inter_cert_disponivel);
+    document.getElementById('cfg-inter-cert').value='';
+  }
 }
 
 async function salvarConfig(){

@@ -4,6 +4,30 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
+test('opening company settings displays saved or missing certificate without reattaching it', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const code = html.slice(html.indexOf('function interCertInfo('), html.indexOf('async function uploadCertEmpresa('));
+  const elements = {};
+  const document = { getElementById(id) {
+    return elements[id] ||= { value: '', style: {}, classList: { add() {} } };
+  }};
+  const company = { id: 7, inter_cert_configurado: true, inter_cert_disponivel: true };
+  const context = vm.createContext({
+    document, emps: [company], setModalClean() {}, setTimeout() {},
+    certInfoHtml() { return ''; }, maskCNPJ() {}, maskTelefone() {}, maskCEP() {},
+  });
+  vm.runInContext(code, context);
+  context.openModalEmp('editar', 7);
+  assert.equal(elements['einter-cert-file'].value, '');
+  assert.equal(elements['einter-key-file'].value, '');
+  assert.match(elements['einter-cert-info'].textContent, /salvo e disponível.*campos de arquivo ficam vazios/);
+  company.inter_cert_disponivel = false;
+  context.openModalEmp('editar', 7);
+  assert.match(elements['einter-cert-info'].textContent, /arquivo não está disponível/);
+  context.openModalEmp('novo');
+  assert.match(elements['einter-cert-info'].textContent, /Nenhum certificado Inter salvo/);
+});
+
 function setup(owner) {
   const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
   const code = html.slice(html.indexOf('async function salvarEmpresa(){'), html.indexOf('async function excluirEmp('));
