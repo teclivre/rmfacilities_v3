@@ -148,6 +148,30 @@ test('billing and detail errors are visible', () => {
   assert.equal(nodes['fat-detalhe-status-acoes'].className, 'st er');
 });
 
+test('billing board and detail show persisted partial delivery warnings', async () => {
+  const { ctx } = setup();
+  const card = ctx.fatKanbanCard({
+    id: 1, cliente_nome: 'Cliente', status: 'enviado',
+    envio_erro: 'Não foi possível enviar o boleto pelo WhatsApp.',
+  });
+  assert.match(card, /Falha no envio/);
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const script = html.slice(html.indexOf('let _fatDetalheId='), html.indexOf('async function fatDetalheAnexar('));
+  const nodes = new Map();
+  const get = id => {
+    if (!nodes.has(id)) nodes.set(id, { value: '', style: {}, textContent: '' });
+    return nodes.get(id);
+  };
+  ctx.document.getElementById = get;
+  ctx.document.querySelectorAll = () => [];
+  ctx.api = async url => url === '/api/empresas' ? [] : ({
+    item: { id: 1, status: 'enviado', envio_erro: 'Não foi possível enviar o boleto pelo WhatsApp.' },
+  });
+  vm.runInContext(script, ctx);
+  await ctx.fatDetalheCarregar(1);
+  assert.match(get('fat-detalhe-aviso-envio').textContent, /boleto pelo WhatsApp/);
+});
+
 test('a pending Inter PDF opens a five-second popup instead of a red status', async () => {
   const { ctx, nodes } = setup();
   const messages = [];
@@ -193,6 +217,7 @@ test('billing detail shows the scheduled popup but keeps errors visible', async 
   const statuses = [], popups = [];
   ctx.document.getElementById = id => id === 'fat-det-enviar' ? button : null;
   ctx.fatDetalheSalvar = async () => true;
+  ctx.fatDetalheOperacao = fn => fn();
   ctx.fatDetalheCarregar = async () => {};
   ctx.fatEnvioCarregar = async () => {};
   ctx.fatDetalheStatus = msg => statuses.push(msg);
@@ -208,6 +233,109 @@ test('billing detail shows the scheduled popup but keeps errors visible', async 
   assert.deepEqual(statuses, ['Falha ao enviar']);
   assert.deepEqual(popups, ['Agendado']);
   assert.equal(button.disabled, false);
+});
+
+test('billing detail opens in the same window and protects unsaved edits', async () => {
+  const { ctx } = setup();
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const script = html.slice(html.indexOf('let _fatDetalheId='), html.indexOf('async function fatDetalheAnexar('));
+  const nodes = new Map();
+  const get = id => {
+    if (!nodes.has(id)) {
+      const classes = new Set();
+      nodes.set(id, {
+        value: '', style: {}, textContent: '', files: [], focus() {}, hidden: false,
+        classList: { add: x => classes.add(x), remove: x => classes.delete(x), contains: x => classes.has(x) },
+      });
+    }
+    return nodes.get(id);
+  };
+  let promptCount = 0, allowClose = false;
+  ctx.document.getElementById = get;
+  ctx.document.querySelectorAll = () => [];
+  ctx.document.activeElement = { focus() {} };
+  ctx.URL = URL;
+  ctx.window = { location: { href: 'https://example.test/' }, history: { replaceState() {} } };
+  ctx.confirm = () => { promptCount++; return allowClose; };
+  ctx.fatEnvioAgendar = () => {};
+  ctx.api = async url => url === '/api/empresas' ? [] : ({
+    item: { id: 7, cliente_nome: 'Cliente', valor: 100, status: 'pendente' },
+  });
+  vm.runInContext(script, ctx);
+  const card = ctx.fatKanbanCard({ id: 7, status: 'pendente' });
+  assert.match(card, /fatDetalheAbrir\(7\)/);
+  await ctx.fatDetalheAbrir(7);
+  assert.equal(get('pg-faturamento-envio-detalhe').classList.contains('on'), true);
+  assert.equal(get('fat-detalhe-conteudo').hidden, false);
+  assert.equal(get('fat-det-nome').value, 'Cliente');
+  get('fat-det-nome').value = 'Alterado';
+  assert.equal(ctx.fatDetalheFechar(), false);
+  assert.equal(promptCount, 1);
+  let resolveSave;
+  ctx.api = () => new Promise(resolve => { resolveSave = resolve; });
+  const saving = ctx.fatDetalheSalvar();
+  assert.equal(get('fat-detalhe-fechar').disabled, true);
+  assert.equal(ctx.fatDetalheFechar(), false);
+  resolveSave({ ok: true });
+  assert.equal(await saving, true);
+  assert.equal(get('fat-detalhe-fechar').disabled, false);
+  get('fat-det-nome').value = 'Alterado novamente';
+  allowClose = true;
+  assert.equal(ctx.fatDetalheFechar(), true);
+  assert.equal(get('pg-faturamento-envio-detalhe').classList.contains('on'), false);
+});
+
+test('closing a loading billing modal ignores its late response', async () => {
+  const { ctx } = setup();
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const script = html.slice(html.indexOf('let _fatDetalheId='), html.indexOf('async function fatDetalheAnexar('));
+  const nodes = new Map();
+  const get = id => {
+    if (!nodes.has(id)) {
+      const classes = new Set();
+      nodes.set(id, {
+        value: '', style: {}, textContent: '', files: [], focus() {}, hidden: false,
+        classList: { add: x => classes.add(x), remove: x => classes.delete(x), contains: x => classes.has(x) },
+      });
+    }
+    return nodes.get(id);
+  };
+  ctx.document.getElementById = get; ctx.document.querySelectorAll = () => [];
+  ctx.document.activeElement = { focus() {} }; ctx.URL = URL;
+  ctx.window = { location: { href: 'https://example.test/?faturamento_envio=1' }, history: { replaceState() {} } };
+  ctx.confirm = () => true; ctx.fatEnvioAgendar = () => {};
+  const requests = {};
+  ctx.api = url => url === '/api/empresas' ? Promise.resolve([]) : new Promise(resolve => { requests[url] = resolve; });
+  vm.runInContext(script, ctx);
+  const first = ctx.fatDetalheAbrir(1);
+  assert.equal(ctx.fatDetalheFechar(), true);
+  const second = ctx.fatDetalheAbrir(2);
+  requests['/api/cobranca/faturamento/2']({ item: { id: 2, cliente_nome: 'Segundo', status: 'pendente' } });
+  await second;
+  requests['/api/cobranca/faturamento/1']({ item: { id: 1, cliente_nome: 'Primeiro', status: 'pendente' } });
+  await first;
+  assert.equal(get('fat-det-nome').value, 'Segundo');
+  assert.equal(vm.runInContext('_fatDetalheId', ctx), 2);
+});
+
+test('legacy billing links open the modal over the billing board', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const start = html.indexOf("document.addEventListener('DOMContentLoaded',async()=>{", html.indexOf('async function fatDetalheDiagnosticoInter'));
+  const script = html.slice(start, html.indexOf('async function cobrancarProcessar()', start));
+  const listeners = {}, calls = [];
+  const ctx = vm.createContext({
+    document: {
+      addEventListener: (event, fn) => { listeners[event] = fn; },
+      querySelector: () => ({}), getElementById: () => null,
+    },
+    window: { addEventListener() {} }, location: { search: '?faturamento_envio=12' },
+    URLSearchParams, _appInitPromise: Promise.resolve(), setInterval() {},
+    nav: page => calls.push(page), setSubAba: page => calls.push(page),
+    fatDetalheAbrir: id => calls.push(id), fatEnvioAgendar() {},
+  });
+  vm.runInContext(script, ctx);
+  await listeners.DOMContentLoaded();
+  assert.deepEqual(calls, ['cobrancas', 'pg-cobrancas', 12]);
 });
 
 test('billing quick send shows the popup for scheduled jobs', async () => {

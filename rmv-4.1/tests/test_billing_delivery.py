@@ -152,13 +152,15 @@ class BillingDeliveryTests(unittest.TestCase):
         ]
         for enabled, override, email_destino, telefone, expected_status, email_expected, wa_expected in cases:
             with self.subTest(enabled=enabled, override=override, email=email_destino, telefone=telefone), tempfile.TemporaryDirectory() as root:
+                with open(os.path.join(root, "boleto.pdf"), "wb") as boleto:
+                    boleto.write(b"%PDF-boleto")
                 item = app_module.FaturamentoEnvio(
                     id=1, medicao_id=10, contrato_id=11 if enabled is not None else None,
                     cliente_nome="Cliente", cliente_cnpj="12345678000195",
                     cliente_email=email_destino, cliente_telefone=telefone,
                     whatsapp_faturamento=override,
                     competencia="2026-12", data_prevista="2026-12-10",
-                    valor=100, desconto=0, status="pendente",
+                    valor=100, desconto=0, status="pendente", boleto_caminho="boleto.pdf",
                 )
                 medicao = app_module.Medicao(
                     id=10, numero="110/2026", cliente_cnpj=item.cliente_cnpj,
@@ -185,7 +187,160 @@ class BillingDeliveryTests(unittest.TestCase):
                     self.assertEqual(status, expected_status, response.get_json())
                     self.assertEqual(smtp.called, email_expected)
                     self.assertEqual(whatsapp.called, wa_expected)
+                    self.assertEqual(whatsapp.call_count, 2 if wa_expected else 0)
                     whatsapp_media.assert_not_called()
+
+    def test_whatsapp_sends_every_available_document_and_records_partial_failure(self):
+        for nf_name in ("nota.pdf", "nota.xml"):
+            for falha_boleto in (False, True):
+                with self.subTest(nf=nf_name, falha=falha_boleto), tempfile.TemporaryDirectory() as root:
+                    files = {"boleto.pdf": b"%PDF-boleto", nf_name: b"%PDF-nota" if nf_name.endswith(".pdf") else b"<nf/>"}
+                    for name, content in files.items():
+                        with open(os.path.join(root, name), "wb") as file:
+                            file.write(content)
+                    item = app_module.FaturamentoEnvio(
+                        id=1, medicao_id=10, cliente_nome="Cliente", cliente_cnpj="12345678000195",
+                        cliente_email="teste@example.com", cliente_telefone="11987654321",
+                        whatsapp_faturamento=True, data_prevista="2026-12-10",
+                        competencia="2026-12", valor=100, desconto=0, status="pendente",
+                        nf_caminho=nf_name, nf_valor=90, boleto_caminho="boleto.pdf",
+                    )
+                    medicao = app_module.Medicao(
+                        id=10, numero="123", cliente_cnpj=item.cliente_cnpj,
+                        dt_vencimento=item.data_prevista, desconto=0, servicos='[{"vtot":100}]',
+                    )
+                    docs = []
+
+                    def send_pdf(numero, caminho, nome, caption):
+                        with open(caminho, "rb") as file:
+                            docs.append((nome, file.read()))
+                        if falha_boleto and nome == "boleto.pdf":
+                            raise ValueError("erro com dados privados")
+
+                    def send_media(numero, content, nome, mime, caption):
+                        docs.append((nome, content))
+
+                    with (
+                        app_module.app.test_request_context(json={}),
+                        patch.object(app_module, "UPLOAD_ROOT", root),
+                        patch.object(app_module.db, "get_or_404", return_value=item),
+                        patch.object(app_module.db.session, "get", return_value=medicao),
+                        patch.object(app_module.db.session, "commit"),
+                        patch.object(app_module, "_extrair_nf_metadata", return_value={}),
+                        patch.object(app_module, "_build_pdf", return_value=app_module.app.response_class(b"%PDF-medicao")),
+                        patch.object(app_module, "smtp_send_text", return_value=None),
+                        patch.object(app_module, "wa_send_pdf", side_effect=send_pdf),
+                        patch.object(app_module, "wa_send_media_bytes", side_effect=send_media),
+                        patch.object(app_module, "audit_event"),
+                    ):
+                        app_module.request.environ["faturamento_inter_background_worker"] = True
+                        response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+                    self.assertEqual(status, 200, response.get_json())
+                    self.assertEqual([content for _, content in docs], [b"%PDF-boleto", files[nf_name], b"%PDF-medicao"])
+                    if falha_boleto:
+                        self.assertIn("boleto pelo WhatsApp", item.envio_erro)
+                        self.assertIn("Confira os documentos", item.envio_erro)
+                        self.assertNotIn("dados privados", item.envio_erro)
+                    else:
+                        self.assertEqual(item.envio_erro, "")
+
+    def test_whatsapp_without_boleto_does_not_send_only_measurement(self):
+        with tempfile.TemporaryDirectory() as root:
+            item = app_module.FaturamentoEnvio(
+                id=1, medicao_id=10, cliente_nome="Cliente", cliente_cnpj="12345678000195",
+                cliente_email="", cliente_telefone="11987654321",
+                whatsapp_faturamento=True, data_prevista="2026-12-10", valor=100,
+                desconto=0, status="pendente",
+            )
+            medicao = app_module.Medicao(
+                id=10, numero="123", cliente_cnpj=item.cliente_cnpj,
+                dt_vencimento=item.data_prevista, desconto=0, servicos='[{"vtot":100}]',
+            )
+            with (
+                app_module.app.test_request_context(json={}),
+                patch.object(app_module, "UPLOAD_ROOT", root),
+                patch.object(app_module.db, "get_or_404", return_value=item),
+                patch.object(app_module.db.session, "get", return_value=medicao),
+                patch.object(app_module.db.session, "commit"),
+                patch.object(app_module, "_inter_config_for_empresa", return_value={}),
+                patch.object(app_module, "smtp_send_text") as smtp,
+                patch.object(app_module, "wa_send_pdf") as whatsapp,
+                patch.object(app_module, "_build_pdf", return_value=app_module.app.response_class(b"%PDF-medicao")),
+                patch.object(app_module, "audit_event"),
+            ):
+                app_module.request.environ["faturamento_inter_background_worker"] = True
+                response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+                self.assertEqual(status, 400)
+                self.assertIn("boleto não está disponível", response.get_json()["erro"])
+                self.assertEqual(item.status, "erro")
+                smtp.assert_not_called()
+                whatsapp.assert_not_called()
+                item.cliente_email = "teste@example.com"
+                response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+                self.assertEqual(status, 200, response.get_json())
+                smtp.assert_called_once()
+                whatsapp.assert_not_called()
+                self.assertIn("boleto não está disponível", item.envio_erro)
+
+    def test_whatsapp_api_rejection_in_success_http_response_is_not_accepted(self):
+        with (
+            patch.object(app_module, "wa_cfg_por_tipo", return_value={
+                "url": "https://example.test", "instancia": "teste", "token": "",
+            }),
+            patch("urllib.request.urlopen", return_value=BytesIO(b'{"status":400,"error":"Bad Request"}')),
+            patch.object(app_module, "_wa_marcar_enviado_pelo_sistema") as marcar,
+        ):
+            with self.assertRaisesRegex(ValueError, "rejeitou"):
+                app_module.wa_send_media_bytes("11987654321", b"%PDF-teste", "doc.pdf")
+            marcar.assert_not_called()
+
+    def test_worker_persists_partial_whatsapp_failure_after_email_delivery(self):
+        with tempfile.TemporaryDirectory() as root:
+            for name in ("boleto.pdf", "nota.pdf"):
+                with open(os.path.join(root, name), "wb") as file:
+                    file.write(b"%PDF-teste")
+            with app_module.app.app_context():
+                medicao = app_module.Medicao(
+                    numero="123", cliente_cnpj="12345678000195",
+                    dt_vencimento="2026-12-10", desconto=0, servicos='[{"vtot":100}]',
+                )
+                app_module.db.session.add(medicao)
+                app_module.db.session.flush()
+                item = app_module.FaturamentoEnvio(
+                    medicao_id=medicao.id, cliente_nome="Cliente", cliente_cnpj="12345678000195",
+                    cliente_email="teste@example.com", cliente_telefone="11987654321",
+                    whatsapp_faturamento=True, competencia="2026-12", data_prevista="2026-12-10",
+                    valor=100, desconto=0, status="pendente", nf_caminho="nota.pdf",
+                    nf_valor=90, boleto_caminho="boleto.pdf",
+                )
+                app_module.db.session.add(item)
+                app_module.db.session.commit()
+                item_id, medicao_id = item.id, medicao.id
+            try:
+                with (
+                    patch.object(app_module, "UPLOAD_ROOT", root),
+                    patch.object(app_module, "_extrair_nf_metadata", return_value={}),
+                    patch.object(app_module, "_build_pdf", return_value=app_module.app.response_class(b"%PDF-medicao")),
+                    patch.object(app_module, "smtp_send_text", return_value=None) as smtp,
+                    patch.object(app_module, "wa_send_pdf", side_effect=[ValueError("rejeitado"), None]) as whatsapp,
+                    patch.object(app_module, "wa_send_media_bytes", return_value={}) as nf,
+                    patch.object(app_module, "audit_event"),
+                ):
+                    app_module._faturamento_inter_processar_job(item_id, "http://localhost/")
+                with app_module.app.app_context():
+                    saved = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                    self.assertEqual(saved.status, "enviado")
+                    self.assertIn("boleto pelo WhatsApp", saved.envio_erro)
+                    self.assertIn("Confira os documentos", saved.envio_erro)
+                    self.assertIsNone(saved.inter_retry_at)
+                smtp.assert_called_once()
+                self.assertEqual(whatsapp.call_count, 2)
+                nf.assert_called_once()
+            finally:
+                with app_module.app.app_context():
+                    app_module.db.session.delete(app_module.db.session.get(app_module.FaturamentoEnvio, item_id))
+                    app_module.db.session.delete(app_module.db.session.get(app_module.Medicao, medicao_id))
+                    app_module.db.session.commit()
 
     def test_billing_whatsapp_override_is_persisted_and_validated(self):
         with app_module.app.app_context():

@@ -2359,8 +2359,8 @@ def _faturamento_inter_processar_job(item_id, base_url):
         if item and item.inter_retry_enviando:
             item.status = "erro"
             item.inter_erro = (
-                "O servidor reiniciou durante o envio do e-mail. Confira se a mensagem foi entregue "
-                "antes de solicitar novo envio."
+                "O servidor reiniciou durante o envio do e-mail ou WhatsApp. Confira se a mensagem foi entregue "
+                "e quais documentos chegaram antes de solicitar novo envio."
             )
             item.inter_retry_at = None
             item.inter_retry_lock_until = None
@@ -3343,6 +3343,17 @@ def api_cobranca_faturamento_enviar(id):
                 }
             ), 502
 
+    whatsapp_sem_boleto = enviar_whatsapp and not boleto_path
+    aviso_whatsapp_sem_boleto = (
+        "WhatsApp não enviado: o boleto não está disponível. "
+        "Configure o Banco Inter ou anexe o boleto antes de enviar."
+    )
+    if whatsapp_sem_boleto and not emails:
+        item.status = "erro"
+        item.envio_erro = aviso_whatsapp_sem_boleto
+        db.session.commit()
+        return jsonify({"erro": item.envio_erro, "item": item.to_dict()}), 400
+
     if boleto_path:
         try:
             with open(boleto_path, "rb") as arquivo:
@@ -3355,6 +3366,10 @@ def api_cobranca_faturamento_enviar(id):
             return jsonify({"erro": "O boleto anexado não é um PDF válido. Confira o arquivo antes de enviar."}), 400
 
     pdf_path = None
+    enviado_whatsapp = 0
+    avisos_entrega = [aviso_whatsapp_sem_boleto] if whatsapp_sem_boleto else []
+    if whatsapp_sem_boleto:
+        erros.append(aviso_whatsapp_sem_boleto)
     try:
         empresa = db.session.get(Empresa, medicao.empresa_id) if medicao.empresa_id else None
         nome_medicao = f"Relatorio_Medicao_{secure_filename(medicao.numero or str(medicao.id))}.pdf"
@@ -3384,7 +3399,6 @@ def api_cobranca_faturamento_enviar(id):
         item.inter_retry_enviando = True
         db.session.commit()
         enviado_email = False
-        enviado_whatsapp = 0
         if emails:
             try:
                 recusados = smtp_send_text(
@@ -3397,10 +3411,12 @@ def api_cobranca_faturamento_enviar(id):
                 enviado_email = True
                 if recusados:
                     erros.append("E-mail recusado para: " + ", ".join(recusados))
+                    avisos_entrega.append("E-mail recusado para um ou mais destinatários.")
             except Exception as ex:
                 erros.append(f"E-mail: {ex}")
+                avisos_entrega.append("Não foi possível enviar o e-mail.")
 
-        if enviar_whatsapp:
+        if enviar_whatsapp and not whatsapp_sem_boleto:
             mensagem = (
                 f"Olá, {item.cliente_nome}! Segue o faturamento {medicao.numero} "
                 f"da competência {item.competencia}, no valor de R$ {valor_boleto:.2f}. "
@@ -3414,7 +3430,9 @@ def api_cobranca_faturamento_enviar(id):
                     wa_send_pdf(item.cliente_telefone, boleto_path, os.path.basename(boleto_path), mensagem)
                     enviado_whatsapp += 1
                 except Exception as ex:
-                    erros.append(f"WhatsApp (boleto): {ex}")
+                    app.logger.warning("Faturamento %s: falha WhatsApp boleto (%s)", item.id, type(ex).__name__)
+                    erros.append("Não foi possível enviar o boleto pelo WhatsApp.")
+                    avisos_entrega.append(erros[-1])
             if nf_disponivel:
                 try:
                     with open(nf_path, "rb") as nf_file:
@@ -3427,7 +3445,9 @@ def api_cobranca_faturamento_enviar(id):
                         )
                     enviado_whatsapp += 1
                 except Exception as ex:
-                    erros.append(f"WhatsApp (nota fiscal): {ex}")
+                    app.logger.warning("Faturamento %s: falha WhatsApp nota fiscal (%s)", item.id, type(ex).__name__)
+                    erros.append("Não foi possível enviar a nota fiscal pelo WhatsApp.")
+                    avisos_entrega.append(erros[-1])
             try:
                 wa_send_pdf(
                     item.cliente_telefone,
@@ -3437,11 +3457,14 @@ def api_cobranca_faturamento_enviar(id):
                 )
                 enviado_whatsapp += 1
             except Exception as ex:
-                erros.append(f"WhatsApp (medição): {ex}")
+                app.logger.warning("Faturamento %s: falha WhatsApp medição (%s)", item.id, type(ex).__name__)
+                erros.append("Não foi possível enviar a medição pelo WhatsApp.")
+                avisos_entrega.append(erros[-1])
 
         enviado = enviado_email or enviado_whatsapp == len(anexos)
     except Exception as ex:
         erros.append(f"Preparação dos anexos: {ex}")
+        avisos_entrega.append("Não foi possível preparar os anexos para envio.")
         enviado = False
     finally:
         if pdf_path:
@@ -3451,6 +3474,9 @@ def api_cobranca_faturamento_enviar(id):
                 pass
 
     item.status = "enviado" if enviado else "erro"
+    item.envio_erro = " ".join(avisos_entrega)[:2000]
+    if enviar_whatsapp and enviado_whatsapp and enviado_whatsapp < len(anexos):
+        item.envio_erro += " Confira os documentos recebidos antes de tentar novamente."
     item.data_envio = utcnow() if enviado else None
     item.inter_retry_at = None
     item.inter_retry_lock_until = None
@@ -5615,6 +5641,7 @@ class FaturamentoEnvio(db.Model):
     inter_origem = db.Column(db.String(20), default="")
     inter_status = db.Column(db.String(40), default="")
     inter_erro = db.Column(db.Text, default="")
+    envio_erro = db.Column(db.Text, default="")
     inter_retry_at = db.Column(db.DateTime)
     inter_retry_lock_until = db.Column(db.DateTime)
     inter_retry_attempts = db.Column(db.Integer, nullable=False, default=0)
@@ -8251,6 +8278,12 @@ def wa_send_media_bytes(numero, arquivo_bytes, nome_arquivo, mimetype="", captio
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             resultado = json.loads(r.read().decode())
+            if isinstance(resultado, dict) and (
+                resultado.get("error")
+                or (isinstance(resultado.get("status"), int) and resultado["status"] >= 400)
+                or str(resultado.get("status", "")).lower() in ("error", "failed")
+            ):
+                raise ValueError("A API do WhatsApp rejeitou o envio do documento.")
             _wa_marcar_enviado_pelo_sistema(num)
             return resultado
     except urllib.error.HTTPError as e:
@@ -43466,6 +43499,7 @@ with app.app_context(), _StartupSchemaLock():
             'data_vencimento VARCHAR(10) DEFAULT ""',
             'documentos_versao VARCHAR(80) DEFAULT ""',
             'inter_origem VARCHAR(20) DEFAULT ""',
+            'envio_erro TEXT DEFAULT ""',
             "inter_retry_at DATETIME",
             "inter_retry_lock_until DATETIME",
             "inter_retry_attempts INTEGER NOT NULL DEFAULT 0",
