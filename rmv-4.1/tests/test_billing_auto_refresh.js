@@ -145,3 +145,19 @@ test('billing and detail errors are visible', () => {
   assert.equal(nodes['fat-detalhe-status'].className, 'st er');
   assert.equal(nodes['fat-detalhe-status-acoes'].className, 'st er');
 });
+
+test('a pending Inter PDF is not reported as a sent invoice', async () => {
+  const { ctx } = setup();
+  const messages = [];
+  ctx.confirm = () => true;
+  ctx.api = async () => ({ processando_inter: true, mensagem: 'PDF em processamento' });
+  ctx.captureStatus = (text, ok) => messages.push([text, ok]);
+  vm.runInContext(`
+    _fatKanbanItens=[{id:1,cliente_nome:'Cliente',status:'pendente'}];
+    fatEnvioStatus=captureStatus;
+    fatEnvioCarregar=async()=>{};
+  `, ctx);
+  await ctx.fatKanbanMover(1, 'enviar');
+  assert.equal(messages.at(-1)[0], 'PDF em processamento');
+  assert.notEqual(messages.at(-1)[1], true);
+});

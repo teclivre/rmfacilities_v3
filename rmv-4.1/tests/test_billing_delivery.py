@@ -786,6 +786,78 @@ class BillingDeliveryTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "endereço"):
             app_module._faturamento_inter_pagador(item, cliente=None, emails=[])
 
+    def test_inter_pdf_retries_only_the_processing_response(self):
+        processing = RuntimeError(
+            "Banco Inter retornou HTTP 400: Não foi possível gerar o boleto PDF, "
+            "tente novamente após conclusão do processamento da cobrança."
+        )
+        with (
+            patch.object(app_module, "_inter_request", side_effect=[processing, {"pdf": "ok"}]) as inter,
+            patch.object(app_module.time, "sleep") as sleep,
+        ):
+            result = app_module._inter_obter_pdf("codigo-1", 7, permitir_global=False)
+        self.assertEqual(result, {"pdf": "ok"})
+        self.assertEqual(inter.call_count, 2)
+        self.assertTrue(all(call.args[1] == "/cobranca/v3/cobrancas/codigo-1/pdf"
+                            for call in inter.call_args_list))
+        sleep.assert_called_once_with(2)
+        with (
+            patch.object(app_module, "_inter_request", side_effect=RuntimeError("Banco Inter retornou HTTP 400: Conta inválida")) as inter,
+            patch.object(app_module.time, "sleep") as sleep,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Conta inválida"):
+                app_module._inter_obter_pdf("codigo-1", 7, permitir_global=False)
+        inter.assert_called_once()
+        sleep.assert_not_called()
+
+    def test_pending_inter_pdf_reuses_charge_and_does_not_send_until_ready(self):
+        processing = RuntimeError(
+            "Banco Inter retornou HTTP 400: Não foi possível gerar o boleto PDF, "
+            "tente novamente após conclusão do processamento da cobrança."
+        )
+        item = app_module.FaturamentoEnvio(
+            id=1, medicao_id=10, empresa_id=7, cliente_nome="Cliente",
+            cliente_cnpj="12345678000195", cliente_email="teste@example.com",
+            cliente_telefone="", competencia="2026-12", data_prevista="2026-12-10",
+            valor=100, desconto=0, status="erro", inter_codigo="codigo-1",
+            inter_origem="empresa", inter_status="EM_PROCESSAMENTO", inter_erro=str(processing),
+        )
+        medicao = app_module.Medicao(
+            id=10, numero="110/2026", cliente_cnpj=item.cliente_cnpj, empresa_id=7,
+            dt_vencimento=item.data_prevista, desconto=0,
+            servicos=json.dumps([{"desc": "Revisado", "vtot": 100}]),
+        )
+        bank = [processing, processing, processing, {"pdf": base64.b64encode(b"%PDF-boleto").decode()}]
+        with (
+            tempfile.TemporaryDirectory() as root,
+            app_module.app.test_request_context(json={}),
+            patch.object(app_module, "UPLOAD_ROOT", root),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+            patch.object(app_module.db.session, "get", side_effect=lambda model, _: medicao if model is app_module.Medicao else app_module.Empresa(id=7, nome="Empresa")),
+            patch.object(app_module.db.session, "commit"),
+            patch.object(app_module, "_inter_config_for_empresa", return_value={"client_id": "a", "client_secret": "b", "cert_arquivo": "c", "conta": "d"}),
+            patch.object(app_module, "_inter_request", side_effect=bank) as inter,
+            patch.object(app_module.time, "sleep"),
+            patch.object(app_module, "_build_pdf", return_value=app_module.app.response_class(b"%PDF-medicao")),
+            patch.object(app_module, "smtp_send_text") as smtp,
+            patch.object(app_module, "audit_event"),
+        ):
+            response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+            self.assertEqual(status, 202)
+            self.assertTrue(response.get_json()["processando_inter"])
+            self.assertEqual(item.status, "pendente")
+            self.assertEqual(item.inter_codigo, "codigo-1")
+            self.assertEqual(item.inter_erro, "")
+            smtp.assert_not_called()
+            response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+            self.assertEqual(status, 200, response.get_json())
+            self.assertTrue(response.get_json()["ok"])
+            smtp.assert_called_once()
+            self.assertEqual(item.status, "enviado")
+        self.assertEqual(inter.call_count, 4)
+        self.assertTrue(all(call.args[0] == "GET" and call.args[1].endswith("/codigo-1/pdf")
+                            for call in inter.call_args_list))
+
     def test_delivery_preserves_reviewed_measurement_and_sends_all_attachments(self):
         for automatic in (False, True):
             with self.subTest(automatic=automatic), tempfile.TemporaryDirectory() as root:

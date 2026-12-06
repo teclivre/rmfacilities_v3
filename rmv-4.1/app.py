@@ -1987,6 +1987,33 @@ def _inter_classificar_falha(erro):
     return {"categoria": "nao_classificado"}
 
 
+class InterPdfEmProcessamento(RuntimeError):
+    pass
+
+
+def _inter_obter_pdf(codigo, empresa_id, permitir_global):
+    for tentativa in range(3):
+        try:
+            return _inter_request(
+                "GET", f"/cobranca/v3/cobrancas/{codigo}/pdf",
+                scope="boleto-cobranca.read",
+                empresa_id=empresa_id, permitir_global=permitir_global,
+            )
+        except RuntimeError as ex:
+            pendente = (
+                _inter_classificar_falha(ex).get("codigo_http") == 400
+                and "tente novamente após conclusão do processamento da cobrança" in str(ex).casefold()
+            )
+            if not pendente:
+                raise
+            if tentativa == 2:
+                raise InterPdfEmProcessamento(
+                    "A cobrança já foi registrada e o Inter ainda está processando o PDF. "
+                    "Aguarde e envie o faturamento novamente; a cobrança existente será reutilizada."
+                ) from ex
+            time.sleep(2)
+
+
 def _inter_verificar_cobranca(item, cfg):
     cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
     contrato = db.session.get(Contrato, item.contrato_id) if item.contrato_id else None
@@ -2715,12 +2742,8 @@ def api_cobranca_faturamento_enviar(id):
             if not item.inter_codigo:
                 raise RuntimeError("Banco Inter não retornou o código da cobrança.")
 
-            boleto = _inter_request(
-                "GET",
-                f"/cobranca/v3/cobrancas/{item.inter_codigo}/pdf",
-                scope="boleto-cobranca.read",
-                empresa_id=empresa_inter,
-                permitir_global=item.inter_origem != "empresa",
+            boleto = _inter_obter_pdf(
+                item.inter_codigo, empresa_inter, permitir_global=item.inter_origem != "empresa",
             )
             boleto_pdf = base64.b64decode(boleto.get("pdf", "")) if boleto.get("pdf") else b""
             if not boleto_pdf.startswith(b"%PDF-"):
@@ -2737,6 +2760,16 @@ def api_cobranca_faturamento_enviar(id):
             item.inter_status = "BOLETO_GERADO"
             item.inter_erro = ""
             db.session.commit()
+        except InterPdfEmProcessamento as ex:
+            item.inter_status = "EM_PROCESSAMENTO"
+            item.inter_erro = ""
+            item.status = "pendente"
+            db.session.commit()
+            return jsonify({
+                "processando_inter": True, "mensagem": str(ex),
+                "medicao_id": medicao.id, "medicao_numero": medicao.numero,
+                "item": item.to_dict(),
+            }), 202
         except Exception as ex:
             item.inter_erro = str(ex)[:500]
             erros.append(f"Banco Inter: {ex}")
