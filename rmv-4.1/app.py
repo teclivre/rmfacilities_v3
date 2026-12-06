@@ -7,6 +7,7 @@ import mimetypes
 import zipfile
 import shutil
 import base64
+import binascii
 import time
 import smtplib
 import threading
@@ -1991,6 +1992,13 @@ class InterPdfEmProcessamento(RuntimeError):
     pass
 
 
+def _inter_pdf_em_processamento(ex):
+    return (
+        _inter_classificar_falha(ex).get("codigo_http") == 400
+        and "tente novamente após conclusão do processamento da cobrança" in str(ex).casefold()
+    )
+
+
 def _inter_obter_pdf(codigo, empresa_id, permitir_global):
     for tentativa in range(3):
         try:
@@ -2000,11 +2008,7 @@ def _inter_obter_pdf(codigo, empresa_id, permitir_global):
                 empresa_id=empresa_id, permitir_global=permitir_global,
             )
         except RuntimeError as ex:
-            pendente = (
-                _inter_classificar_falha(ex).get("codigo_http") == 400
-                and "tente novamente após conclusão do processamento da cobrança" in str(ex).casefold()
-            )
-            if not pendente:
+            if not _inter_pdf_em_processamento(ex):
                 raise
             if tentativa == 2:
                 raise InterPdfEmProcessamento(
@@ -2012,6 +2016,41 @@ def _inter_obter_pdf(codigo, empresa_id, permitir_global):
                     "Aguarde e envie o faturamento novamente; a cobrança existente será reutilizada."
                 ) from ex
             time.sleep(2)
+
+
+def _inter_diagnosticar_cobranca(codigo, empresa_id, permitir_global):
+    resultado = {}
+    caminho = f"/cobranca/v3/cobrancas/{codigo}"
+    opcoes = {"scope": "boleto-cobranca.read", "empresa_id": empresa_id, "permitir_global": permitir_global}
+    try:
+        dados = _inter_request("GET", caminho, **opcoes)
+        cobranca = dados.get("cobranca") if isinstance(dados, dict) else None
+        situacao = cobranca.get("situacao") if isinstance(cobranca, dict) else None
+        if isinstance(situacao, str) and situacao in {
+            "RECEBIDO", "A_RECEBER", "MARCADO_RECEBIDO", "ATRASADO", "CANCELADO",
+            "EXPIRADO", "FALHA_EMISSAO", "EM_PROCESSAMENTO", "PROTESTO",
+        }:
+            resultado["cobranca"] = {"status": "consultada", "situacao": situacao}
+        else:
+            resultado["cobranca"] = {"status": "resposta_invalida"}
+    except Exception as ex:
+        resultado["cobranca"] = {"status": "falhou", "falha": _inter_classificar_falha(ex)}
+        app.logger.warning("Diagnóstico Inter: consulta da cobrança falhou (%s)", type(ex).__name__)
+    try:
+        dados_pdf = _inter_request("GET", caminho + "/pdf", **opcoes)
+        pdf = dados_pdf.get("pdf") if isinstance(dados_pdf, dict) else None
+        try:
+            valido = bool(pdf and base64.b64decode(pdf).startswith(b"%PDF-"))
+        except (binascii.Error, ValueError, TypeError):
+            valido = False
+        resultado["pdf"] = {"status": "disponivel" if valido else "resposta_invalida"}
+    except Exception as ex:
+        if _inter_pdf_em_processamento(ex):
+            resultado["pdf"] = {"status": "em_processamento"}
+        else:
+            resultado["pdf"] = {"status": "falhou", "falha": _inter_classificar_falha(ex)}
+            app.logger.warning("Diagnóstico Inter: consulta do PDF falhou (%s)", type(ex).__name__)
+    return resultado
 
 
 def _inter_verificar_cobranca(item, cfg):
@@ -2103,6 +2142,7 @@ def _inter_diagnostico(empresa_id, item=None):
         "autenticacao": {"status": "nao_executada"},
         "observacoes": [
             "O diagnóstico não emite, altera ou cancela boletos.",
+            "Quando há cobrança ativa registrada, o diagnóstico consulta sua situação e seu PDF no Inter.",
             "A autenticação não confirma a titularidade da conta nem valida a cadeia do certificado localmente.",
             "O relatório não contém credenciais, tokens, chaves, dados do pagador ou respostas completas do banco.",
         ],
@@ -2175,6 +2215,10 @@ def _inter_diagnostico(empresa_id, item=None):
             relatorio["autenticacao"]["falha"]["categoria"], type(ex).__name__,
         )
     relatorio["autenticacao"]["duracao_ms"] = round((time.monotonic() - inicio_teste) * 1000)
+    if cobranca_ativa and relatorio["autenticacao"]["status"] == "aceita":
+        relatorio["faturamento"]["consulta_inter"] = _inter_diagnosticar_cobranca(
+            item.inter_codigo, empresa_id, permitir_global,
+        )
     relatorio["tls"] = {"verificacao_servidor": "ativada", "openssl": ssl.OPENSSL_VERSION}
     return relatorio
 
@@ -2727,6 +2771,8 @@ def api_cobranca_faturamento_enviar(id):
                         "valorNominal": valor_boleto,
                         "dataVencimento": _fat_venc(item),
                         "numDiasAgenda": 60,
+                        "multa": {"codigo": "PERCENTUAL", "taxa": 4},
+                        "mora": {"codigo": "TAXAMENSAL", "taxa": 2},
                         "pagador": pagador,
                         "formasRecebimento": ["BOLETO", "PIX"],
                     },

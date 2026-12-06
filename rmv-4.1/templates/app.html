@@ -1872,7 +1872,7 @@ document.addEventListener('DOMContentLoaded',()=>{
           <input id="fat-det-boleto" type="file" accept=".pdf,application/pdf" onchange="if(this.files.length)fatDetalheAnexarBoleto()">
           <div id="fat-det-boleto-info" style="font-size:12px;color:var(--text-muted);margin-top:6px">Nenhum boleto anexado. Se o Banco Inter estiver configurado, o sistema tentará gerar o boleto ao enviar.</div>
           <a id="fat-det-boleto-baixar" class="btn b-gh b-sm" style="display:none;margin-top:8px" target="_blank">Baixar boleto</a>
-          {% if session.get('perfil') == 'dono' %}<button type="button" class="btn b-gh b-sm" style="margin-top:8px" onclick="fatDetalheDiagnosticoInter(this)">Baixar diagnóstico Inter</button><div class="hint">Testa as credenciais salvas e registra a categoria da última falha, sem gerar boleto ou incluir senhas, chaves e tokens.</div>{% endif %}
+          {% if session.get('perfil') == 'dono' %}<button type="button" class="btn b-gh b-sm" style="margin-top:8px" onclick="fatDetalheDiagnosticoInter(this)">Baixar diagnóstico Inter</button><div class="hint">Testa as credenciais e consulta a situação e o PDF da cobrança registrada, sem emitir boleto ou incluir senhas, chaves, tokens ou dados do pagador no relatório.</div>{% endif %}
         </div>
         <div class="card" style="background:var(--cinza-cl);margin-top:12px;padding:12px">
           <div style="font-weight:700;margin-bottom:8px">Medição</div>
@@ -5432,7 +5432,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       {% if session.get('perfil') == 'dono' %}
       <div class="sep"></div>
       <div style="font-size:12px;font-weight:700;color:var(--azul);margin-bottom:6px">Cobrança Bolepix — Banco Inter</div>
-      <div class="hint" style="margin-bottom:8px">Crie e ative uma integração no Internet Banking Inter da empresa, com os escopos <code>boleto-cobranca.write</code> e <code>boleto-cobranca.read</code>. Cadastre as credenciais e o certificado dessa mesma conta e ambiente. Se houver certificados intermediários, envie a cadeia completa no arquivo do certificado. Use Sandbox para homologação. Novos boletos não usam a configuração global. <a href="https://developers.inter.co/references/cobranca-bolepix" target="_blank" rel="noopener noreferrer">Documentação Inter</a>.</div>
+      <div class="hint" style="margin-bottom:8px">Crie e ative uma integração no Internet Banking Inter da empresa, com os escopos <code>boleto-cobranca.write</code> e <code>boleto-cobranca.read</code>. Cadastre as credenciais e o certificado dessa mesma conta e ambiente. Se houver certificados intermediários, envie a cadeia completa no arquivo do certificado. Use Sandbox para homologação. Novos boletos usam multa de 4% e juros de 2% ao mês, e não usam a configuração global. Cobranças já registradas não são alteradas. <a href="https://developers.inter.co/references/cobranca-bolepix" target="_blank" rel="noopener noreferrer">Documentação Inter</a>.</div>
       <div class="g3">
         <div class="f"><label>Ambiente do Inter</label><select id="einter-ambiente"><option value="sandbox">Sandbox</option><option value="producao">Produção</option></select></div>
         <div class="f"><label>Client ID</label><input id="einter-client-id"></div>

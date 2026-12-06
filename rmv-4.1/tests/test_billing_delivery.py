@@ -430,6 +430,72 @@ class BillingDeliveryTests(unittest.TestCase):
             self.assertNotIn(secret, serialized)
         self.assertNotIn("BEGIN CERTIFICATE", serialized)
 
+    def test_inter_charge_diagnostic_reads_status_and_pdf_without_exposing_data(self):
+        private_pdf = b"%PDF-Informacoes privadas"
+        with patch.object(app_module, "_inter_request", side_effect=[
+            {"cobranca": {"situacao": "A_RECEBER", "pagador": {"nome": "Nome privado"}}},
+            {"pdf": base64.b64encode(private_pdf).decode()},
+        ]) as inter:
+            result = app_module._inter_diagnosticar_cobranca("codigo-privado", 7, False)
+        self.assertEqual(result, {
+            "cobranca": {"status": "consultada", "situacao": "A_RECEBER"},
+            "pdf": {"status": "disponivel"},
+        })
+        self.assertNotIn("privado", json.dumps(result))
+        self.assertEqual([call.args[0] for call in inter.call_args_list], ["GET", "GET"])
+        self.assertEqual([call.args[1] for call in inter.call_args_list], [
+            "/cobranca/v3/cobrancas/codigo-privado",
+            "/cobranca/v3/cobrancas/codigo-privado/pdf",
+        ])
+        self.assertTrue(all(call.kwargs == {
+            "scope": "boleto-cobranca.read", "empresa_id": 7, "permitir_global": False,
+        } for call in inter.call_args_list))
+
+    def test_inter_charge_diagnostic_reports_processing_and_other_failures(self):
+        processing = RuntimeError(
+            "Banco Inter retornou HTTP 400: Não foi possível gerar o boleto PDF, "
+            "tente novamente após conclusão do processamento da cobrança."
+        )
+        with patch.object(app_module, "_inter_request", side_effect=[
+            {"cobranca": {"situacao": "EM_PROCESSAMENTO"}}, processing,
+        ]):
+            result = app_module._inter_diagnosticar_cobranca("codigo", None, True)
+        self.assertEqual(result["cobranca"]["situacao"], "EM_PROCESSAMENTO")
+        self.assertEqual(result["pdf"]["status"], "em_processamento")
+        with patch.object(app_module, "_inter_request", side_effect=[
+            RuntimeError("Banco Inter retornou HTTP 403: segredo"),
+            {"pdf": "não é um PDF"},
+        ]):
+            result = app_module._inter_diagnosticar_cobranca("codigo", None, True)
+        self.assertEqual(result["cobranca"]["falha"], {"categoria": "resposta_http", "codigo_http": 403})
+        self.assertEqual(result["pdf"]["status"], "resposta_invalida")
+        self.assertNotIn("segredo", json.dumps(result))
+
+    def test_billing_diagnostic_queries_only_existing_active_charge(self):
+        cert, _ = self.inter_pem_pair()
+        empresa = app_module.Empresa(id=7, nome="Empresa", inter_client_id="id")
+        item = app_module.FaturamentoEnvio(id=5, inter_codigo="codigo", inter_origem="empresa")
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "certificate.pem")
+            with open(path, "wb") as file:
+                file.write(cert)
+            cfg = {"base": "https://cdpj.partners.bancointer.com.br", "client_id": "id",
+                   "client_secret": "secret", "cert_arquivo": path, "cert_senha": "", "conta": "123"}
+            with (
+                patch.object(app_module.db.session, "get", return_value=empresa),
+                patch.object(app_module, "_inter_config_for_empresa", return_value=cfg),
+                patch.object(app_module, "_inter_request", return_value={}),
+                patch.object(app_module, "_inter_diagnosticar_cobranca", return_value={"pdf": {"status": "disponivel"}}) as charge,
+            ):
+                report = app_module._inter_diagnostico(7, item)
+                self.assertEqual(report["faturamento"]["consulta_inter"]["pdf"]["status"], "disponivel")
+                charge.assert_called_once_with("codigo", 7, False)
+                charge.reset_mock()
+                item.inter_status = "CANCELADO"
+                report = app_module._inter_diagnostico(7, item)
+                self.assertNotIn("consulta_inter", report["faturamento"])
+                charge.assert_not_called()
+
     def test_inter_diagnostic_incomplete_configuration_does_not_contact_bank(self):
         with (
             patch.object(app_module.db.session, "get", return_value=app_module.Empresa(id=7, nome="Empresa")),
@@ -918,6 +984,8 @@ class BillingDeliveryTests(unittest.TestCase):
                 self.assertEqual(inter.call_count, 2 if automatic else 0)
                 if automatic:
                     self.assertEqual(inter.call_args_list[0].args[2]["numDiasAgenda"], 60)
+                    self.assertEqual(inter.call_args_list[0].args[2]["multa"], {"codigo": "PERCENTUAL", "taxa": 4})
+                    self.assertEqual(inter.call_args_list[0].args[2]["mora"], {"codigo": "TAXAMENSAL", "taxa": 2})
                     self.assertEqual(inter.call_args_list[0].kwargs["empresa_id"], 7)
                     self.assertFalse(inter.call_args_list[0].kwargs["permitir_global"])
                     self.assertFalse(inter.call_args_list[1].kwargs["permitir_global"])
