@@ -4544,6 +4544,18 @@ class Contrato(db.Model):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
 
+class ContratoServicoFiscal(db.Model):
+    __table_args__ = (
+        db.UniqueConstraint("contrato_id", "servico_id", name="uq_contrato_servico_fiscal"),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    contrato_id = db.Column(db.Integer, db.ForeignKey("contrato.id"), nullable=False, index=True)
+    servico_id = db.Column(db.Integer, db.ForeignKey("servico_fiscal.id"), nullable=False, index=True)
+    dados = db.Column(db.Text, nullable=False)
+    contrato = db.relationship("Contrato", backref=db.backref("servicos_fiscais", cascade="all, delete-orphan"))
+    servico = db.relationship("ServicoFiscal")
+
+
 class Medicao(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     numero = db.Column(db.String(20))
@@ -13891,6 +13903,59 @@ def api_operacional_relatorio_supervisao_pdf(id):
     )
 
 
+def _cnpj_normalizado_sql(coluna):
+    for caractere in (".", "/", "-", " "):
+        coluna = db.func.replace(coluna, caractere, "")
+    return coluna
+
+
+@app.route("/api/clientes/buscar-cnpj/<cnpj>")
+@lr
+def api_cliente_buscar_cnpj(cnpj):
+    cnpj = only_digits(cnpj)
+    if len(cnpj) != 14:
+        return jsonify({"erro": "CNPJ inválido."}), 400
+
+    clientes = Cliente.query.filter(_cnpj_normalizado_sql(Cliente.cnpj) == cnpj).limit(2).all()
+    if len(clientes) > 1:
+        return jsonify({"erro": "Há mais de um cliente com este CNPJ. Confira os cadastros existentes e preencha os dados manualmente."}), 409
+    if clientes:
+        cliente = clientes[0]
+        return jsonify({
+            "origem": "cliente", "nome": cliente.nome, "responsavel": cliente.responsavel or "",
+            "email": cliente.email or "", "telefone": cliente.telefone or "",
+            "cep": cliente.cep or "", "logradouro": cliente.logradouro or "",
+            "numero": cliente.numero_end or "", "complemento": cliente.complemento or "",
+            "bairro": cliente.bairro or "", "cidade": cliente.cidade or "", "estado": cliente.estado or "",
+        })
+
+    empresas = Empresa.query.filter(_cnpj_normalizado_sql(Empresa.cnpj) == cnpj).limit(2).all()
+    if len(empresas) > 1:
+        return jsonify({"erro": "Há mais de uma empresa com este CNPJ. Confira os cadastros existentes e preencha os dados manualmente."}), 409
+    if empresas:
+        empresa = empresas[0]
+        return jsonify({
+            "origem": "empresa", "nome": empresa.nome or "", "razao": empresa.razao or "",
+            "responsavel": empresa.contato_nome or "", "email": empresa.contato_email or empresa.email or "",
+            "telefone": empresa.contato_telefone or empresa.telefone or "", "cep": empresa.cep or "",
+            "logradouro": empresa.logradouro or "", "numero": empresa.numero or "",
+            "complemento": empresa.complemento or "", "bairro": empresa.bairro or "",
+            "cidade": empresa.cidade or "", "estado": empresa.estado or "",
+        })
+
+    fornecedores = Fornecedor.query.filter(_cnpj_normalizado_sql(Fornecedor.cnpj) == cnpj).limit(2).all()
+    if len(fornecedores) > 1:
+        return jsonify({"erro": "Há mais de um fornecedor com este CNPJ. Confira os cadastros existentes e preencha os dados manualmente."}), 409
+    if fornecedores:
+        fornecedor = fornecedores[0]
+        return jsonify({
+            "origem": "fornecedor", "nome": fornecedor.nome, "email": fornecedor.email or "",
+            "telefone": fornecedor.telefone or "", "logradouro": fornecedor.endereco or "",
+            "endereco_livre": bool(fornecedor.endereco),
+        })
+    return api_cnpj.__wrapped__(cnpj)
+
+
 @app.route("/api/cnpj/<cnpj>")
 @lr
 def api_cnpj(cnpj):
@@ -13922,7 +13987,6 @@ def api_cnpj(cnpj):
             "email": fornecedor_local.email or "",
             "telefone": fornecedor_local.telefone or "",
         }
-        _CNPJ_LOOKUP_CACHE[c] = {"exp": now_ts + TTL_OK, "status": 200, "data": payload}
         return jsonify(payload)
     empresa_local = Empresa.query.filter_by(cnpj=c).first()
     if empresa_local and (nome_valido(empresa_local.nome) or nome_valido(empresa_local.razao)):
@@ -13932,7 +13996,6 @@ def api_cnpj(cnpj):
             "email": empresa_local.email or "",
             "telefone": empresa_local.telefone or "",
         }
-        _CNPJ_LOOKUP_CACHE[c] = {"exp": now_ts + TTL_OK, "status": 200, "data": payload}
         return jsonify(payload)
 
     cache_entry = _CNPJ_LOOKUP_CACHE.get(c)
@@ -14367,6 +14430,8 @@ def api_editar_empresa(id):
 @lr
 def api_remover_empresa(id):
     e = db.get_or_404(Empresa, id)
+    if db.session.query(ContratoServicoFiscal.id).join(ServicoFiscal).filter(ServicoFiscal.empresa_id == id).first():
+        return jsonify({"erro": "Remova os serviços fiscais vinculados aos contratos antes de excluir a empresa."}), 409
     nome = e.nome
     db.session.delete(e)
     db.session.commit()
@@ -14906,6 +14971,15 @@ def api_criar_cliente():
 def api_atualizar_cliente(id):
     c = db.get_or_404(Cliente, id)
     d = request.json or {}
+    if "empresa_id" in d:
+        empresa_id = d["empresa_id"]
+        if isinstance(empresa_id, str) and (not empresa_id.strip() or empresa_id.strip().isdigit()):
+            empresa_id = int(empresa_id.strip()) if empresa_id.strip() else None
+            d["empresa_id"] = empresa_id
+        if empresa_id is not None and (isinstance(empresa_id, bool) or not isinstance(empresa_id, int) or empresa_id <= 0):
+            return jsonify({"erro": "Empresa responsável inválida."}), 400
+        if empresa_id != c.empresa_id and db.session.query(ContratoServicoFiscal.id).join(Contrato).filter(Contrato.cliente_id == id).first():
+            return jsonify({"erro": "Remova os serviços fiscais dos contratos antes de alterar a empresa responsável."}), 409
     d["cnpj"] = norm_doc(d.get("cnpj"))
     d["telefone"] = norm_phone(d.get("telefone"))
     d["cep"] = norm_cep(d.get("cep"))
@@ -14999,6 +15073,51 @@ def api_deletar_cliente(id):
 
 
 # ── CONTRATOS ────────────────────────────────────────────────────────────────
+def _contrato_validar_servicos_fiscais(cliente, ids, contrato=None):
+    if not isinstance(ids, list) or any(isinstance(i, bool) or not isinstance(i, int) or i <= 0 for i in ids):
+        raise ValueError("Seleção de serviços fiscais inválida.")
+    if len(set(ids)) != len(ids):
+        raise ValueError("Não selecione o mesmo serviço fiscal mais de uma vez.")
+    if ids and not cliente.empresa_id:
+        raise ValueError("Defina a empresa responsável pelo cliente antes de selecionar serviços fiscais.")
+    existentes = {item.servico_id: item for item in contrato.servicos_fiscais} if contrato else {}
+    servicos = ServicoFiscal.query.filter(ServicoFiscal.empresa_id == cliente.empresa_id, ServicoFiscal.id.in_(ids)).all() if ids else []
+    if len(servicos) != len(ids):
+        raise ValueError("Um serviço selecionado não pertence à empresa responsável pelo cliente.")
+    if any(not servico.ativo and servico.id not in existentes for servico in servicos):
+        raise ValueError("Não é possível adicionar um serviço fiscal inativo.")
+    return existentes, servicos
+
+
+def _contrato_atualizar_servicos_fiscais(contrato, existentes, servicos):
+    selecionados = {servico.id for servico in servicos}
+    for servico_id, item in existentes.items():
+        if servico_id not in selecionados:
+            db.session.delete(item)
+    for servico in servicos:
+        if servico.id not in existentes:
+            contrato.servicos_fiscais.append(ContratoServicoFiscal(
+                servico_id=servico.id, dados=json.dumps(servico.to_dict(), ensure_ascii=False)
+            ))
+
+
+@app.route("/api/clientes/<int:cid>/servicos-fiscais", methods=["GET"])
+@lr
+def api_cliente_servicos_fiscais(cid):
+    cliente = db.get_or_404(Cliente, cid)
+    contrato_id = request.args.get("contrato_id", type=int)
+    incluidos = []
+    if contrato_id:
+        contrato = Contrato.query.filter_by(id=contrato_id, cliente_id=cid).first_or_404()
+        incluidos = [item.servico_id for item in contrato.servicos_fiscais]
+    query = ServicoFiscal.query.filter_by(empresa_id=cliente.empresa_id)
+    servicos = query.filter(db.or_(ServicoFiscal.ativo.is_(True), ServicoFiscal.id.in_(incluidos))).order_by(ServicoFiscal.codigo).all() if cliente.empresa_id else []
+    return jsonify({
+        "empresa_configurada": bool(cliente.empresa_id),
+        "servicos": [{"id": s.id, "codigo": s.codigo, "descricao": s.descricao, "ativo": s.ativo} for s in servicos],
+    })
+
+
 @app.route("/api/contratos", methods=["GET"])
 @lr
 def api_listar_contratos():
@@ -15016,16 +15135,21 @@ def api_listar_contratos():
 @app.route("/api/clientes/<int:cid>/contratos", methods=["POST"])
 @lr
 def api_criar_contrato(cid):
-    db.get_or_404(Cliente, cid)
+    cliente = db.get_or_404(Cliente, cid)
     d = request.json or {}
     if "whatsapp_faturamento" in d and not isinstance(d["whatsapp_faturamento"], bool):
         return jsonify({"erro": "A opção de WhatsApp no faturamento deve ser verdadeira ou falsa."}), 400
+    try:
+        existentes, servicos = _contrato_validar_servicos_fiscais(cliente, d.get("servicos_fiscais_ids", []))
+    except ValueError as ex:
+        return jsonify({"erro": str(ex)}), 400
     skip = ["id", "criado_em"]
     cols = [c.name for c in Contrato.__table__.columns if c.name not in skip]
     kw = {k: d[k] for k in cols if k in d}
     kw["cliente_id"] = cid
     ct = Contrato(**kw)
     db.session.add(ct)
+    _contrato_atualizar_servicos_fiscais(ct, existentes, servicos)
     db.session.commit()
     return jsonify(ct.to_dict()), 201
 
@@ -15033,7 +15157,10 @@ def api_criar_contrato(cid):
 @app.route("/api/contratos/<int:id>", methods=["GET"])
 @lr
 def api_get_contrato(id):
-    return jsonify(db.get_or_404(Contrato, id).to_dict())
+    contrato = db.get_or_404(Contrato, id)
+    dados = contrato.to_dict()
+    dados["servicos_fiscais_ids"] = [item.servico_id for item in contrato.servicos_fiscais]
+    return jsonify(dados)
 
 
 @app.route("/api/contratos/<int:id>", methods=["PUT"])
@@ -15043,6 +15170,14 @@ def api_atualizar_contrato(id):
     d = request.json or {}
     if "whatsapp_faturamento" in d and not isinstance(d["whatsapp_faturamento"], bool):
         return jsonify({"erro": "A opção de WhatsApp no faturamento deve ser verdadeira ou falsa."}), 400
+    if "servicos_fiscais_ids" in d:
+        try:
+            existentes, servicos = _contrato_validar_servicos_fiscais(
+                db.get_or_404(Cliente, ct.cliente_id), d["servicos_fiscais_ids"], ct
+            )
+        except ValueError as ex:
+            return jsonify({"erro": str(ex)}), 400
+        _contrato_atualizar_servicos_fiscais(ct, existentes, servicos)
     skip = {"id", "cliente_id", "criado_em"}
     cols = {col.name for col in Contrato.__table__.columns}
     for k, v in d.items():

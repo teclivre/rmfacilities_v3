@@ -431,10 +431,10 @@ test('billing request is submitted once because retries run on the server', asyn
 
 test('contract form defaults WhatsApp off, restores the option and saves it', async () => {
   const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
-  const script = html.slice(html.indexOf('function openModalContrato('), html.indexOf('async function excluirContrato('));
+  const script = html.slice(html.indexOf('let _mcFiscalToken='), html.indexOf('async function excluirContrato('));
   const nodes = new Map();
   const getNode = id => {
-    if (!nodes.has(id)) nodes.set(id, { value: '', checked: false, style: {}, classList: { add() {}, contains: () => false } });
+    if (!nodes.has(id)) nodes.set(id, { value: '', checked: false, style: {}, classList: { add() {}, contains: () => false }, replaceChildren() {}, querySelectorAll() { return []; } });
     return nodes.get(id);
   };
   let saved;
@@ -443,10 +443,11 @@ test('contract form defaults WhatsApp off, restores the option and saves it', as
     todos: [{ id: 1, nome: 'Cliente' }],
     api: async (url, method, data) => {
       if (method) { saved = data; return { ok: true }; }
-      return { id: 2, cliente_id: 1, whatsapp_faturamento: true };
+      if (url.includes('/servicos-fiscais')) return { empresa_configurada: true, servicos: [] };
+      return { id: 2, cliente_id: 1, whatsapp_faturamento: true, servicos_fiscais_ids: [] };
     },
     toggleTipoVencimento() {}, calcVencimentoContrato() {}, setModalClean() {},
-    numBR: () => 0, showSt() {}, closeModal() {}, renderCli() {}, renderContratosCli() {},
+    numBR: () => 0, showSt() {}, closeModal() {}, renderCli() {}, renderContratosCli() {}, rmMostrarAviso() {},
   });
   vm.runInContext(script, ctx);
   ctx.openModalContrato(1);
@@ -536,7 +537,7 @@ test('avulso finds registered companies by CNPJ and name without stale results',
 
     test('client CNPJ lookup falls back from placeholder and unlocks button on errors', async () => {
       const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
-      const script = html.slice(html.indexOf('async function buscarCNPJ(){'), html.indexOf('async function buscarCEP(){'));
+      const script = html.slice(html.indexOf('let _clienteCnpjLookupId='), html.indexOf('async function buscarCEP(){'));
       const nodes = {};
       const get = id => nodes[id] ||= { value: '', style: {}, textContent: '', disabled: false };
       const ctx = vm.createContext({

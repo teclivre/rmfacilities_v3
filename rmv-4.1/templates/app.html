@@ -5436,6 +5436,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             <input id="mc" placeholder="00.000.000/0001-00" style="flex:1" oninput="maskDoc(this)">
             <button type="button" class="btn b-gh b-sm" onclick="buscarCNPJ()" id="btn-bcnpj">Buscar</button>
           </div>
+          <div class="hint">A busca preenche apenas os campos vazios.</div>
           <div id="cnpj-st" class="hint" style="display:none"></div>
         </div>
         <div class="f"><label>Nome *</label><input id="mn"></div>
@@ -5493,7 +5494,8 @@ document.addEventListener('DOMContentLoaded',()=>{
       <input type="hidden" id="mcontrato-id">
       <div class="g2">
         <div class="f"><label>Cliente</label>
-          <select id="mc-cli-sel"></select>
+          <select id="mc-cli-sel" onchange="contratoClienteAlterado()"></select>
+          <div id="mc-cli-info" class="hint"></div>
         </div>
         <div class="f"><label>Número do contrato</label><input id="mcontrato" placeholder="Ex: CT-2026-001"></div>
       </div>
@@ -5511,6 +5513,13 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
       <div class="g2">
         <div class="f"><label>Qtd. funcionários por posto</label><input id="mqtd-posto" type="number" min="0" step="1" placeholder="Ex: 8"></div>
+      </div>
+      <div class="f">
+        <label>Serviços fiscais da empresa responsável</label>
+        <div id="mc-servicos-fiscais" style="display:flex;flex-direction:column;gap:8px"></div>
+        <div id="mc-servicos-fiscais-status" class="hint" role="status"></div>
+        <div class="hint">A seleção copia os parâmetros fiscais cadastrados no momento do vínculo. Eles ainda não são aplicados ao faturamento nem permitem ajuste no contrato.</div>
+        <button type="button" class="btn b-gh b-sm" onclick="contratoRecarregarServicos()">Recarregar serviços</button>
       </div>
       <div style="font-size:11px;font-weight:700;color:var(--azul);text-transform:uppercase;letter-spacing:.5px;margin-top:4px">Valores mensais do contrato</div>
       <div class="g4">
@@ -5553,7 +5562,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       <div class="brow" style="margin-top:6px">
         <button class="btn b-ci" onclick="closeModal('contrato')">Cancelar</button>
         <button class="btn b-ghr b-sm" id="btn-excluir-contrato" style="display:none" onclick="excluirContratoModal()">Excluir contrato</button>
-        <button class="btn b-az" onclick="salvarContratoCliente()">Salvar contrato</button>
+        <button class="btn b-az" id="btn-salvar-contrato" onclick="salvarContratoCliente()">Salvar contrato</button>
       </div>
     </div>
   </div>
@@ -8276,6 +8285,10 @@ async function excluirCli(id,nome){
 }
 
 async function openModal(modo,id){
+  _clienteCnpjLookupId++;
+  document.getElementById('btn-bcnpj').disabled=false;
+  document.getElementById('btn-bcnpj').textContent='Buscar';
+  document.getElementById('cnpj-st').style.display='none';
   document.getElementById('mid').value='';
   ['mn','mc','mr','mt','me','mcep','mend','mnum-end','mcompl','mbairro','mcidade','mestado','mob'].forEach(k=>document.getElementById(k).value='');
   document.getElementById('mst').value='Ativo';
@@ -8324,6 +8337,7 @@ async function closeModal(t,force=false){
     const ok=confirm('Existem alterações não salvas. Deseja fechar mesmo assim?');
     if(!ok) return;
   }
+  if(t==='cli')_clienteCnpjLookupId++;
   document.getElementById('mod-'+t).classList.remove('on');
   if(MODAL_FORM_IDS.includes(t)) setModalClean(t);
 }
@@ -8388,10 +8402,19 @@ async function salvarCliente(){
   closeModal('cli',true); renderCli(); renderContratosCli();
 }
 
+let _mcFiscalToken=0, _mcFiscalPronto=false, _mcContratoCarregado=false, _mcFiscalSelecionados=[];
+
 function openModalContrato(clienteId, contratoId){
+  const token=++_mcFiscalToken;
+  _mcFiscalPronto=false;_mcContratoCarregado=!contratoId;_mcFiscalSelecionados=[];
+  document.getElementById('btn-salvar-contrato').disabled=true;
+  document.getElementById('mc-servicos-fiscais').replaceChildren();
+  document.getElementById('mc-servicos-fiscais-status').textContent='Carregando serviços fiscais...';
   // populate client selector
   const sel=document.getElementById('mc-cli-sel');
   sel.innerHTML='<option value="">Selecione o cliente...</option>'+todos.map(c=>`<option value="${c.id}">${c.nome}</option>`).join('');
+  sel.disabled=!!contratoId;
+  document.getElementById('mc-cli-info').textContent=contratoId?'O cliente não pode ser alterado em um contrato existente.':'';
   document.getElementById('mcid').value='';
   document.getElementById('mcontrato-id').value='';
   document.getElementById('mcontrato').value='';
@@ -8420,6 +8443,13 @@ function openModalContrato(clienteId, contratoId){
   if(contratoId){
     // load existing contract
     api('/api/contratos/'+contratoId).then(ct=>{
+      if(token!==_mcFiscalToken)return;
+      if(!ct||ct.erro||!Array.isArray(ct.servicos_fiscais_ids)){
+        const erro=ct?.erro||'Não foi possível carregar os serviços vinculados ao contrato.';
+        document.getElementById('mc-servicos-fiscais-status').textContent=erro;
+        rmMostrarAviso(erro);
+        return;
+      }
       document.getElementById('mcontrato-id').value=ct.id;
       document.getElementById('mcid').value=ct.cliente_id;
       sel.value=String(ct.cliente_id);
@@ -8446,22 +8476,76 @@ function openModalContrato(clienteId, contratoId){
       calcVencimentoContrato();
       document.getElementById('mod-contrato-tit').textContent='Editar contrato';
       document.getElementById('btn-excluir-contrato').style.display='';
+      _mcContratoCarregado=true;
+      contratoCarregarServicos(ct.cliente_id,ct.servicos_fiscais_ids,ct.id);
     });
   } else {
     document.getElementById('mod-contrato-tit').textContent='Novo contrato';
     calcVencimentoContrato();
+    contratoCarregarServicos(sel.value,[],null);
   }
   setModalClean('contrato');
   document.getElementById('mod-contrato').classList.add('on');
 }
 
+function contratoServicosSelecionados(){
+  return Array.from(document.getElementById('mc-servicos-fiscais').querySelectorAll('input[type="checkbox"]:checked'),el=>parseInt(el.value,10));
+}
+function contratoClienteAlterado(){
+  document.getElementById('mcid').value=document.getElementById('mc-cli-sel').value;
+  contratoCarregarServicos(document.getElementById('mcid').value,[],null);
+}
+function contratoRecarregarServicos(){
+  if(!_mcContratoCarregado){rmMostrarAviso('O contrato não foi carregado. Feche e abra novamente.');return;}
+  const cid=document.getElementById('mc-cli-sel').value;
+  const contratoId=document.getElementById('mcontrato-id').value;
+  contratoCarregarServicos(cid,_mcFiscalPronto?contratoServicosSelecionados():_mcFiscalSelecionados,contratoId);
+}
+async function contratoCarregarServicos(clienteId,selecionados,contratoId){
+  const token=++_mcFiscalToken, lista=document.getElementById('mc-servicos-fiscais');
+  const status=document.getElementById('mc-servicos-fiscais-status'), botao=document.getElementById('btn-salvar-contrato');
+  _mcFiscalSelecionados=selecionados.slice();
+  _mcFiscalPronto=false;botao.disabled=true;lista.replaceChildren();
+  if(!clienteId){
+    status.textContent='Selecione um cliente para carregar os serviços.';
+    _mcFiscalPronto=true;botao.disabled=false;return;
+  }
+  status.textContent='Carregando serviços fiscais...';
+  const r=await api('/api/clientes/'+clienteId+'/servicos-fiscais'+(contratoId?'?contrato_id='+encodeURIComponent(contratoId):''));
+  if(token!==_mcFiscalToken)return;
+  if(!r||r.erro||!Array.isArray(r.servicos)){
+    const erro=r?.erro||'Não foi possível carregar os serviços fiscais.';
+    status.textContent=erro+' Recarregue os serviços antes de salvar.';
+    rmMostrarAviso(status.textContent);
+    return;
+  }
+  const ids=new Set(selecionados.map(Number));
+  for(const servico of r.servicos){
+    const label=document.createElement('label'), check=document.createElement('input'), texto=document.createElement('span');
+    label.style.cssText='display:flex;align-items:flex-start;gap:8px';
+    check.type='checkbox';check.value=String(servico.id);check.checked=ids.has(Number(servico.id));check.style.width='auto';
+    check.addEventListener('change',()=>{_modalDirty.contrato=true;});
+    texto.textContent=servico.codigo+' — '+servico.descricao+(servico.ativo?'':' (inativo)');
+    label.append(check,texto);lista.append(label);
+  }
+  const disponiveis=new Set(r.servicos.map(s=>Number(s.id)));
+  if(selecionados.some(id=>!disponiveis.has(Number(id)))){
+    status.textContent='Um serviço selecionado não está mais disponível para esta empresa. Reabra o contrato para conferir os vínculos.';
+    rmMostrarAviso(status.textContent);
+    return;
+  }
+  status.textContent=!r.empresa_configurada?'Defina a empresa responsável no cadastro do cliente.':r.servicos.length?'Selecione um ou mais serviços.':'Nenhum serviço fiscal cadastrado para a empresa.';
+  _mcFiscalPronto=true;botao.disabled=false;
+}
+
 async function salvarContratoCliente(){
-  const clienteId=parseInt(document.getElementById('mcid').value||document.getElementById('mc-cli-sel').value||'0',10);
+  const clienteId=parseInt(document.getElementById('mc-cli-sel').value||'0',10);
   if(!clienteId){
     showSt('st-cli','Selecione o cliente.',true);
     alert('Selecione o cliente antes de salvar.');
     return;
   }
+  if(!_mcFiscalPronto){rmMostrarAviso('Aguarde ou recarregue os serviços fiscais antes de salvar o contrato.');return;}
   const contratoId=parseInt(document.getElementById('mcontrato-id').value||'0',10);
   const d={
     numero:(document.getElementById('mcontrato').value||'').trim(),
@@ -8481,6 +8565,7 @@ async function salvarContratoCliente(){
     dia_vencimento:Math.min(31,Math.max(1,parseInt(document.getElementById('mdia-venc').value)||1)),
     emails_faturamento:(document.getElementById('mct-emails-fat').value||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).join('; '),
     whatsapp_faturamento:document.getElementById('mct-whatsapp-fat').checked,
+    servicos_fiscais_ids:contratoServicosSelecionados(),
     obs:document.getElementById('mct-obs').value||''
   };
   const url=contratoId ? '/api/contratos/'+contratoId : '/api/clientes/'+clienteId+'/contratos';
@@ -17533,35 +17618,36 @@ async function buscarCEPFuncionario(){
   }
 }
 
+let _clienteCnpjLookupId=0;
 async function buscarCNPJ(){
   const cnpj=document.getElementById('mc').value.replace(/\D/g,'');
   if(cnpj.length!==14){alert('CNPJ deve ter 14 dígitos.');return;}
   const btn=document.getElementById('btn-bcnpj'); const st=document.getElementById('cnpj-st');
+  const consultaId=++_clienteCnpjLookupId;
+  const clienteId=document.getElementById('mid').value;
+  const campos={mn:'nome',mr:'responsavel',me:'email',mt:'telefone',mcep:'cep',mend:'logradouro', 'mnum-end':'numero',mcompl:'complemento',mbairro:'bairro',mcidade:'cidade',mestado:'estado'};
+  const anteriores=Object.fromEntries(Object.keys(campos).map(id=>[id,document.getElementById(id).value]));
   btn.textContent='...'; btn.disabled=true;
-  st.style.display='block'; st.style.color='var(--text-muted)'; st.textContent='Consultando Receita Federal...';
+  st.style.display='block'; st.style.color='var(--text-muted)'; st.textContent='Consultando dados cadastrados e CNPJ...';
   try{
-    const d=await api('/api/cnpj/'+cnpj);
-    if(document.getElementById('mc').value.replace(/\D/g,'')!==cnpj)return;
+    const d=await api('/api/clientes/buscar-cnpj/'+cnpj);
+    if(consultaId!==_clienteCnpjLookupId||document.getElementById('mc').value.replace(/\D/g,'')!==cnpj||document.getElementById('mid').value!==clienteId)return;
     if(d.erro){st.style.color='var(--verm)';st.textContent=d.erro;return;}
     const nome=[d.nome,d.razao].find(v=>typeof v==='string'&&v.trim()&&!/^selecione\s*\.*$/i.test(v.trim()));
     if(!nome){st.style.color='var(--verm)';st.textContent='Nome não encontrado para este CNPJ. Preencha o nome manualmente.';return;}
-    document.getElementById('mn').value=nome.trim();
-    document.getElementById('me').value=d.email||'';
-    document.getElementById('mt').value=d.telefone||'';
-    maskTelefone(document.getElementById('mt'));
-    if(d.cep){
-      document.getElementById('mcep').value=d.cep.replace(/^(\d{5})(\d)/,'$1-$2');
-      document.getElementById('mend').value=d.logradouro||'';
-      document.getElementById('mnum-end').value=d.numero||'';
-      document.getElementById('mcompl').value=d.complemento||'';
-      document.getElementById('mbairro').value=d.bairro||'';
-      document.getElementById('mcidade').value=d.cidade||'';
-      document.getElementById('mestado').value=d.estado||'';
+    d.nome=nome.trim();
+    for(const [id,campo] of Object.entries(campos)){
+      const el=document.getElementById(id), valor=d[campo];
+      if(el.value!==anteriores[id]||String(el.value||'').trim()||valor===null||valor===undefined||String(valor).trim()==='')continue;
+      el.value=String(valor).trim();
+      if(id==='mt')maskTelefone(el);
+      if(id==='mcep')maskCEP(el);
     }
     st.style.color='var(--verde)';
-    st.textContent='Dados do CNPJ preenchidos!';
-  }catch(e){st.style.color='var(--verm)';st.textContent='Erro ao consultar.';}
-  finally{btn.textContent='Buscar';btn.disabled=false;}
+    const origem={cliente:'cadastro de cliente',empresa:'cadastro de empresa',fornecedor:'cadastro de fornecedor'}[d.origem];
+    st.textContent='Dados preenchidos'+(origem?' a partir do '+origem:' pela consulta de CNPJ')+'. Campos já preenchidos foram mantidos; confira antes de salvar.'+(d.endereco_livre?' O endereço do fornecedor está em um único campo; confira sua separação.':'');
+  }catch(e){if(consultaId===_clienteCnpjLookupId){st.style.color='var(--verm)';st.textContent='Erro ao consultar.';}}
+  finally{if(consultaId===_clienteCnpjLookupId){btn.textContent='Buscar';btn.disabled=false;}}
 }
 
 async function buscarCEP(){
