@@ -304,9 +304,88 @@ test('API helpers never expose gateway HTML or invalid JSON', async () => {
       json: async () => { throw new Error('<!DOCTYPE html> private gateway'); },
       text: async () => '<!DOCTYPE html> private gateway',
     });
+
     for (const result of [await ctx.api('/api/test'), await ctx.apiForm('/api/test', {})]) {
       assert.match(result.erro, /HTTP 502/);
       assert.doesNotMatch(result.erro, /html|private gateway/i);
     }
   }
+});
+
+test('avulso finds registered companies by CNPJ and name without stale results', async () => {
+      const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+      const script = html.slice(html.indexOf('let _fatAvulsoTimer='), html.indexOf('async function fatEnvioEnviar('));
+      const nodes = {};
+      const get = id => nodes[id] ||= { value: '', innerHTML: '', textContent: '' };
+      let timer;
+      const empresa = { id: 8, nome: 'Empresa Exemplo', razao: 'Exemplo LTDA', cnpj: '39.416.796/0001-01', email: 'contato@example.com' };
+      const ctx = vm.createContext({
+        document: { getElementById: get }, setTimeout: fn => { timer = fn; return 1; }, clearTimeout() {},
+        fmtDoc: v => v, fatEnvioEsc: v => v, api: async url => url === '/api/empresas' ? [empresa] : [],
+      });
+      vm.runInContext(script, ctx);
+      get('fat-avulso-cnpj').value = '39416796000101';
+      ctx.fatAvulsoBuscar('cnpj'); await timer();
+      assert.equal(get('fat-avulso-nome').value, 'Empresa Exemplo');
+      assert.equal(get('fat-avulso-email').value, 'contato@example.com');
+      get('fat-avulso-nome').value = 'exemplo';
+      ctx.fatAvulsoBuscar('nome'); await timer();
+      assert.match(get('fat-avulso-sugestoes').innerHTML, /Empresa Exemplo/);
+      get('fat-avulso-nome').value = 'outro';
+      ctx.fatAvulsoBuscar('nome');
+      const old = timer;
+      get('fat-avulso-nome').value = '';
+      ctx.fatAvulsoBuscar('nome');
+      await old();
+      assert.equal(get('fat-avulso-sugestoes').innerHTML, '');
+    });
+
+    test('client CNPJ lookup falls back from placeholder and unlocks button on errors', async () => {
+      const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+      const script = html.slice(html.indexOf('async function buscarCNPJ(){'), html.indexOf('async function buscarCEP(){'));
+      const nodes = {};
+      const get = id => nodes[id] ||= { value: '', style: {}, textContent: '', disabled: false };
+      const ctx = vm.createContext({
+        document: { getElementById: get }, alert() {}, maskTelefone() {},
+        api: async () => ({ nome: 'Selecione...', razao: 'Empresa Exemplo LTDA' }),
+      });
+      vm.runInContext(script, ctx);
+      get('mc').value = '39416796000101';
+      await ctx.buscarCNPJ();
+      assert.equal(get('mn').value, 'Empresa Exemplo LTDA');
+      ctx.api = async () => ({ erro: 'Consulta indisponível' });
+      await ctx.buscarCNPJ();
+      assert.equal(get('btn-bcnpj').disabled, false);
+      assert.equal(get('cnpj-st').textContent, 'Consulta indisponível');
+    });
+
+test('avulso submits all service types and prevents duplicate creation', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const script = html.slice(html.indexOf('let _fatAvulsoTimer='), html.indexOf('async function fatEnvioEnviar('));
+  const rows = [
+    { querySelector: key => key === 'select' ? { value: 'Limpeza' } : { value: '70.50' } },
+    { querySelector: key => key === 'select' ? { value: 'Jardinagem' } : { value: '29.50' } },
+  ];
+  const nodes = {};
+  const get = id => nodes[id] ||= { value: '', innerHTML: '', textContent: '', disabled: false };
+  get('fat-avulso-nome').value = 'Cliente';
+  get('fat-avulso-cnpj').value = '12345678000195';
+  get('fat-avulso-desc').value = 'Descrição detalhada';
+  let resolve, payload, calls = 0;
+  const ctx = vm.createContext({
+    document: { getElementById: get, querySelectorAll: () => rows },
+    Date, setTimeout, clearTimeout, fmtDoc: v => v, fatEnvioEsc: v => v,
+    api: (url, method, data) => { calls++; payload = data; return new Promise(r => { resolve = r; }); },
+  });
+  vm.runInContext(script, ctx);
+  const first = ctx.fatEnvioCriarAvulso();
+  await ctx.fatEnvioCriarAvulso();
+  assert.equal(calls, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(payload.servicos)), [
+    { desc: 'Limpeza', valor: 70.5 }, { desc: 'Jardinagem', valor: 29.5 },
+  ]);
+  assert.equal(payload.descricao_servico, 'Descrição detalhada');
+  resolve({ erro: 'Erro simulado' });
+  await first;
+  assert.equal(get('fat-avulso-criar').disabled, false);
 });

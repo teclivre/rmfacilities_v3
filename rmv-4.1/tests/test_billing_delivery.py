@@ -19,6 +19,82 @@ from cryptography.x509.oid import NameOID
 
 
 class BillingDeliveryTests(unittest.TestCase):
+    def test_avulso_persists_itemized_services_and_description_for_existing_client(self):
+        with app_module.app.app_context():
+            empresa = app_module.Empresa(nome="Emissora avulsa")
+            cliente = app_module.Cliente(nome="Cliente avulso", cnpj="12345678000195")
+            app_module.db.session.add_all([empresa, cliente])
+            app_module.db.session.commit()
+            empresa_id, cliente_id = empresa.id, cliente.id
+        item_id = medicao_id = None
+        try:
+            with app_module.app.test_request_context(json={
+                "cliente_cnpj": "12.345.678/0001-95", "empresa_id": empresa_id,
+                "cliente_email": "outro@example.com", "competencia": "2026-12",
+                "data_prevista": "2026-12-10", "descricao_servico": "Limpeza detalhada",
+                "valor": 1, "servicos": [
+                    {"desc": "Limpeza e conservação", "valor": 70.50},
+                    {"desc": "Jardinagem", "valor": 29.50},
+                ],
+            }):
+                response, status = app_module.api_cobranca_faturamento_avulso.__wrapped__()
+                self.assertEqual(status, 201, response.get_json())
+                item_id = response.get_json()["item"]["id"]
+                medicao_id = response.get_json()["item"]["medicao_id"]
+            with app_module.app.app_context():
+                item = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                medicao = app_module.db.session.get(app_module.Medicao, medicao_id)
+                self.assertEqual((item.cliente_id, item.empresa_id, item.valor), (cliente_id, empresa_id, 100))
+                self.assertEqual((item.descricao_servico, item.cliente_email), ("Limpeza detalhada", "outro@example.com"))
+                self.assertEqual([(s["desc"], s["vtot"]) for s in json.loads(medicao.servicos)],
+                                 [("Limpeza e conservação", 70.5), ("Jardinagem", 29.5)])
+                self.assertEqual(medicao.observacoes, "Limpeza detalhada")
+                self.assertEqual(app_module._fat_valor_boleto(item, medicao), 100)
+        finally:
+            with app_module.app.app_context():
+                for model, ident in ((app_module.FaturamentoEnvio, item_id), (app_module.Medicao, medicao_id),
+                                     (app_module.Cliente, cliente_id), (app_module.Empresa, empresa_id)):
+                    obj = app_module.db.session.get(model, ident) if ident else None
+                    if obj:
+                        app_module.db.session.delete(obj)
+                app_module.db.session.commit()
+
+    def test_avulso_rejects_invalid_itemized_services(self):
+        for servicos in ([], [{"desc": "", "valor": 5}], [{"desc": "Limpeza", "valor": -1}],
+                         [{"desc": "Limpeza", "valor": "nan"}], [{"desc": "Limpeza", "valor": 2}]):
+            with self.subTest(servicos=servicos), app_module.app.test_request_context(json={"servicos": servicos}):
+                response, status = app_module.api_cobranca_faturamento_avulso.__wrapped__()
+                self.assertEqual(status, 400, response.get_json())
+
+    def test_cnpj_lookup_ignores_placeholder_and_uses_legal_name(self):
+        with app_module.app.app_context():
+            empresa = app_module.Empresa(cnpj="39416796000101", nome="Selecione...", razao="Empresa Exemplo LTDA")
+            app_module.db.session.add(empresa)
+            app_module.db.session.commit()
+            empresa_id = empresa.id
+        try:
+            with app_module.app.test_request_context():
+                with patch("urllib.request.urlopen") as upstream:
+                    response = app_module.api_cnpj.__wrapped__("39416796000101")
+                self.assertEqual(response.get_json()["nome"], "Empresa Exemplo LTDA")
+                upstream.assert_not_called()
+        finally:
+            with app_module.app.app_context():
+                app_module.db.session.delete(app_module.db.session.get(app_module.Empresa, empresa_id))
+                app_module.db.session.commit()
+
+    def test_cnpj_provider_placeholder_uses_registered_legal_name(self):
+        body = json.dumps({
+            "status": "OK", "fantasia": "Selecione...", "nome": "Razão Social LTDA",
+        }).encode()
+        with (
+            app_module.app.test_request_context(),
+            patch.object(app_module, "_CNPJ_LOOKUP_CACHE", {}, create=True),
+            patch("urllib.request.urlopen", return_value=BytesIO(body)),
+        ):
+            response = app_module.api_cnpj.__wrapped__("23456789000155")
+        self.assertEqual(response.get_json()["nome"], "Razão Social LTDA")
+
     def test_contract_whatsapp_option_defaults_off_and_persists_changes(self):
         with app_module.app.app_context():
             cliente = app_module.Cliente(nome="Cliente de teste")

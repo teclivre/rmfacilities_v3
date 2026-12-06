@@ -733,41 +733,79 @@ async function fatEnvioCancelarFaturamento(id){
   fatEnvioStatus('Faturamento cancelado e retornado para pendente.',true);await fatEnvioCarregar();
 }
 function fatEnvioAbrirNovaAba(id){window.open('/?faturamento_envio='+encodeURIComponent(id),'faturamento-'+id,'noopener');}
-let _fatAvulsoTimer=null,_fatAvulsoClientes={};
-function fatAvulsoPreencher(id){
-  const c=_fatAvulsoClientes[id];if(!c)return;
+let _fatAvulsoTimer=null,_fatAvulsoClientes={},_fatAvulsoBuscaSeq=0,_fatAvulsoSelecionado=null,_fatAvulsoEnviando=false;
+function fatAvulsoPreencher(tipo,id){
+  const c=_fatAvulsoClientes[tipo+':'+id];if(!c)return;
+  clearTimeout(_fatAvulsoTimer);_fatAvulsoBuscaSeq++;_fatAvulsoSelecionado={tipo,dados:c};
   document.getElementById('fat-avulso-nome').value=c.nome||'';
-  document.getElementById('fat-avulso-cnpj').value=fmtDoc?fmtDoc(c.cnpj||''):(c.cnpj||'');
+  document.getElementById('fat-avulso-cnpj').value=fmtDoc(c.cnpj||'');
   document.getElementById('fat-avulso-email').value=c.email||'';
-  if(c.empresa_id){const sel=document.getElementById('fat-avulso-empresa');if(sel)sel.value=String(c.empresa_id);}
-  document.getElementById('fat-avulso-sugestoes').innerHTML='Cliente do cadastro: <b>'+fatEnvioEsc(c.nome)+'</b>';
+  if(tipo==='cliente'&&c.empresa_id){const sel=document.getElementById('fat-avulso-empresa');if(sel&&!sel.value)sel.value=String(c.empresa_id);}
+  document.getElementById('fat-avulso-sugestoes').innerHTML=(tipo==='cliente'?'Cliente':'Empresa')+' do cadastro: <b>'+fatEnvioEsc(c.nome)+'</b>';
 }
 function fatAvulsoBuscar(campo){
   clearTimeout(_fatAvulsoTimer);
+  const seq=++_fatAvulsoBuscaSeq;_fatAvulsoSelecionado=null;
   const q=(document.getElementById(campo==='cnpj'?'fat-avulso-cnpj':'fat-avulso-nome').value||'').trim();
   const box=document.getElementById('fat-avulso-sugestoes');
   const dig=q.replace(/\D/g,'');
-  if(campo==='cnpj'?dig.length<5:q.length<3){box.innerHTML='';return;}
+  if(campo==='cnpj'?dig.length<3:q.length<2){box.innerHTML='';return;}
   _fatAvulsoTimer=setTimeout(async()=>{
-    const lista=await api('/api/clientes?q='+encodeURIComponent(campo==='cnpj'?dig:q));
-    const itens=(Array.isArray(lista)?lista:[]).slice(0,8);
-    itens.forEach(c=>{_fatAvulsoClientes[c.id]=c;});
-    if(campo==='cnpj'&&dig.length>=14&&itens.length===1){fatAvulsoPreencher(itens[0].id);return;}
-    box.innerHTML=itens.length?itens.map(c=>`<button type="button" class="btn b-gh b-sm" style="margin:3px 3px 0 0" onclick="fatAvulsoPreencher(${c.id})">${fatEnvioEsc(c.nome)} · ${fatEnvioEsc(c.cnpj||'')}</button>`).join(''):'<span style="color:var(--text-muted)">Nenhum cliente encontrado no cadastro.</span>';
+    const [clientes,empresas]=await Promise.all([api('/api/clientes?q='+encodeURIComponent(campo==='cnpj'?dig:q)),api('/api/empresas')]);
+    if(seq!==_fatAvulsoBuscaSeq)return;
+    if(!Array.isArray(clientes)||!Array.isArray(empresas)){box.textContent=clientes?.erro||empresas?.erro||'Não foi possível buscar os cadastros.';return;}
+    const texto=q.toLocaleLowerCase('pt-BR');
+    const matches=empresas.filter(e=>campo==='cnpj'?(e.cnpj||'').replace(/\D/g,'').includes(dig):[e.nome,e.razao].some(n=>(n||'').toLocaleLowerCase('pt-BR').includes(texto)));
+    const docs=new Set(clientes.map(c=>(c.cnpj||'').replace(/\D/g,'')).filter(Boolean));
+    const itens=[...clientes.map(c=>({tipo:'cliente',dados:c})),...matches.filter(e=>!docs.has((e.cnpj||'').replace(/\D/g,''))).map(e=>({tipo:'empresa',dados:e}))].slice(0,8);
+    itens.forEach(({tipo,dados})=>{_fatAvulsoClientes[tipo+':'+dados.id]=dados;});
+    const exatos=itens.filter(({dados})=>(dados.cnpj||'').replace(/\D/g,'')===dig);
+    if(campo==='cnpj'&&dig.length===14&&exatos.length===1){fatAvulsoPreencher(exatos[0].tipo,exatos[0].dados.id);return;}
+    box.innerHTML=itens.length?itens.map(({tipo,dados:c})=>`<button type="button" class="btn b-gh b-sm" style="margin:3px 3px 0 0" onclick="fatAvulsoPreencher('${tipo}',${Number(c.id)})">${fatEnvioEsc(c.nome)} · ${fatEnvioEsc(c.cnpj||'')} (${tipo})</button>`).join(''):'<span style="color:var(--text-muted)">Nenhum cliente ou empresa encontrado no cadastro.</span>';
   },250);
 }
+function fatAvulsoSomarServicos(){
+  const total=[...document.querySelectorAll('#fat-avulso-servicos .fat-avulso-servico')].reduce((s,row)=>s+(Number(row.querySelector('.fat-avulso-servico-valor').value)||0),0);
+  document.getElementById('fat-avulso-valor').value=total.toFixed(2);
+}
+function fatAvulsoAdicionarServico(){
+  const lista=document.getElementById('fat-avulso-servicos'),row=lista.firstElementChild.cloneNode(true);
+  row.querySelector('select').value='';row.querySelector('input').value='';
+  lista.appendChild(row);fatAvulsoSomarServicos();
+}
+function fatAvulsoRemoverServico(botao){
+  const lista=document.getElementById('fat-avulso-servicos'),row=botao.closest('.fat-avulso-servico');
+  if(lista.children.length>1)row.remove();
+  else{row.querySelector('select').value='';row.querySelector('input').value='';}
+  fatAvulsoSomarServicos();
+}
 async function fatEnvioCriarAvulso(){
+  if(_fatAvulsoEnviando)return;
   const st=t=>{const el=document.getElementById('fat-avulso-status');if(el){el.textContent=t;el.className='st '+(t&&t.startsWith('Faturamento')?'ok':'');}};
   const hoje=new Date().toISOString().slice(0,10);
-  const body={cliente_nome:document.getElementById('fat-avulso-nome').value.trim(),cliente_cnpj:document.getElementById('fat-avulso-cnpj').value.trim(),cliente_email:document.getElementById('fat-avulso-email').value.trim(),empresa_id:parseInt(document.getElementById('fat-avulso-empresa').value||'0',10)||null,valor:parseFloat(document.getElementById('fat-avulso-valor').value||0),descricao_servico:document.getElementById('fat-avulso-desc').value.trim(),competencia:hoje.slice(0,7),data_prevista:hoje};
-  const r=await api('/api/cobranca/faturamento','POST',body);
-  if(r?.erro){st(r.erro);return;}
-  ['fat-avulso-nome','fat-avulso-cnpj','fat-avulso-email','fat-avulso-valor'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-  const comp=document.getElementById('fat-envio-comp');if(comp)comp.value=hoje.slice(0,7);
-  ['fat-envio-dia-ini','fat-envio-dia-fim','fat-envio-filtro'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-  st('Faturamento avulso adicionado e enviado para os blocos de cobrança.');
-  if(typeof setSubAba==='function')setSubAba('pg-cobrancas',0);
-  fatEnvioCarregar();
+  const servicos=[...document.querySelectorAll('#fat-avulso-servicos .fat-avulso-servico')].map(row=>({desc:row.querySelector('select').value,valor:Number(row.querySelector('input').value)}));
+  if(servicos.some(s=>!s.desc||!Number.isFinite(s.valor)||s.valor<=0)){st('Informe o tipo e o valor de cada serviço.');return;}
+  const body={cliente_nome:document.getElementById('fat-avulso-nome').value.trim(),cliente_cnpj:document.getElementById('fat-avulso-cnpj').value.trim(),cliente_email:document.getElementById('fat-avulso-email').value.trim(),empresa_id:parseInt(document.getElementById('fat-avulso-empresa').value||'0',10)||null,servicos,descricao_servico:document.getElementById('fat-avulso-desc').value.trim(),competencia:hoje.slice(0,7),data_prevista:hoje};
+  if(_fatAvulsoSelecionado?.tipo==='empresa'){
+    const e=_fatAvulsoSelecionado.dados;
+    body.cliente_endereco=[e.logradouro,e.numero,e.complemento].filter(Boolean).join(', ');
+    body.cliente_bairro=e.bairro||'';body.cliente_cidade=e.cidade||'';body.cliente_estado=e.estado||'';body.cliente_cep=e.cep||'';body.cliente_telefone=e.telefone||'';
+  }
+  _fatAvulsoEnviando=true;
+  const botao=document.getElementById('fat-avulso-criar');if(botao)botao.disabled=true;
+  try{
+    const r=await api('/api/cobranca/faturamento','POST',body);
+    if(r?.erro){st(r.erro);return;}
+    ['fat-avulso-nome','fat-avulso-cnpj','fat-avulso-email','fat-avulso-valor','fat-avulso-desc'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+    const lista=document.getElementById('fat-avulso-servicos');while(lista.children.length>1)lista.lastElementChild.remove();
+    lista.firstElementChild.querySelector('select').value='';lista.firstElementChild.querySelector('input').value='';
+    _fatAvulsoSelecionado=null;_fatAvulsoBuscaSeq++;document.getElementById('fat-avulso-sugestoes').innerHTML='';
+    const comp=document.getElementById('fat-envio-comp');if(comp)comp.value=hoje.slice(0,7);
+    ['fat-envio-dia-ini','fat-envio-dia-fim','fat-envio-filtro'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+    st('Faturamento avulso adicionado e enviado para os blocos de cobrança.');
+    if(typeof setSubAba==='function')setSubAba('pg-cobrancas',0);
+    fatEnvioCarregar();
+  }finally{_fatAvulsoEnviando=false;if(botao)botao.disabled=false;}
 }
 async function fatEnvioEnviar(id){const valor=parseFloat(document.getElementById('fat-envio-valor-'+id)?.value||0), descricao_servico=document.getElementById('fat-envio-desc-'+id)?.value||'', nfInput=document.getElementById('fat-envio-nf-'+id),file=nfInput?.files?.[0];if(file){const fd=new FormData();fd.append('arquivo',file);const nf=await fetch('/api/cobranca/faturamento/'+id+'/nf',{method:'POST',body:fd,credentials:'same-origin'});if(!nf.ok){fatEnvioStatus('Não foi possível anexar a NF.');return;}nfInput.value='';}const r=await fatEnviarProcesso(id,{valor,descricao_servico});if(r?.erro){fatEnvioStatus(r.erro);fatEnvioCarregar();return;}if(r?.processando_inter){fatMostrarAgendamento(r.mensagem);fatEnvioCarregar();return;}fatEnvioStatus((r.erros||[]).join(' ')||'Faturamento enviado.',true);fatEnvioCarregar();}
 async function fatEnvioCancelar(id){if(!confirm('Cancelar o boleto deste faturamento no Banco Inter?'))return;const motivo=prompt('Motivo do cancelamento','Cancelamento solicitado pelo cliente')||'';if(!motivo)return;const r=await api('/api/cobranca/faturamento/'+id+'/cancelar','POST',{motivo});if(r?.erro){fatEnvioStatus(r.erro);return;}fatEnvioStatus('Boleto cancelado no Banco Inter.',true);fatEnvioCarregar();}
@@ -1820,7 +1858,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
       <div class="card" style="margin-bottom:12px">
         <div class="card-header"><span class="card-title">Envio avulso</span></div>
-        <div style="padding:12px 0;color:var(--text-muted);font-size:13px">O faturamento avulso criado aqui aparece automaticamente nos blocos de cobrança. O CNPJ é buscado no cadastro.</div>
+        <div style="padding:12px 0;color:var(--text-muted);font-size:13px">O faturamento avulso aparece nos blocos de cobrança. Busque clientes e empresas cadastradas pelo nome ou CNPJ.</div>
         <div id="fat-avulso-sugestoes" style="font-size:12px;margin-bottom:8px"></div>
         <div id="fat-avulso-status" class="st"></div>
         <div id="fat-avulso-empresa-erro" class="st"></div>
@@ -1829,10 +1867,18 @@ document.addEventListener('DOMContentLoaded',()=>{
             <div class="f"><label>Nome *</label><input id="fat-avulso-nome" autocomplete="off" placeholder="Digite para buscar no cadastro" oninput="fatAvulsoBuscar('nome')"></div>
             <div class="f"><label>CNPJ *</label><input id="fat-avulso-cnpj" autocomplete="off" placeholder="Digite o CNPJ para buscar no cadastro" oninput="fatAvulsoBuscar('cnpj')"></div>
             <div class="f"><label>E-mail</label><input id="fat-avulso-email" type="email"></div>
-            <div class="f"><label>Valor *</label><input id="fat-avulso-valor" type="number" min="2.50" step="0.01"></div>
-            <div class="f"><label>Descrição do serviço</label><input id="fat-avulso-desc" value="Serviço avulso"></div>
           </div>
-          <div class="brow" style="justify-content:flex-start;margin-top:8px"><button class="btn b-az b-sm" onclick="fatEnvioCriarAvulso()">Adicionar faturamento avulso</button></div>
+          <div id="fat-avulso-servicos">
+            <div class="fat-avulso-servico g3" style="align-items:end">
+              <div class="f"><label>Tipo de serviço *</label><select class="fat-avulso-servico-tipo"><option value="">Selecione o serviço</option><option>Limpeza e conservação</option><option>Jardinagem e paisagismo</option><option>Portaria e recepção</option><option>Limpeza pós-obra</option><option>Higienização</option><option>Zeladoria predial</option><option>Controle de acesso</option><option>Materiais de limpeza</option><option>Equipamentos</option><option>Locação de equipamentos</option><option>Outro serviço</option></select></div>
+              <div class="f"><label>Valor do serviço (R$) *</label><input class="fat-avulso-servico-valor" type="number" min="0.01" step="0.01" oninput="fatAvulsoSomarServicos()"></div>
+              <div class="f"><button type="button" class="btn b-gh b-sm" onclick="fatAvulsoRemoverServico(this)">Remover serviço</button></div>
+            </div>
+          </div>
+          <div class="brow" style="justify-content:flex-start;margin:8px 0"><button type="button" class="btn b-gh b-sm" onclick="fatAvulsoAdicionarServico()">+ Adicionar serviço</button></div>
+          <div class="f" style="max-width:260px"><label>Valor total (R$)</label><input id="fat-avulso-valor" type="number" value="0.00" readonly></div>
+          <div class="f" style="margin-top:10px"><label>Descrição dos serviços</label><textarea id="fat-avulso-desc" rows="4" placeholder="Descreva os serviços realizados..." style="width:100%;min-height:100px"></textarea></div>
+          <div class="brow" style="justify-content:flex-start;margin-top:8px"><button id="fat-avulso-criar" class="btn b-az b-sm" onclick="fatEnvioCriarAvulso()">Adicionar faturamento avulso</button></div>
         </div>
       <div class="card" style="margin-bottom:12px">
         <div class="card-header"><span class="card-title">Régua de Cobrança Automática</span></div>
@@ -17173,8 +17219,11 @@ async function buscarCNPJ(){
   st.style.display='block'; st.style.color='var(--text-muted)'; st.textContent='Consultando Receita Federal...';
   try{
     const d=await api('/api/cnpj/'+cnpj);
+    if(document.getElementById('mc').value.replace(/\D/g,'')!==cnpj)return;
     if(d.erro){st.style.color='var(--verm)';st.textContent=d.erro;return;}
-    document.getElementById('mn').value=d.nome||d.razao||'';
+    const nome=[d.nome,d.razao].find(v=>typeof v==='string'&&v.trim()&&!/^selecione\s*\.*$/i.test(v.trim()));
+    if(!nome){st.style.color='var(--verm)';st.textContent='Nome não encontrado para este CNPJ. Preencha o nome manualmente.';return;}
+    document.getElementById('mn').value=nome.trim();
     document.getElementById('me').value=d.email||'';
     document.getElementById('mt').value=d.telefone||'';
     maskTelefone(document.getElementById('mt'));
@@ -17188,9 +17237,9 @@ async function buscarCNPJ(){
       document.getElementById('mestado').value=d.estado||'';
     }
     st.style.color='var(--verde)';
-    st.textContent='CNPJ ativo — dados preenchidos!';
+    st.textContent='Dados do CNPJ preenchidos!';
   }catch(e){st.style.color='var(--verm)';st.textContent='Erro ao consultar.';}
-  btn.textContent='Buscar'; btn.disabled=false;
+  finally{btn.textContent='Buscar';btn.disabled=false;}
 }
 
 async function buscarCEP(){

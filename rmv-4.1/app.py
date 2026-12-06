@@ -1710,6 +1710,25 @@ def api_cobranca_faturamento():
 @lr
 def api_cobranca_faturamento_avulso():
     d = request.json or {}
+    servicos_avulsos = None
+    if "servicos" in d:
+        if not isinstance(d["servicos"], list) or not d["servicos"]:
+            return jsonify({"erro": "Informe ao menos um serviço com valor."}), 400
+        servicos_avulsos = []
+        for servico in d["servicos"]:
+            if not isinstance(servico, dict) or not isinstance(servico.get("desc"), str):
+                return jsonify({"erro": "Informe o tipo e o valor de cada serviço."}), 400
+            desc = servico["desc"].strip()
+            try:
+                valor = float(servico.get("valor"))
+            except (TypeError, ValueError):
+                return jsonify({"erro": "Informe um valor válido para cada serviço."}), 400
+            if not desc or not math.isfinite(valor) or valor <= 0 or round(valor, 2) != valor:
+                return jsonify({"erro": "Informe o tipo e um valor positivo com até duas casas decimais para cada serviço."}), 400
+            servicos_avulsos.append({"desc": desc[:200], "unid": "Serv.", "qtd": 1, "vun": valor, "vtot": valor})
+        total_servicos = round(sum(s["vtot"] for s in servicos_avulsos), 2)
+        if not 2.5 <= total_servicos <= 99999999.99:
+            return jsonify({"erro": "O valor total deve estar entre R$ 2,50 e R$ 99.999.999,99."}), 400
     if "whatsapp_faturamento" in d and d["whatsapp_faturamento"] is not None and not isinstance(d["whatsapp_faturamento"], bool):
         return jsonify({"erro": "A opção de WhatsApp deve ser verdadeira, falsa ou seguir o contrato."}), 400
     competencia = (d.get("competencia") or localnow().strftime("%Y-%m")).strip()
@@ -1731,7 +1750,7 @@ def api_cobranca_faturamento_avulso():
     if cliente:
         contrato = db.session.get(Contrato, to_num(d.get("contrato_id"))) if d.get("contrato_id") else None
         item = _faturamento_item_cliente(cliente, contrato, d.get("competencia"), d.get("data_prevista"))
-        if not item.empresa_id:
+        if requested_empresa_id:
             item.empresa_id = requested_empresa_id
     else:
         nome = (d.get("cliente_nome") or "").strip()
@@ -1753,11 +1772,22 @@ def api_cobranca_faturamento_avulso():
             valor=float(d.get("valor") or 0),
             descricao_servico=(d.get("descricao_servico") or "Serviço avulso").strip(),
         )
-    if d.get("valor") is not None:
+    if servicos_avulsos is not None:
+        item.valor = total_servicos
+    elif d.get("valor") is not None:
         item.valor = float(d.get("valor") or 0)
+    if "descricao_servico" in d:
+        item.descricao_servico = (d.get("descricao_servico") or "").strip() or "Serviço avulso"
+    if "cliente_email" in d:
+        item.cliente_email = (d.get("cliente_email") or "").strip()
     if "whatsapp_faturamento" in d:
         item.whatsapp_faturamento = d["whatsapp_faturamento"]
     db.session.add(item)
+    if servicos_avulsos is not None:
+        medicao = _faturamento_obter_medicao(item, cliente)
+        medicao.servicos = json.dumps(servicos_avulsos, ensure_ascii=False)
+        medicao.valor_bruto = total_servicos
+        medicao.observacoes = item.descricao_servico
     db.session.commit()
     return jsonify({"ok": True, "item": item.to_dict()}), 201
 
@@ -13789,21 +13819,25 @@ def api_cnpj(cnpj):
         return jsonify({"erro": "CNPJ inválido"}), 400
 
     now_ts = time.time()
+    def nome_valido(valor):
+        nome = (valor or "").strip()
+        return "" if re.fullmatch(r"selecione(?:\s*\.*)?", nome, re.I) else nome
+
     fornecedor_local = Fornecedor.query.filter_by(cnpj=c).first()
-    if fornecedor_local:
+    if fornecedor_local and (nome_valido(fornecedor_local.nome) or nome_valido(getattr(fornecedor_local, "razao", ""))):
         payload = {
-            "nome": fornecedor_local.nome or "",
-            "razao": getattr(fornecedor_local, "razao", None) or fornecedor_local.nome or "",
+            "nome": nome_valido(fornecedor_local.nome) or nome_valido(getattr(fornecedor_local, "razao", "")),
+            "razao": nome_valido(getattr(fornecedor_local, "razao", "")) or nome_valido(fornecedor_local.nome),
             "email": fornecedor_local.email or "",
             "telefone": fornecedor_local.telefone or "",
         }
         _CNPJ_LOOKUP_CACHE[c] = {"exp": now_ts + TTL_OK, "status": 200, "data": payload}
         return jsonify(payload)
     empresa_local = Empresa.query.filter_by(cnpj=c).first()
-    if empresa_local:
+    if empresa_local and (nome_valido(empresa_local.nome) or nome_valido(empresa_local.razao)):
         payload = {
-            "nome": empresa_local.nome or "",
-            "razao": empresa_local.razao or empresa_local.nome or "",
+            "nome": nome_valido(empresa_local.nome) or nome_valido(empresa_local.razao),
+            "razao": nome_valido(empresa_local.razao) or nome_valido(empresa_local.nome),
             "email": empresa_local.email or "",
             "telefone": empresa_local.telefone or "",
         }
@@ -13812,9 +13846,15 @@ def api_cnpj(cnpj):
 
     cache_entry = _CNPJ_LOOKUP_CACHE.get(c)
     if cache_entry and cache_entry.get("exp", 0) > now_ts:
-        if cache_entry.get("status") == 200:
-            return jsonify(cache_entry.get("data") or {})
-        return jsonify({"erro": cache_entry.get("erro") or "Consulta temporariamente indisponível."}), int(cache_entry.get("status") or 500)
+        if cache_entry.get("status") == 200 and (
+            nome_valido((cache_entry.get("data") or {}).get("nome"))
+            or nome_valido((cache_entry.get("data") or {}).get("razao"))
+        ):
+            payload = dict(cache_entry["data"])
+            payload["nome"] = nome_valido(payload.get("nome")) or nome_valido(payload.get("razao"))
+            return jsonify(payload)
+        if cache_entry.get("status") != 200:
+            return jsonify({"erro": cache_entry.get("erro") or "Consulta temporariamente indisponível."}), int(cache_entry.get("status") or 500)
 
     # Tenta Receitaws primeiro e usa BrasilAPI como fallback.
     throttled = False
@@ -13826,10 +13866,11 @@ def api_cnpj(cnpj):
         )
         with urllib.request.urlopen(req, timeout=8) as r:
             d = json.loads(r.read().decode())
-        if d.get("status") != "ERROR":
+        nome = nome_valido(d.get("fantasia")) or nome_valido(d.get("nome"))
+        if d.get("status") != "ERROR" and nome:
             payload = {
-                "nome": d.get("fantasia") or d.get("nome", ""),
-                "razao": d.get("nome", ""),
+                "nome": nome,
+                "razao": nome_valido(d.get("nome")),
                 "email": d.get("email", ""),
                 "telefone": d.get("telefone", ""),
                 "cep": d.get("cep", "")
@@ -13859,9 +13900,12 @@ def api_cnpj(cnpj):
         )
         with urllib.request.urlopen(req, timeout=8) as r:
             d = json.loads(r.read().decode())
+        nome = nome_valido(d.get("nome_fantasia")) or nome_valido(d.get("razao_social"))
+        if not nome:
+            raise ValueError("Nome da empresa ausente na resposta da BrasilAPI.")
         payload = {
-            "nome": d.get("nome_fantasia") or d.get("razao_social", ""),
-            "razao": d.get("razao_social", ""),
+            "nome": nome,
+            "razao": nome_valido(d.get("razao_social")),
             "email": d.get("email", ""),
             "telefone": d.get("ddd_telefone_1") or d.get("ddd_telefone_2", ""),
             "cep": str(d.get("cep", "")).replace("-", ""),
