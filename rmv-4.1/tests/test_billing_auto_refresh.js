@@ -203,6 +203,31 @@ test('contract form defaults WhatsApp off, restores the option and saves it', as
   assert.equal(getNode('mct-whatsapp-fat').checked, false);
 });
 
+test('billing detail loads and saves the WhatsApp override independently of the contract', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const script = html.slice(html.indexOf('let _fatDetalheId='), html.indexOf('async function fatDetalheAnexar('));
+  const nodes = new Map();
+  const getNode = id => {
+    if (!nodes.has(id)) nodes.set(id, { value: '', style: {}, textContent: '' });
+    return nodes.get(id);
+  };
+  let override = null;
+  const ctx = vm.createContext({
+    document: { getElementById: getNode, querySelectorAll: () => [] },
+    fatEnvioEsc: value => value,
+    api: async url => url === '/api/empresas' ? [] : ({
+      item: { id: 1, whatsapp_faturamento: override, status: 'pendente' },
+    }),
+  });
+  vm.runInContext(script, ctx);
+  for (const [value, selected] of [[null, 'contrato'], [true, 'sim'], [false, 'nao']]) {
+    override = value;
+    await ctx.fatDetalheCarregar(1);
+    assert.equal(getNode('fat-det-whatsapp').value, selected);
+    assert.equal(ctx.fatDetalheDados().whatsapp_faturamento, value);
+  }
+});
+
 test('API helpers never expose gateway HTML or invalid JSON', async () => {
   const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
   const script = html.slice(html.indexOf('async function api(url'), html.indexOf('function certInfoHtml('));

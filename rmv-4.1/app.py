@@ -1645,6 +1645,8 @@ def api_cobranca_faturamento():
 @lr
 def api_cobranca_faturamento_avulso():
     d = request.json or {}
+    if "whatsapp_faturamento" in d and d["whatsapp_faturamento"] is not None and not isinstance(d["whatsapp_faturamento"], bool):
+        return jsonify({"erro": "A opção de WhatsApp deve ser verdadeira, falsa ou seguir o contrato."}), 400
     competencia = (d.get("competencia") or localnow().strftime("%Y-%m")).strip()
     if not _fat_competencia_valida(competencia):
         return jsonify({"erro": "Informe uma competência válida."}), 400
@@ -1688,6 +1690,8 @@ def api_cobranca_faturamento_avulso():
         )
     if d.get("valor") is not None:
         item.valor = float(d.get("valor") or 0)
+    if "whatsapp_faturamento" in d:
+        item.whatsapp_faturamento = d["whatsapp_faturamento"]
     db.session.add(item)
     db.session.commit()
     return jsonify({"ok": True, "item": item.to_dict()}), 201
@@ -3052,12 +3056,16 @@ def api_cobranca_faturamento_enviar(id):
 
     contrato_fat = db.session.get(Contrato, item.contrato_id) if item.contrato_id else None
     emails = _faturamento_emails_inter(item, contrato_fat)
-    enviar_whatsapp = bool(contrato_fat and contrato_fat.whatsapp_faturamento)
+    enviar_whatsapp = (
+        item.whatsapp_faturamento
+        if item.whatsapp_faturamento is not None
+        else bool(contrato_fat and contrato_fat.whatsapp_faturamento)
+    )
     if enviar_whatsapp and not (item.cliente_telefone or "").strip():
         item.status = "pendente"
         db.session.commit()
         return jsonify({
-            "erro": "O envio por WhatsApp está habilitado no contrato. Informe o telefone do cliente no faturamento.",
+            "erro": "O envio por WhatsApp está habilitado. Informe o telefone do cliente no faturamento.",
             "medicao_id": medicao.id,
             "medicao_numero": medicao.numero,
             "item": item.to_dict(),
@@ -3067,7 +3075,7 @@ def api_cobranca_faturamento_enviar(id):
         db.session.commit()
         return jsonify(
             {
-                "erro": "Informe um e-mail para receber o faturamento ou habilite o envio por WhatsApp no contrato.",
+                "erro": "Informe um e-mail para receber o faturamento ou habilite o envio por WhatsApp no faturamento ou no contrato.",
                 "medicao_id": medicao.id,
                 "medicao_numero": medicao.numero,
                 "item": item.to_dict(),
@@ -3746,6 +3754,16 @@ def faturamento_documentos_arquivo(token, tipo):
 def api_cobranca_faturamento_editar(id):
     item = db.get_or_404(FaturamentoEnvio, id)
     d = request.json or {}
+    if "whatsapp_faturamento" in d and d["whatsapp_faturamento"] is not None and not isinstance(d["whatsapp_faturamento"], bool):
+        return jsonify({"erro": "A opção de WhatsApp deve ser verdadeira, falsa ou seguir o contrato."}), 400
+    if (
+        "whatsapp_faturamento" in d
+        and d["whatsapp_faturamento"] != item.whatsapp_faturamento
+        and (item.status == "processando" or (
+            item.inter_retry_lock_until and item.inter_retry_lock_until > utcnow()
+        ))
+    ):
+        return jsonify({"erro": "Aguarde a conclusão do processamento antes de alterar o envio por WhatsApp."}), 409
     competencia_inicial = _fat_config_valor("faturamento_competencia_inicial")
     if "competencia" in d and not _fat_competencia_valida(d.get("competencia") or ""):
         return jsonify({"erro": "Informe uma competência válida."}), 400
@@ -3800,6 +3818,8 @@ def api_cobranca_faturamento_editar(id):
         item.cliente_estado = (d.get("cliente_estado") or "").strip().upper()[:2]
     if "empresa_id" in d:
         item.empresa_id = nova_empresa
+    if "whatsapp_faturamento" in d:
+        item.whatsapp_faturamento = d["whatsapp_faturamento"]
     if "valor" in d: item.valor = novo_valor
     if "desconto" in d: item.desconto = novo_desconto
     if "nf_valor" in d: item.nf_valor = novo_nf_valor
@@ -5469,6 +5489,7 @@ class FaturamentoEnvio(db.Model):
     cliente_cnpj = db.Column(db.String(30), nullable=False, default="")
     cliente_email = db.Column(db.String(250), default="")
     cliente_telefone = db.Column(db.String(30), default="")
+    whatsapp_faturamento = db.Column(db.Boolean, nullable=True)
     cliente_endereco = db.Column(db.String(400), default="")
     cliente_bairro = db.Column(db.String(100), default="")
     cliente_cidade = db.Column(db.String(100), default="")
@@ -43302,6 +43323,7 @@ with app.app_context(), _StartupSchemaLock():
             "empresa_id INTEGER REFERENCES empresa(id)",
             'desconto FLOAT DEFAULT 0',
             'cliente_bairro VARCHAR(100) DEFAULT ""',
+            "whatsapp_faturamento BOOLEAN",
             'cliente_cidade VARCHAR(100) DEFAULT ""',
             'cliente_estado VARCHAR(2) DEFAULT ""',
             'cliente_cep VARCHAR(10) DEFAULT ""',

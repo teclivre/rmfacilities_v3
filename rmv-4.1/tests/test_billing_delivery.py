@@ -62,19 +62,25 @@ class BillingDeliveryTests(unittest.TestCase):
 
     def test_billing_whatsapp_requires_opt_in_and_does_not_affect_email(self):
         cases = [
-            (None, "teste@example.com", "11987654321", 200, True, False),
-            (False, "teste@example.com", "11987654321", 200, True, False),
-            (True, "teste@example.com", "11987654321", 200, True, True),
-            (True, "", "11987654321", 200, False, True),
-            (False, "", "11987654321", 400, False, False),
-            (True, "teste@example.com", "", 400, False, False),
+            (None, None, "teste@example.com", "11987654321", 200, True, False),
+            (False, None, "teste@example.com", "11987654321", 200, True, False),
+            (True, None, "teste@example.com", "11987654321", 200, True, True),
+            (True, None, "", "11987654321", 200, False, True),
+            (False, None, "", "11987654321", 400, False, False),
+            (True, None, "teste@example.com", "", 400, False, False),
+            (None, True, "", "11987654321", 200, False, True),
+            (None, False, "teste@example.com", "11987654321", 200, True, False),
+            (True, False, "teste@example.com", "11987654321", 200, True, False),
+            (False, True, "teste@example.com", "11987654321", 200, True, True),
+            (None, True, "teste@example.com", "", 400, False, False),
         ]
-        for enabled, email_destino, telefone, expected_status, email_expected, wa_expected in cases:
-            with self.subTest(enabled=enabled, email=email_destino, telefone=telefone), tempfile.TemporaryDirectory() as root:
+        for enabled, override, email_destino, telefone, expected_status, email_expected, wa_expected in cases:
+            with self.subTest(enabled=enabled, override=override, email=email_destino, telefone=telefone), tempfile.TemporaryDirectory() as root:
                 item = app_module.FaturamentoEnvio(
                     id=1, medicao_id=10, contrato_id=11 if enabled is not None else None,
                     cliente_nome="Cliente", cliente_cnpj="12345678000195",
                     cliente_email=email_destino, cliente_telefone=telefone,
+                    whatsapp_faturamento=override,
                     competencia="2026-12", data_prevista="2026-12-10",
                     valor=100, desconto=0, status="pendente",
                 )
@@ -104,6 +110,50 @@ class BillingDeliveryTests(unittest.TestCase):
                     self.assertEqual(smtp.called, email_expected)
                     self.assertEqual(whatsapp.called, wa_expected)
                     whatsapp_media.assert_not_called()
+
+    def test_billing_whatsapp_override_is_persisted_and_validated(self):
+        with app_module.app.app_context():
+            item = app_module.FaturamentoEnvio(
+                cliente_nome="Cliente", cliente_cnpj="12345678000195",
+                competencia="2026-12", data_prevista="2026-12-10",
+                valor=100, desconto=0, status="pendente",
+            )
+            app_module.db.session.add(item)
+            app_module.db.session.commit()
+            item_id = item.id
+        try:
+            for value in (True, False, None):
+                with app_module.app.test_request_context(
+                    f"/api/cobranca/faturamento/{item_id}", method="PUT",
+                    json={"whatsapp_faturamento": value},
+                ):
+                    response = app_module.api_cobranca_faturamento_editar.__wrapped__(item_id)
+                    self.assertIs(response.get_json()["item"]["whatsapp_faturamento"], value)
+                with app_module.app.app_context():
+                    saved = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                    self.assertIs(saved.whatsapp_faturamento, value)
+            with app_module.app.test_request_context(
+                f"/api/cobranca/faturamento/{item_id}", method="PUT",
+                json={"whatsapp_faturamento": "false"},
+            ):
+                _, status = app_module.api_cobranca_faturamento_editar.__wrapped__(item_id)
+                self.assertEqual(status, 400)
+            with app_module.app.app_context():
+                saved = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                saved.inter_retry_lock_until = app_module.utcnow() + timedelta(minutes=5)
+                app_module.db.session.commit()
+            with app_module.app.test_request_context(
+                f"/api/cobranca/faturamento/{item_id}", method="PUT",
+                json={"whatsapp_faturamento": True},
+            ):
+                _, status = app_module.api_cobranca_faturamento_editar.__wrapped__(item_id)
+                self.assertEqual(status, 409)
+        finally:
+            with app_module.app.app_context():
+                item = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                if item:
+                    app_module.db.session.delete(item)
+                    app_module.db.session.commit()
 
     def test_billing_changes_emit_refresh_events_only_on_success(self):
         cases = [
