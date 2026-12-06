@@ -3635,6 +3635,236 @@ def api_faturamento_rateio_fiscal(id):
     return jsonify({"ok": True})
 
 
+def _nfse_homologacao_certificado(empresa_id):
+    from cryptography.fernet import InvalidToken
+
+    fiscal = db.session.get(EmpresaFiscal, empresa_id)
+    if not fiscal or not fiscal.certificado_cifrado or fiscal.certificado_senha_cifrada is None:
+        raise ValueError("Salve o certificado A1 nos dados fiscais da empresa.")
+    try:
+        cifrador = _nfse_fernet()
+        return (
+            cifrador.decrypt(fiscal.certificado_cifrado),
+            cifrador.decrypt(fiscal.certificado_senha_cifrada.encode()).decode("utf-8"),
+        )
+    except (InvalidToken, UnicodeDecodeError):
+        raise ValueError("Não foi possível ler o certificado fiscal salvo. Confira a chave de criptografia do servidor.") from None
+
+
+def _nfse_homologacao_contexto(item):
+    itens = _faturamento_itens_fiscais(item)
+    rateio = db.session.get(FaturamentoRateioFiscal, item.id)
+    cliente = db.session.get(Cliente, item.cliente_id)
+    empresa = db.session.get(Empresa, item.empresa_id or cliente.empresa_id)
+    fiscal = db.session.get(EmpresaFiscal, empresa.id) if empresa else None
+    contrato = db.session.get(Contrato, item.contrato_id)
+    if not rateio or not empresa or not fiscal or not contrato:
+        raise ValueError("Os dados fiscais do faturamento não estão mais disponíveis.")
+    contexto = {
+        "itens": itens, "rateio": rateio.dados, "cliente_cnpj_atual": cliente.cnpj,
+        "empresa_cnpj": empresa.cnpj, "contrato_numero": contrato.numero,
+        "faturamento": {campo: getattr(item, campo) for campo in (
+            "empresa_id", "cliente_id", "contrato_id", "cliente_nome", "cliente_cnpj",
+            "competencia", "valor", "desconto",
+        )},
+        "fiscal": {campo: getattr(fiscal, campo) for campo in (
+            "ambiente", "serie", "municipio_ibge", "simples_nacional",
+            "apuracao_simples", "regime_especial", "inscricao_municipal",
+        )},
+    }
+    return hashlib.sha256(json.dumps(contexto, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def _nfse_homologacao_preparar(item, opcoes):
+    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+    from nfse_dps import assinar_dps, gerar_dps
+    from nfse_faturamento import dados_dps_homologacao
+    from nfse_sefin import identificador_dps
+
+    if db.engine.dialect.name != "sqlite":
+        raise ValueError("A reserva de DPS para homologação exige o banco SQLite.")
+    marca = item.criado_em.isoformat()
+    lote = NfseHomologacaoLote(faturamento_id=item.id, faturamento_criado_em=marca)
+    db.session.add(lote)
+    db.session.flush()
+    db.session.expire_all()
+    item = db.session.get(FaturamentoEnvio, item.id)
+    if item.status not in ("pendente", "erro") or item.inter_retry_at or (
+        item.inter_retry_lock_until and item.inter_retry_lock_until > utcnow()
+    ):
+        raise ValueError("Aguarde o processamento ou retorne o faturamento para pendente antes do teste.")
+    itens = _faturamento_itens_fiscais(item)
+    rateio = db.session.get(FaturamentoRateioFiscal, item.id)
+    if not rateio:
+        raise ValueError("Carregue e salve os descontos por serviço no faturamento antes do teste.")
+    snapshot = json.loads(rateio.dados)
+    if (snapshot["valor"] != str(item.valor) or snapshot["desconto"] != str(item.desconto)
+            or [{k: v for k, v in i.items() if k != "desconto"} for i in snapshot["itens"]] != itens):
+        raise ValueError("O contrato ou os valores do faturamento mudaram. Recarregue e salve os descontos por serviço.")
+    cliente = db.session.get(Cliente, item.cliente_id)
+    empresa = db.session.get(Empresa, item.empresa_id or cliente.empresa_id)
+    fiscal = db.session.get(EmpresaFiscal, empresa.id) if empresa else None
+    if not empresa or not fiscal:
+        raise ValueError("Configure a NFS-e na empresa responsável pelo cliente.")
+    if fiscal.ambiente != "homologacao":
+        raise ValueError("O teste só está disponível no ambiente de homologação da NFS-e.")
+    if only_digits(cliente.cnpj or "") != only_digits(item.cliente_cnpj or ""):
+        raise ValueError("O CPF/CNPJ do faturamento não corresponde ao cliente do contrato.")
+    cnpj = only_digits(empresa.cnpj or "")
+    serie = str(int(fiscal.serie)) if re.fullmatch(r"[0-9]{1,5}", fiscal.serie or "") else ""
+    if not re.fullmatch(r"[0-9]{14}", cnpj) or not serie or not 1 <= int(serie) <= 49999:
+        raise ValueError("Confira o CNPJ e a série de aplicativo próprio da empresa.")
+    certificado, senha = _nfse_homologacao_certificado(empresa.id)
+    contrato = db.session.get(Contrato, item.contrato_id)
+    empresa_dados = {"cnpj": cnpj}
+    fiscal_dados = {
+        campo: getattr(fiscal, campo) for campo in (
+            "ambiente", "serie", "municipio_ibge", "simples_nacional",
+            "apuracao_simples", "regime_especial", "inscricao_municipal",
+        )
+    }
+    fiscal_dados["serie"] = serie
+    fatura = {
+        "cliente_nome": item.cliente_nome, "cliente_cnpj": item.cliente_cnpj,
+        "competencia": item.competencia, "contrato_numero": contrato.numero,
+    }
+    tabela = NfseDpsSerie.__table__
+    agora = datetime.now(APP_TZ).replace(microsecond=0).isoformat()
+    for servico in snapshot["itens"]:
+        comando = sqlite_insert(tabela).values(cnpj=cnpj, ambiente="homologacao", serie=serie, ultimo_numero=1)
+        comando = comando.on_conflict_do_update(
+            index_elements=["cnpj", "ambiente", "serie"],
+            set_={"ultimo_numero": tabela.c.ultimo_numero + 1},
+            where=tabela.c.ultimo_numero < 999999999999999,
+        ).returning(tabela.c.ultimo_numero)
+        numero = db.session.execute(comando).scalar_one_or_none()
+        if numero is None:
+            raise ValueError("Numeração da DPS esgotada para esta série.")
+        dados = dados_dps_homologacao(empresa_dados, fiscal_dados, fatura, servico, opcoes, numero, agora)
+        xml = assinar_dps(gerar_dps(dados), certificado, senha)
+        db.session.add(NfseHomologacao(
+            faturamento_id=item.id, faturamento_criado_em=marca, servico_id=servico["id"],
+            empresa_id=empresa.id, municipio=fiscal.municipio_ibge, cnpj=cnpj, serie=serie,
+            numero=numero, identificador=identificador_dps(fiscal.municipio_ibge, cnpj, serie, str(numero)),
+            xml_dps=xml, estado="preparada",
+        ))
+    lote.assinatura_contexto = _nfse_homologacao_contexto(item)
+    db.session.commit()
+
+
+def _nfse_homologacao_consultar(nota, certificado, senha):
+    from nfse_sefin import obter_chave_dps, obter_nfse, extrair_nfse_gerada
+
+    chave = obter_chave_dps(
+        "homologacao", nota.municipio, nota.cnpj, nota.serie, str(nota.numero), certificado, senha
+    )
+    resposta = obter_nfse("homologacao", chave, certificado, senha)
+    resultado = extrair_nfse_gerada(resposta, nota.identificador, chave, nota.xml_dps)
+    return chave, resultado["xml"]
+
+
+def _nfse_homologacao_processar(nota_id):
+    from nfse_sefin import enviar_dps_assinada, SefinErro, SefinRejeicao, SefinResultadoIncerto
+
+    nota = db.session.get(NfseHomologacao, nota_id)
+    if not nota or nota.estado in ("gerada", "rejeitada"):
+        return
+    if nota.estado == "enviando" and nota.iniciado_em and nota.iniciado_em > utcnow() - timedelta(seconds=60):
+        return
+    try:
+        certificado, senha = _nfse_homologacao_certificado(nota.empresa_id)
+    except ValueError as ex:
+        nota.retorno = str(ex)
+        db.session.commit()
+        return
+    if nota.estado == "preparada":
+        atualizado = db.session.query(NfseHomologacao).filter_by(
+            id=nota_id, estado="preparada"
+        ).update({"estado": "enviando", "iniciado_em": utcnow()}, synchronize_session=False)
+        db.session.commit()
+        if not atualizado:
+            return
+        db.session.expire_all()
+        nota = db.session.get(NfseHomologacao, nota_id)
+        try:
+            enviar_dps_assinada("homologacao", nota.xml_dps, certificado, senha)
+        except SefinRejeicao as ex:
+            db.session.query(NfseHomologacao).filter(
+                NfseHomologacao.id == nota_id, NfseHomologacao.estado.in_(("enviando", "indeterminada"))
+            ).update({"estado": "rejeitada", "retorno": json.dumps(ex.erros, ensure_ascii=False)[:4000]}, synchronize_session=False)
+            db.session.commit()
+            return
+        except (SefinErro, ValueError) as ex:
+            db.session.query(NfseHomologacao).filter(
+                NfseHomologacao.id == nota_id, NfseHomologacao.estado.in_(("enviando", "indeterminada"))
+            ).update({"estado": "indeterminada", "retorno": str(ex)}, synchronize_session=False)
+            db.session.commit()
+            return
+    try:
+        chave, xml = _nfse_homologacao_consultar(nota, certificado, senha)
+        db.session.query(NfseHomologacao).filter(
+            NfseHomologacao.id == nota_id, NfseHomologacao.estado != "gerada"
+        ).update({
+            "estado": "gerada", "chave": chave, "xml_nfse": xml,
+            "retorno": "DPS localizada e NFS-e retornada na homologação. Assinatura da NFS-e e cancelamento não verificados.",
+        }, synchronize_session=False)
+    except (SefinErro, ValueError) as ex:
+        db.session.query(NfseHomologacao).filter(
+            NfseHomologacao.id == nota_id, NfseHomologacao.estado.in_(("enviando", "indeterminada"))
+        ).update({"estado": "indeterminada", "retorno": str(ex)}, synchronize_session=False)
+    db.session.commit()
+
+
+@app.route("/api/cobranca/faturamento/<int:id>/nfse/homologar", methods=["POST"])
+@lr
+def api_faturamento_nfse_homologar(id):
+    from nfse_sefin import SefinErro
+
+    if not is_owner_user():
+        return jsonify({"erro": "Acesso negado"}), 403
+    item = db.get_or_404(FaturamentoEnvio, id)
+    lote = db.session.get(NfseHomologacaoLote, id)
+    if lote and lote.faturamento_criado_em != item.criado_em.isoformat():
+        return jsonify({"erro": "Existe um teste fiscal anterior para este identificador. Solicite conferência antes de continuar."}), 409
+    if not lote:
+        try:
+            _nfse_homologacao_preparar(item, request.get_json(silent=True))
+        except (ValueError, SefinErro) as ex:
+            db.session.rollback()
+            return jsonify({"erro": str(ex)}), 400
+        except IntegrityError:
+            db.session.rollback()
+            return jsonify({"erro": "Outro teste fiscal foi iniciado. Recarregue o faturamento para consultar o resultado."}), 409
+        except OperationalError:
+            db.session.rollback()
+            return jsonify({"erro": "O banco está ocupado. Recarregue o faturamento e confira o teste antes de tentar novamente."}), 409
+    ids = [row.id for row in NfseHomologacao.query.filter_by(faturamento_id=id).order_by(NfseHomologacao.id).all()]
+    for nota_id in ids:
+        nota = db.session.get(NfseHomologacao, nota_id)
+        if nota.estado == "preparada":
+            if item.status not in ("pendente", "erro") or item.inter_retry_at or (
+                item.inter_retry_lock_until and item.inter_retry_lock_until > utcnow()
+            ):
+                return jsonify({"erro": "O faturamento não está disponível para enviar as DPS restantes."}), 409
+            try:
+                contexto = _nfse_homologacao_contexto(item)
+            except ValueError:
+                contexto = ""
+            if not lote:
+                lote = db.session.get(NfseHomologacaoLote, id)
+            if not lote.assinatura_contexto or contexto != lote.assinatura_contexto:
+                return jsonify({"erro": "Os dados do faturamento ou da configuração fiscal mudaram após a preparação. As DPS restantes não serão enviadas; solicite conferência."}), 409
+        _nfse_homologacao_processar(nota_id)
+        db.session.expire_all()
+        if db.session.get(NfseHomologacao, nota_id).estado != "gerada":
+            break
+    notas = NfseHomologacao.query.filter_by(faturamento_id=id).order_by(NfseHomologacao.id).all()
+    return jsonify({"notas": [{
+        "servico_id": nota.servico_id, "numero": str(nota.numero), "serie": nota.serie,
+        "estado": nota.estado, "chave": nota.chave or "", "retorno": nota.retorno or "",
+    } for nota in notas], "aviso": "Teste de homologação: não libera boleto nem envia faturamento."})
+
+
 def _faturamento_cancelar_boleto_inter(item, motivo):
     medicao = db.session.get(Medicao, item.medicao_id) if item.medicao_id else None
     cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
@@ -5853,6 +6083,36 @@ class FaturamentoRateioFiscal(db.Model):
     faturamento = db.relationship("FaturamentoEnvio", backref=db.backref(
         "rateio_fiscal", uselist=False, cascade="all, delete-orphan"
     ))
+
+
+class NfseHomologacaoLote(db.Model):
+    faturamento_id = db.Column(db.Integer, primary_key=True)
+    faturamento_criado_em = db.Column(db.String(40), nullable=False)
+    assinatura_contexto = db.Column(db.String(64), default="")
+    criado_em = db.Column(db.DateTime, default=utcnow)
+
+
+class NfseHomologacao(db.Model):
+    __table_args__ = (
+        db.UniqueConstraint("faturamento_id", "servico_id", name="uq_nfse_homologacao_faturamento_servico"),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    faturamento_id = db.Column(db.Integer, nullable=False, index=True)
+    faturamento_criado_em = db.Column(db.String(40), nullable=False)
+    servico_id = db.Column(db.Integer, nullable=False)
+    empresa_id = db.Column(db.Integer, nullable=False)
+    municipio = db.Column(db.String(7), nullable=False)
+    cnpj = db.Column(db.String(14), nullable=False)
+    serie = db.Column(db.String(5), nullable=False)
+    numero = db.Column(db.BigInteger, nullable=False)
+    identificador = db.Column(db.String(45), unique=True, nullable=False)
+    xml_dps = db.Column(db.LargeBinary, nullable=False)
+    estado = db.Column(db.String(20), nullable=False, default="preparada")
+    chave = db.Column(db.String(50), default="")
+    xml_nfse = db.Column(db.LargeBinary)
+    retorno = db.Column(db.Text, default="")
+    iniciado_em = db.Column(db.DateTime)
+    criado_em = db.Column(db.DateTime, default=utcnow)
 
 
 class AppLog(db.Model):
@@ -44063,6 +44323,7 @@ with app.app_context(), _StartupSchemaLock():
     os.makedirs(DATA_DIR, exist_ok=True)
     os.makedirs(UPLOAD_ROOT, exist_ok=True)
     _create_all_safe()
+    ensure_cols("nfse_homologacao_lote", ['assinatura_contexto VARCHAR(64) DEFAULT ""'])
     ensure_cols(
         "faturamento_envio",
         [

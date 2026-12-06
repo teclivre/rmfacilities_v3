@@ -866,6 +866,10 @@ async function fatDetalheAbrir(id){
   document.getElementById('fat-rateio-lista').innerHTML='';
   document.getElementById('fat-rateio-salvar').hidden=true;
   document.getElementById('fat-rateio-aviso').textContent='';
+  for(const id of ['fat-nfse-municipio','fat-nfse-competencia','fat-nfse-total','fat-nfse-operacao','fat-nfse-finalidade','fat-nfse-destinatario']){
+    const el=document.getElementById(id);if(el)el.value='';
+  }
+  const teste=document.getElementById('fat-nfse-teste-status');if(teste)teste.textContent='';
   document.getElementById('fat-detalhe-conteudo').hidden=true;
   for(const tipo of ['nf','boleto'])document.getElementById('fat-det-'+tipo).value='';
   fatDetalheStatus('Carregando faturamento...',true);
@@ -923,6 +927,25 @@ async function fatRateioSalvar(){return fatDetalheOperacao(async()=>{
   _fatRateioSnapshot=JSON.stringify(fatRateioDados());
   document.getElementById('fat-rateio-aviso').textContent='Descontos salvos.';
   fatDetalheStatus('Descontos por serviço salvos.',true);
+});}
+async function fatNfseHomologar(){return fatDetalheOperacao(async()=>{
+  if(fatDetalheTemAlteracoes()){fatDetalheStatus('Salve o faturamento e os descontos por serviço antes do teste.');return;}
+  const dados={
+    municipio_prestacao:document.getElementById('fat-nfse-municipio').value.trim(),
+    data_competencia:document.getElementById('fat-nfse-competencia').value,
+    tipo_total_tributos:document.getElementById('fat-nfse-total').value,
+    ibs_codigo_operacao:document.getElementById('fat-nfse-operacao').value.trim(),
+    ibs_finalidade:document.getElementById('fat-nfse-finalidade').value,
+    ibs_destinatario:document.getElementById('fat-nfse-destinatario').value,
+  };
+  if(!confirm('Enviar ou consultar DPS na homologação da SEFIN? As opções informadas serão usadas para todos os serviços somente na primeira preparação. O teste reserva números, mas não libera boleto nem envia faturamento.'))return;
+  const status=document.getElementById('fat-nfse-teste-status');
+  status.textContent='Processando teste na SEFIN de homologação...';
+  const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/nfse/homologar','POST',dados);
+  if(r?.erro){status.textContent=r.erro;fatDetalheStatus(r.erro);return;}
+  if(!Array.isArray(r?.notas)){status.textContent='Não foi possível confirmar o resultado do teste.';fatDetalheStatus(status.textContent);return;}
+  status.textContent=r.notas.map(n=>`Serviço ${n.servico_id}: DPS ${n.numero}/${n.serie} — ${n.estado}. ${n.retorno}`).join('\n')+'\n'+r.aviso;
+  rmMostrarAviso(status.textContent);
 });}
 function fatDetalheAtualizarLiquido(){const v=parseFloat(document.getElementById('fat-det-valor')?.value||0),d=parseFloat(document.getElementById('fat-det-desconto')?.value||0);document.getElementById('fat-det-liquido').value=Math.max(0,v-d).toFixed(2);}
 function fatDetalheAtualizarEmpresaStatus(){const id=document.getElementById('fat-det-empresa')?.value;const empresa=_fatDetalheEmpresas.find(e=>String(e.id)===String(id));const el=document.getElementById('fat-det-inter-status');if(el)el.textContent=empresa?(empresa.inter_configurada?'API Inter configurada para '+empresa.nome+'.':'Esta empresa não tem integração Inter completa. Não será emitido boleto automático; anexe um boleto ou configure a empresa.'):'Selecione uma empresa com integração Inter para emitir boleto automaticamente, ou anexe um boleto.';}
@@ -2086,6 +2109,21 @@ document.addEventListener('DOMContentLoaded',()=>{
           <div id="fat-rateio-aviso" class="hint" role="status"></div>
           <div id="fat-rateio-lista"></div>
           <button type="button" id="fat-rateio-salvar" class="btn b-gh b-sm" style="margin-top:8px" hidden onclick="fatRateioSalvar()">Salvar descontos por serviço</button>
+          {% if session.get('perfil') == 'dono' %}
+          <div class="sep"></div>
+          <div style="font-weight:700">Teste de NFS-e em homologação</div>
+          <div class="hint">As opções abaixo serão usadas para todos os serviços deste faturamento na primeira preparação. Não use este teste se os serviços exigirem opções diferentes. Depois da preparação, novas opções não alteram as DPS; o botão consulta ou continua o lote já preparado. Confira os dados com o contador. O teste não libera boleto nem envia documentos ao cliente; alguns tipos de tributação ainda não são suportados.</div>
+          <div class="g3">
+            <div class="f"><label>Município da prestação (IBGE, 7 dígitos)</label><input id="fat-nfse-municipio" inputmode="numeric" maxlength="7"></div>
+            <div class="f"><label>Data da competência do serviço</label><input id="fat-nfse-competencia" type="date"></div>
+            <div class="f"><label>Tributos aproximados</label><select id="fat-nfse-total"><option value="">Selecione</option><option value="percentuais">Percentuais IBPT dos serviços</option><option value="nao_informar">Não informar — confirme a possibilidade com o contador</option></select></div>
+            <div class="f"><label>IBS/CBS: código indicador da operação</label><input id="fat-nfse-operacao" inputmode="numeric" maxlength="6"></div>
+            <div class="f"><label>IBS/CBS: finalidade</label><select id="fat-nfse-finalidade"><option value="">Selecione</option><option value="0">Emissão normal</option></select></div>
+            <div class="f"><label>IBS/CBS: destinatário</label><select id="fat-nfse-destinatario"><option value="">Selecione</option><option value="0">O próprio tomador</option></select></div>
+          </div>
+          <button type="button" class="btn b-gh b-sm" onclick="fatNfseHomologar()">Enviar ou consultar teste na SEFIN</button>
+          <div id="fat-nfse-teste-status" class="hint" role="status" style="white-space:pre-wrap"></div>
+          {% endif %}
         </div>
         <div class="card" style="background:var(--cinza-cl);margin-top:12px;padding:12px">
           <div style="font-weight:700;margin-bottom:8px">Nota fiscal</div>

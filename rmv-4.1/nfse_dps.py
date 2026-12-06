@@ -103,9 +103,14 @@ def assinar_dps(xml, certificado, senha):
         raise ValueError("O identificador da DPS não corresponde ao prestador, município, série e número.")
     if not 1 <= int(info.findtext(f"{{{_NS}}}serie")) <= 49999:
         raise ValueError("A série para emissão por aplicativo próprio deve estar entre 1 e 49999.")
+    return _assinar_documento(raiz, info, certificado, senha, _validar, "DPS")
+
+
+def _assinar_documento(raiz, info, certificado, senha, validar, nome):
+    identificador = info.get("Id")
     chave, cert, _ = carregar_certificado(certificado, senha)
     if not isinstance(chave, rsa.RSAPrivateKey):
-        raise ValueError("A assinatura da DPS exige certificado A1 com chave RSA.")
+        raise ValueError(f"A assinatura de {nome} exige certificado A1 com chave RSA.")
     assinatura = xmlsec.template.create(
         raiz, xmlsec.Transform.C14N, xmlsec.Transform.RSA_SHA1
     )
@@ -126,15 +131,15 @@ def assinar_dps(xml, certificado, senha):
     try:
         contexto.sign(assinatura)
     except xmlsec.Error as exc:
-        raise ValueError("Não foi possível assinar a DPS com o certificado cadastrado.") from exc
-    _validar(raiz)
+        raise ValueError(f"Não foi possível assinar {nome} com o certificado cadastrado.") from exc
+    validar(raiz)
     resultado = etree.tostring(raiz, encoding="UTF-8", xml_declaration=True)
-    conferida = etree.fromstring(resultado, parser)
+    conferida = etree.fromstring(resultado, etree.XMLParser(resolve_entities=False, no_network=True))
     verificador = xmlsec.SignatureContext()
-    verificador.register_id(conferida.find(f"{{{_NS}}}infDPS"), "Id")
+    verificador.register_id(conferida.find(info.tag), "Id")
     verificador.key = xmlsec.Key.from_memory(cert.public_bytes(serialization.Encoding.PEM), xmlsec.KeyFormat.CERT_PEM, None)
     try:
         verificador.verify(conferida.find(f"{{{_DS}}}Signature"))
     except xmlsec.Error as exc:
-        raise ValueError("A assinatura gerada para a DPS não pôde ser verificada.") from exc
+        raise ValueError(f"A assinatura gerada para {nome} não pôde ser verificada.") from exc
     return resultado

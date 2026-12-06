@@ -35,7 +35,7 @@ class SefinRejeicao(SefinErro):
     def __init__(self, http_status, erros):
         self.http_status = http_status
         self.erros = erros
-        super().__init__("A SEFIN rejeitou a DPS.")
+        super().__init__("A SEFIN rejeitou a solicitação.")
 
 
 class _SemRedirecionamento(urllib.request.HTTPRedirectHandler):
@@ -202,7 +202,45 @@ def obter_nfse(ambiente, chave, certificado, senha):
     )
 
 
-def extrair_nfse_gerada(resposta, identificador, chave):
+def enviar_pedido_cancelamento(ambiente, chave, xml, certificado, senha):
+    """Envia um pedido já assinado; a resposta não comprova cancelamento."""
+    base = _base(ambiente)
+    if not isinstance(chave, str) or not re.fullmatch(r"[0-9]{50}", chave):
+        raise ValueError("A chave de acesso da NFS-e deve ter 50 dígitos.")
+    if not isinstance(xml, bytes) or not xml or len(xml) > 2 * 1024 * 1024:
+        raise ValueError("O XML do pedido de cancelamento é inválido ou excede o tamanho permitido.")
+    try:
+        raiz = ET.fromstring(xml)
+    except ET.ParseError as exc:
+        raise ValueError("O XML do pedido de cancelamento não pôde ser lido.") from exc
+    ns = "{http://www.sped.fazenda.gov.br/nfse}"
+    ds = "{http://www.w3.org/2000/09/xmldsig#}"
+    infos = raiz.findall(f"{ns}infPedReg")
+    assinaturas = raiz.findall(f"{ds}Signature")
+    identificador = f"PRE{chave}101101"
+    if (raiz.tag != f"{ns}pedRegEvento" or len(infos) != 1 or len(assinaturas) != 1
+            or infos[0].get("Id") != identificador or infos[0].findtext(f"{ns}chNFSe") != chave
+            or infos[0].findtext(f"{ns}tpAmb") != ("1" if ambiente == "producao" else "2")
+            or infos[0].find(f"{ns}e101101") is None):
+        raise ValueError("O pedido deve corresponder à nota, ao ambiente e ao cancelamento.")
+    referencias = assinaturas[0].findall(f"{ds}SignedInfo/{ds}Reference")
+    if len(referencias) != 1 or referencias[0].get("URI") != f"#{identificador}":
+        raise ValueError("A assinatura deve referenciar o pedido de cancelamento.")
+    payload = {"pedidoRegistroEventoXmlGZipB64": base64.b64encode(gzip.compress(xml)).decode("ascii")}
+    return _requisicao_json(_cliente_mtls(certificado, senha), f"{base}/nfse/{chave}/eventos", "POST", payload)
+
+
+def obter_evento_cancelamento(ambiente, chave, certificado, senha):
+    """Consulta o evento de cancelamento; a resposta exige validação independente."""
+    base = _base(ambiente)
+    if not isinstance(chave, str) or not re.fullmatch(r"[0-9]{50}", chave):
+        raise ValueError("A chave de acesso da NFS-e deve ter 50 dígitos.")
+    return _requisicao_json(
+        _cliente_mtls(certificado, senha), f"{base}/nfse/{chave}/eventos/101101/1", "GET"
+    )
+
+
+def extrair_nfse_gerada(resposta, identificador, chave, dps_assinada=None):
     """Confere identidade e status do XML, sem verificar eventos ou assinatura."""
     if not isinstance(identificador, str) or not re.fullmatch(r"DPS[0-9]{42}", identificador):
         raise ValueError("Identificador de DPS inválido.")
@@ -230,4 +268,15 @@ def extrair_nfse_gerada(resposta, identificador, chave):
     if (info.get("Id") != f"NFS{chave}" or len(dps) != 1 or dps[0].get("Id") != identificador
             or len(status) != 1 or status[0].text not in {"100", "102", "103", "107"}):
         raise SefinResultadoIncerto("A NFS-e retornada não corresponde à DPS e à chave informadas.")
+    if dps_assinada is not None:
+        try:
+            original = ET.fromstring(dps_assinada).find(f"{ns}infDPS")
+        except ET.ParseError as exc:
+            raise SefinResultadoIncerto("A DPS enviada não pôde ser conferida.") from exc
+
+        def estrutura(no):
+            return (no.tag, sorted(no.attrib.items()), (no.text or "").strip(), [estrutura(filho) for filho in no])
+
+        if original is None or estrutura(original) != estrutura(dps[0]):
+            raise SefinResultadoIncerto("A NFS-e encontrada tem dados diferentes da DPS enviada; solicite conferência.")
     return {"xml": xml, "situacao": "gerada_sem_verificacao_de_eventos", "codigo": status[0].text}
