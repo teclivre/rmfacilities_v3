@@ -1743,6 +1743,18 @@ def _inter_config():
     return _inter_config_for_empresa()
 
 
+def _inter_descrever_erro(erro):
+    texto = str(erro or "")
+    if "TLSV1_ALERT_UNKNOWN_CA" in texto.upper():
+        return (
+            "A conexão com o Inter rejeitou o certificado apresentado (autoridade certificadora não reconhecida). "
+            "No cadastro da empresa, confirme o ambiente e use o certificado e a chave da integração ativa "
+            "correspondente. Se houver certificados intermediários, envie a cadeia completa no .crt/.pem "
+            "ou no .p12/.pfx. Salve e use 'Testar credenciais salvas'."
+        )
+    return texto
+
+
 def _inter_config_for_empresa(empresa_id=None, permitir_global=True):
     empresa = db.session.get(Empresa, empresa_id) if empresa_id else None
     if empresa:
@@ -1865,12 +1877,177 @@ def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empre
             f"Banco Inter retornou HTTP {ex.code}"
             + (f": {detalhe[:500]}" if detalhe else ".")
         ) from ex
+    except urllib.error.URLError as ex:
+        if isinstance(ex.reason, ssl.SSLError) and "TLSV1_ALERT_UNKNOWN_CA" in str(ex.reason).upper():
+            raise RuntimeError(_inter_descrever_erro(ex.reason)) from ex
+        raise
+    except ssl.SSLError as ex:
+        if "TLSV1_ALERT_UNKNOWN_CA" in str(ex).upper():
+            raise RuntimeError(_inter_descrever_erro(ex)) from ex
+        raise
     finally:
         if cert_temp:
             try:
                 os.remove(cert_temp.name)
             except OSError:
                 pass
+
+
+def _inter_classificar_falha(erro):
+    import socket
+    import ssl
+
+    pendentes = [erro]
+    visitados = set()
+    textos = []
+    http = None
+    timeout = False
+    tls = False
+    while pendentes:
+        atual = pendentes.pop()
+        if id(atual) in visitados:
+            continue
+        visitados.add(id(atual))
+        textos.append(str(atual).upper())
+        if isinstance(atual, urllib.error.HTTPError):
+            http = atual.code
+        if isinstance(atual, (socket.timeout, TimeoutError)):
+            timeout = True
+        if isinstance(atual, ssl.SSLError):
+            tls = True
+        if isinstance(atual, urllib.error.URLError) and isinstance(atual.reason, BaseException):
+            pendentes.append(atual.reason)
+        if isinstance(atual, BaseException) and atual.__cause__:
+            pendentes.append(atual.__cause__)
+    texto = " ".join(textos)
+    if "TLSV1_ALERT_UNKNOWN_CA" in texto or "AUTORIDADE CERTIFICADORA NÃO RECONHECIDA" in texto:
+        return {"categoria": "certificado_cliente_rejeitado_ca_desconhecida"}
+    if "CERTIFICATE_VERIFY_FAILED" in texto:
+        return {"categoria": "verificacao_certificado_servidor"}
+    if http is None:
+        match = re.search(r"\bHTTP\s+([1-5]\d{2})\b", texto)
+        http = int(match.group(1)) if match else None
+    if http is not None:
+        return {"categoria": "resposta_http", "codigo_http": http}
+    if timeout:
+        return {"categoria": "tempo_esgotado"}
+    if tls:
+        return {"categoria": "outra_falha_tls"}
+    if isinstance(erro, urllib.error.URLError):
+        return {"categoria": "falha_conexao"}
+    return {"categoria": "nao_classificado"}
+
+
+def _inter_diagnostico(empresa_id, item=None):
+    import ssl
+    from cryptography import x509
+    from cryptography.exceptions import UnsupportedAlgorithm
+    from cryptography.hazmat.primitives.serialization import pkcs12
+
+    cobranca_ativa = bool(item and item.inter_codigo and item.inter_status != "CANCELADO")
+    permitir_global = bool(cobranca_ativa and item.inter_origem != "empresa")
+    empresa_faturamento_id = empresa_id
+    if cobranca_ativa and item.inter_origem == "global":
+        empresa_id = None
+    empresa = db.session.get(Empresa, empresa_id) if empresa_id else None
+    tem_proprio = bool(empresa and any(
+        getattr(empresa, campo) for campo in (
+            "inter_client_id", "inter_client_secret", "inter_cert_arquivo",
+            "inter_cert_senha", "inter_conta_corrente",
+        )
+    ))
+    origem = "empresa" if tem_proprio else ("global" if permitir_global else "ausente")
+    cfg = _inter_config_for_empresa(empresa_id, permitir_global=permitir_global)
+    campos = ("client_id", "client_secret", "cert_arquivo", "conta")
+    relatorio = {
+        "tipo": "diagnostico_inter",
+        "versao": 1,
+        "gerado_em_utc": datetime.now(ZoneInfo("UTC")).isoformat(),
+        "empresa_id": empresa_faturamento_id,
+        "origem_configuracao": origem,
+        "ambiente": (
+            "producao" if cfg.get("base") == "https://cdpj.partners.bancointer.com.br"
+            else "sandbox" if cfg.get("base") == "https://cdpj-sandbox.partners.uatinter.co"
+            else "nao_configurado"
+        ),
+        "campos_configurados": {campo: bool(cfg.get(campo)) for campo in campos},
+        "certificado": {"status": "nao_verificado"},
+        "autenticacao": {"status": "nao_executada"},
+        "observacoes": [
+            "O diagnóstico não emite, altera ou cancela boletos.",
+            "A autenticação não confirma a titularidade da conta nem valida a cadeia do certificado localmente.",
+            "O relatório não contém credenciais, tokens, chaves, dados do pagador ou respostas completas do banco.",
+        ],
+    }
+    if item:
+        erro_anterior = (item.inter_erro or "").strip()
+        relatorio["faturamento"] = {
+            "id": item.id,
+            "existe_cobranca_inter": bool(item.inter_codigo),
+            "falha_anterior": _inter_classificar_falha(erro_anterior) if erro_anterior else None,
+        }
+    if not cfg.get("cert_arquivo"):
+        relatorio["certificado"] = {"status": "nao_configurado"}
+        relatorio["autenticacao"]["motivo"] = "configuracao_incompleta"
+        return relatorio
+    cert_path = _cert_rel_to_abs(cfg["cert_arquivo"])
+    if not cert_path or not os.path.isfile(cert_path):
+        relatorio["certificado"] = {"status": "arquivo_nao_encontrado"}
+        relatorio["autenticacao"]["motivo"] = "certificado_indisponivel"
+        return relatorio
+    try:
+        with open(cert_path, "rb") as arquivo:
+            dados = arquivo.read(1024 * 1024 + 1)
+        if len(dados) > 1024 * 1024:
+            raise ValueError("certificado excede limite")
+        extensao = os.path.splitext(cert_path)[1].lower()
+        if extensao in (".p12", ".pfx"):
+            chave, cert, cadeia = pkcs12.load_key_and_certificates(
+                dados, (cfg.get("cert_senha") or "").encode() or None
+            )
+            if not chave or not cert:
+                raise ValueError("certificado ou chave ausente")
+        else:
+            certificados = x509.load_pem_x509_certificates(dados)
+            cert, cadeia = certificados[0], certificados[1:]
+        agora = datetime.now(ZoneInfo("UTC"))
+        inicio, fim = cert.not_valid_before_utc, cert.not_valid_after_utc
+        relatorio["certificado"] = {
+            "status": "carregado",
+            "formato": "pkcs12" if extensao in (".p12", ".pfx") else "pem",
+            "valido_desde_utc": inicio.isoformat(),
+            "valido_ate_utc": fim.isoformat(),
+            "dentro_da_validade": inicio <= agora <= fim,
+            "certificados_adicionais": len(cadeia or ()),
+        }
+    except (OSError, ValueError, TypeError, IndexError, UnsupportedAlgorithm) as ex:
+        app.logger.warning("Diagnóstico Inter: certificado não pôde ser lido (%s)", type(ex).__name__)
+        relatorio["certificado"] = {"status": "nao_foi_possivel_ler"}
+        relatorio["autenticacao"]["motivo"] = "certificado_invalido_ou_senha_incorreta"
+        return relatorio
+    if not all(relatorio["campos_configurados"].values()):
+        relatorio["autenticacao"]["motivo"] = "configuracao_incompleta"
+        return relatorio
+    inicio_teste = time.monotonic()
+    try:
+        _inter_request(
+            "POST", None, scope="boleto-cobranca.read boleto-cobranca.write",
+            empresa_id=empresa_id, permitir_global=permitir_global,
+        )
+        relatorio["autenticacao"] = {"status": "aceita"}
+    except Exception as ex:
+        relatorio["autenticacao"] = {
+            "status": "falhou",
+            "falha": _inter_classificar_falha(ex),
+            "tipo_excecao": type(ex).__name__,
+        }
+        app.logger.warning(
+            "Diagnóstico Inter: autenticação falhou (%s, %s)",
+            relatorio["autenticacao"]["falha"]["categoria"], type(ex).__name__,
+        )
+    relatorio["autenticacao"]["duracao_ms"] = round((time.monotonic() - inicio_teste) * 1000)
+    relatorio["tls"] = {"verificacao_servidor": "ativada", "openssl": ssl.OPENSSL_VERSION}
+    return relatorio
 
 
 @app.route("/api/cobranca/faturamento/<int:id>/nf", methods=["POST"])
@@ -2604,6 +2781,7 @@ def api_cobranca_faturamento_detalhe(id):
     if _faturamento_recuperar_valor_nf(item):
         db.session.commit()
     payload = item.to_dict()
+    payload["inter_erro"] = _inter_descrever_erro(payload.get("inter_erro"))
     cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
     if cliente:
         payload["empresa_id"] = item.empresa_id or cliente.empresa_id
@@ -13178,13 +13356,19 @@ def api_empresa_inter_save(id):
                 dados_chave = chave_privada.stream.read(1024 * 1024 + 1)
                 if len(dados_chave) > 1024 * 1024:
                     raise ValueError("A chave privada excede o limite de 1 MB.")
-                cert = x509.load_pem_x509_certificate(dados_cert)
+                certificados = x509.load_pem_x509_certificates(dados_cert)
                 chave = serialization.load_pem_private_key(dados_chave, senha_bytes)
                 formato = (serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
-                if cert.public_key().public_bytes(*formato) != chave.public_key().public_bytes(*formato):
+                chave_publica = chave.public_key().public_bytes(*formato)
+                cert = next(
+                    (c for c in certificados if c.public_key().public_bytes(*formato) == chave_publica),
+                    None,
+                )
+                if cert is None:
                     raise ValueError("O certificado e a chave privada não correspondem.")
+                cadeia = [c for c in certificados if c != cert]
                 protecao = serialization.BestAvailableEncryption(senha_bytes) if senha_bytes else serialization.NoEncryption()
-                pacote = pkcs12.serialize_key_and_certificates(b"inter", chave, cert, None, protecao)
+                pacote = pkcs12.serialize_key_and_certificates(b"inter", chave, cert, cadeia or None, protecao)
                 arquivo = FileStorage(stream=io.BytesIO(pacote), filename="certificado.p12")
         except (ValueError, TypeError) as ex:
             db.session.rollback()
@@ -13243,6 +13427,35 @@ def api_empresa_inter_testar(id):
         app.logger.warning("Falha ao testar integração Inter da empresa %s: %s", id, ex)
         return jsonify({"erro": f"Não foi possível autenticar no Inter: {ex}"}), 502
     return jsonify({"ok": True})
+
+
+def _inter_diagnostico_resposta(empresa_id, item=None):
+    resposta = jsonify(_inter_diagnostico(empresa_id, item))
+    resposta.headers["Cache-Control"] = "no-store"
+    return resposta
+
+
+@app.route("/api/empresas/<int:id>/inter/diagnostico", methods=["POST"])
+@dr
+def api_empresa_inter_diagnostico(id):
+    db.get_or_404(Empresa, id)
+    return _inter_diagnostico_resposta(id)
+
+
+@app.route("/api/inter/diagnostico/faturamento/<int:id>", methods=["POST"])
+@dr
+def api_faturamento_inter_diagnostico(id):
+    item = db.get_or_404(FaturamentoEnvio, id)
+    medicao = db.session.get(Medicao, item.medicao_id) if item.medicao_id else None
+    cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
+    empresa_id = (
+        (medicao.empresa_id if medicao else None)
+        or item.empresa_id
+        or (cliente.empresa_id if cliente else None)
+    )
+    if not empresa_id and not (item.inter_codigo and item.inter_status != "CANCELADO" and item.inter_origem != "empresa"):
+        return jsonify({"erro": "Selecione e salve a empresa emissora do faturamento antes de gerar o diagnóstico."}), 400
+    return _inter_diagnostico_resposta(empresa_id, item)
 
 
 @app.route("/api/config", methods=["GET"])

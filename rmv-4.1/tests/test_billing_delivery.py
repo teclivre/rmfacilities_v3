@@ -3,6 +3,7 @@ import base64
 import email
 import json
 import os
+import ssl
 import tempfile
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
@@ -224,6 +225,211 @@ class BillingDeliveryTests(unittest.TestCase):
                 self.assertEqual(os.stat(caminho).st_mode & 0o777, 0o600)
                 self.assertNotEqual(empresa.inter_client_secret, "secret-7")
                 self.assertEqual(app_module._cert_decrypt_senha(empresa.inter_client_secret), "secret-7")
+
+    def test_company_inter_preserves_pem_chain_for_mtls(self):
+        cert, key = self.inter_pem_pair()
+        intermediate, _ = self.inter_pem_pair()
+        empresa = app_module.Empresa(id=7, nome="Empresa")
+        with tempfile.TemporaryDirectory() as root:
+            data = {
+                "client_id": "id", "client_secret": "secret", "conta_corrente": "123",
+                "certificado": (BytesIO(intermediate + cert), "cadeia.crt"),
+                "chave_privada": (BytesIO(key), "inter.key"),
+            }
+            with (
+                app_module.app.test_request_context(method="POST", data=data),
+                patch.object(app_module, "UPLOAD_ROOT", root),
+                patch.object(app_module.db, "get_or_404", return_value=empresa),
+                patch.object(app_module.db.session, "commit"),
+                patch.object(app_module, "audit_event"),
+            ):
+                response = app_module.api_empresa_inter_save.__wrapped__(7)
+                self.assertTrue(response.get_json()["ok"])
+                caminho = os.path.join(root, empresa.inter_cert_arquivo)
+                with open(caminho, "rb") as f:
+                    _, saved_cert, saved_chain = pkcs12.load_key_and_certificates(f.read(), None)
+                self.assertEqual(saved_cert.public_bytes(serialization.Encoding.PEM), cert)
+                self.assertEqual(len(saved_chain), 1)
+                self.assertEqual(saved_chain[0].public_bytes(serialization.Encoding.PEM), intermediate)
+
+                cfg = {"base": "https://example.invalid", "client_id": "id", "client_secret": "secret",
+                       "cert_arquivo": caminho, "cert_senha": "", "conta": "123"}
+                context = MagicMock()
+                loaded = []
+                def capture_chain(filename):
+                    with open(filename, "rb") as pem:
+                        loaded.extend(x509.load_pem_x509_certificates(pem.read()))
+                context.load_cert_chain.side_effect = capture_chain
+                response = MagicMock()
+                response.__enter__.return_value.read.return_value = b'{"access_token":"token"}'
+                with (
+                    patch.object(app_module, "_inter_config_for_empresa", return_value=cfg),
+                    patch.object(ssl, "create_default_context", return_value=context),
+                    patch.object(app_module.urllib.request, "urlopen", return_value=response),
+                ):
+                    app_module._inter_request("POST", None, empresa_id=7, permitir_global=False)
+                self.assertEqual(len(loaded), 2)
+                self.assertEqual(loaded[0].public_bytes(serialization.Encoding.PEM), cert)
+                self.assertEqual(loaded[1].public_bytes(serialization.Encoding.PEM), intermediate)
+
+    def test_inter_reports_rejected_client_ca_without_disabling_tls_validation(self):
+        cfg = {"base": "https://example.invalid", "client_id": "id", "client_secret": "secret",
+               "cert_arquivo": __file__, "cert_senha": "", "conta": "123"}
+        context = ssl.create_default_context()
+        rejected = app_module.urllib.error.URLError(ssl.SSLError("[SSL: TLSV1_ALERT_UNKNOWN_CA]"))
+        with (
+            patch.object(app_module, "_inter_config_for_empresa", return_value=cfg),
+            patch.object(ssl, "create_default_context", return_value=context),
+            patch.object(context, "load_cert_chain"),
+            patch.object(app_module.urllib.request, "urlopen", side_effect=rejected) as request,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "certificado.*autoridade certificadora"):
+                app_module._inter_request("POST", None, empresa_id=7, permitir_global=False)
+        self.assertIs(request.call_args.kwargs["context"], context)
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+
+    def test_inter_diagnostic_reports_failure_without_sensitive_data(self):
+        cert, key = self.inter_pem_pair()
+        package = pkcs12.serialize_key_and_certificates(
+            b"inter", serialization.load_pem_private_key(key, None),
+            x509.load_pem_x509_certificate(cert), None, serialization.NoEncryption()
+        )
+        empresa = app_module.Empresa(id=7, nome="Empresa", inter_client_id="id-sensivel")
+        item = app_module.FaturamentoEnvio(
+            id=5, inter_erro="[SSL: TLSV1_ALERT_UNKNOWN_CA] dados-sensiveis", inter_codigo=""
+        )
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "certificate.p12")
+            with open(path, "wb") as file:
+                file.write(package)
+            cfg = {
+                "base": "https://cdpj.partners.bancointer.com.br", "client_id": "id-sensivel",
+                "client_secret": "segredo-sensivel", "cert_arquivo": path,
+                "cert_senha": "", "conta": "conta-sensivel",
+            }
+            failure = RuntimeError("segredo-sensivel [SSL: TLSV1_ALERT_UNKNOWN_CA]")
+            with (
+                patch.object(app_module.db.session, "get", return_value=empresa),
+                patch.object(app_module, "_inter_config_for_empresa", return_value=cfg),
+                patch.object(app_module, "_inter_request", side_effect=failure) as inter,
+            ):
+                report = app_module._inter_diagnostico(7, item)
+        self.assertEqual(report["ambiente"], "producao")
+        self.assertEqual(report["origem_configuracao"], "empresa")
+        self.assertEqual(report["certificado"]["status"], "carregado")
+        self.assertEqual(report["certificado"]["certificados_adicionais"], 0)
+        self.assertTrue(report["certificado"]["dentro_da_validade"])
+        self.assertEqual(report["autenticacao"]["status"], "falhou")
+        self.assertEqual(report["autenticacao"]["falha"]["categoria"], "certificado_cliente_rejeitado_ca_desconhecida")
+        self.assertEqual(report["faturamento"]["falha_anterior"]["categoria"], "certificado_cliente_rejeitado_ca_desconhecida")
+        inter.assert_called_once_with(
+            "POST", None, scope="boleto-cobranca.read boleto-cobranca.write",
+            empresa_id=7, permitir_global=False,
+        )
+        serialized = json.dumps(report)
+        for secret in ("id-sensivel", "segredo-sensivel", "conta-sensivel", "dados-sensiveis", path):
+            self.assertNotIn(secret, serialized)
+        self.assertNotIn("BEGIN CERTIFICATE", serialized)
+
+    def test_inter_diagnostic_incomplete_configuration_does_not_contact_bank(self):
+        with (
+            patch.object(app_module.db.session, "get", return_value=app_module.Empresa(id=7, nome="Empresa")),
+            patch.object(app_module, "_inter_config_for_empresa", return_value={}),
+            patch.object(app_module, "_inter_request") as inter,
+        ):
+            report = app_module._inter_diagnostico(7)
+        self.assertEqual(report["autenticacao"]["status"], "nao_executada")
+        self.assertEqual(report["autenticacao"]["motivo"], "configuracao_incompleta")
+        inter.assert_not_called()
+
+    def test_inter_diagnostic_routes_are_owner_only(self):
+        client = app_module.app.test_client()
+        with client.session_transaction() as sess:
+            sess["uid"] = 1
+            sess["perfil"] = "usuario"
+        with patch.object(app_module, "is_owner_user", return_value=False):
+            for path in ("/api/empresas/7/inter/diagnostico", "/api/inter/diagnostico/faturamento/5"):
+                with self.subTest(path=path):
+                    self.assertEqual(client.post(path, json={}).status_code, 403)
+
+    def test_company_diagnostic_response_is_not_cached(self):
+        client = app_module.app.test_client()
+        with client.session_transaction() as sess:
+            sess["uid"] = 1
+            sess["perfil"] = "dono"
+        report = {"tipo": "diagnostico_inter", "autenticacao": {"status": "falhou"}}
+        with (
+            patch.object(app_module, "is_owner_user", return_value=True),
+            patch.object(app_module.db, "get_or_404", return_value=app_module.Empresa(id=7, nome="Empresa")),
+            patch.object(app_module, "_inter_diagnostico", return_value=report),
+        ):
+            response = client.post("/api/empresas/7/inter/diagnostico", json={})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), report)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+
+    def test_company_diagnostic_produces_safe_report_for_real_tls_alert(self):
+        cert, key = self.inter_pem_pair()
+        package = pkcs12.serialize_key_and_certificates(
+            b"inter", serialization.load_pem_private_key(key, None),
+            x509.load_pem_x509_certificate(cert), None, serialization.NoEncryption()
+        )
+        client = app_module.app.test_client()
+        with client.session_transaction() as sess:
+            sess["uid"] = 1
+            sess["perfil"] = "dono"
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "certificate.p12")
+            with open(path, "wb") as file:
+                file.write(package)
+            empresa = app_module.Empresa(
+                id=7, nome="Empresa", inter_ambiente="producao",
+                inter_client_id="id-sensivel", inter_client_secret="segredo-sensivel",
+                inter_cert_arquivo=path, inter_conta_corrente="conta-sensivel",
+            )
+            with (
+                patch.object(app_module, "is_owner_user", return_value=True),
+                patch.object(app_module.db, "get_or_404", return_value=empresa),
+                patch.object(app_module.db.session, "get", return_value=empresa),
+                patch.object(
+                    app_module.urllib.request, "urlopen",
+                    side_effect=app_module.urllib.error.URLError(ssl.SSLError("[SSL: TLSV1_ALERT_UNKNOWN_CA]")),
+                ) as inter,
+            ):
+                response = client.post("/api/empresas/7/inter/diagnostico", json={})
+            data = response.get_json()
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(data["autenticacao"]["falha"]["categoria"], "certificado_cliente_rejeitado_ca_desconhecida")
+            self.assertEqual(data["tls"]["verificacao_servidor"], "ativada")
+            self.assertEqual(inter.call_count, 1)
+            self.assertTrue(inter.call_args.args[0].full_url.endswith("/oauth/v2/token"))
+            for secret in ("id-sensivel", "segredo-sensivel", "conta-sensivel", path):
+                self.assertNotIn(secret, response.get_data(as_text=True))
+
+    def test_billing_diagnostic_uses_saved_measurement_company(self):
+        item = app_module.FaturamentoEnvio(id=5, empresa_id=7, medicao_id=10)
+        medicao = app_module.Medicao(id=10, empresa_id=8)
+        with (
+            app_module.app.test_request_context(method="POST"),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+            patch.object(app_module.db.session, "get", return_value=medicao),
+            patch.object(app_module, "_inter_diagnostico_resposta") as response,
+        ):
+            app_module.api_faturamento_inter_diagnostico.__wrapped__(5)
+        response.assert_called_once_with(8, item)
+
+    def test_old_inter_tls_error_is_explained_when_opening_billing(self):
+        item = app_module.FaturamentoEnvio(
+            id=1, cliente_nome="Cliente", inter_erro="<urlopen error [SSL: TLSV1_ALERT_UNKNOWN_CA]>"
+        )
+        with (
+            app_module.app.test_request_context(),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+        ):
+            response = app_module.api_cobranca_faturamento_detalhe.__wrapped__(1)
+        self.assertIn("certificado apresentado", response.get_json()["item"]["inter_erro"])
+        self.assertIn("TLSV1_ALERT_UNKNOWN_CA", item.inter_erro)
 
     def test_company_inter_rejects_mismatched_key_without_changing_configuration(self):
         cert, _ = self.inter_pem_pair()

@@ -129,3 +129,19 @@ test('billing events from another tab schedule a visible board update', async ()
   await vm.runInContext('_fatEnvioCarregando', ctx);
   assert.equal(requests, 1);
 });
+
+test('billing and detail errors are visible', () => {
+  const { ctx } = setup();
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const detailStatus = html.slice(html.indexOf('function fatDetalheStatus('), html.indexOf('function fatDetalheAtualizarLiquido('));
+  const nodes = {
+    'fat-envio-status': {}, 'fat-detalhe-status': {}, 'fat-detalhe-status-acoes': {},
+  };
+  ctx.document.getElementById = id => nodes[id] || null;
+  vm.runInContext(detailStatus, ctx);
+  ctx.fatEnvioStatus('Falha');
+  ctx.fatDetalheStatus('Falha');
+  assert.equal(nodes['fat-envio-status'].className, 'st er');
+  assert.equal(nodes['fat-detalhe-status'].className, 'st er');
+  assert.equal(nodes['fat-detalhe-status-acoes'].className, 'st er');
+});

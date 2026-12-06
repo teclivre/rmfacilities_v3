@@ -48,3 +48,26 @@ test('retry after invalid Inter credentials updates the already-created company'
     ['/api/empresas/7', 'PUT'], ['/api/empresas/7/inter', 'POST'],
   ]);
 });
+
+test('diagnostic downloads the safe report even when authentication fails', async () => {
+  const { context, elements } = setup(true);
+  elements.eid.value = '7';
+  const calls = [], messages = [], downloads = [];
+  context.api = async (url, method) => {
+    calls.push([url, method]);
+    return { tipo: 'diagnostico_inter', autenticacao: { status: 'falhou' } };
+  };
+  context.Blob = class { constructor(data) { this.data = data; } };
+  context.URL = { createObjectURL(blob) { downloads.push(blob); return 'blob:diagnostico'; }, revokeObjectURL() {} };
+  context.setTimeout = fn => fn();
+  context.document.body = { appendChild() {} };
+  context.document.createElement = () => ({ click() {}, remove() {} });
+  const button = { disabled: false };
+  await context.baixarDiagnosticoInter('/api/empresas/7/inter/diagnostico', button, (text, ok) => messages.push([text, ok]));
+  assert.deepEqual(calls, [['/api/empresas/7/inter/diagnostico', 'POST']]);
+  assert.equal(downloads.length, 1);
+  assert.match(downloads[0].data[0], /"status": "falhou"/);
+  assert.match(messages.at(-1)[0], /autenticação falhou/);
+  assert.equal(messages.at(-1)[1], false);
+  assert.equal(button.disabled, false);
+});

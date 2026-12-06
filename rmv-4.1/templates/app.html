@@ -504,7 +504,7 @@ async function fatEnvioSelecionarCliente(id){
   document.getElementById('fat-envio-busca').value=c.cnpj||c.nome||'';
   document.getElementById('fat-envio-sugestoes').innerHTML=`Cliente selecionado: <b>${fatEnvioEsc(c.nome)}</b>`;
 }
-function fatEnvioStatus(text,ok=false){const el=document.getElementById('fat-envio-status');if(el){el.textContent=text;el.className='st '+(ok?'ok':'');}}
+function fatEnvioStatus(text,ok=false){const el=document.getElementById('fat-envio-status');if(el){el.textContent=text;el.className='st '+(ok?'ok':'er');}}
 async function fatEnvioCarregarEmpresas(){
   if(_fatEnvioEmpresasCarregadas)return;
   const lista=await api('/api/empresas');
@@ -742,7 +742,7 @@ async function fatEnvioCriarAvulso(){
 async function fatEnvioEnviar(id){const valor=parseFloat(document.getElementById('fat-envio-valor-'+id)?.value||0), descricao_servico=document.getElementById('fat-envio-desc-'+id)?.value||'', file=document.getElementById('fat-envio-nf-'+id)?.files?.[0];if(file){const fd=new FormData();fd.append('arquivo',file);const nf=await fetch('/api/cobranca/faturamento/'+id+'/nf',{method:'POST',body:fd,credentials:'same-origin'});if(!nf.ok){fatEnvioStatus('Não foi possível anexar a NF.');return;}}const r=await api('/api/cobranca/faturamento/'+id+'/enviar','POST',{valor,descricao_servico});if(r?.erro){fatEnvioStatus(r.erro);return;}fatEnvioStatus((r.erros||[]).join(' ')||'Faturamento enviado.',true);fatEnvioCarregar();}
 async function fatEnvioCancelar(id){if(!confirm('Cancelar o boleto deste faturamento no Banco Inter?'))return;const motivo=prompt('Motivo do cancelamento','Cancelamento solicitado pelo cliente')||'';if(!motivo)return;const r=await api('/api/cobranca/faturamento/'+id+'/cancelar','POST',{motivo});if(r?.erro){fatEnvioStatus(r.erro);return;}fatEnvioStatus('Boleto cancelado no Banco Inter.',true);fatEnvioCarregar();}
 let _fatDetalheId=0, _fatDetalheMedicaoId=0, _fatDetalheEmpresas=[], _fatDetalheEnviado=false;
-function fatDetalheStatus(text,ok=false){for(const id of ['fat-detalhe-status','fat-detalhe-status-acoes']){const el=document.getElementById(id);if(el){el.textContent=text;el.className='st '+(ok?'ok':'');}}}
+function fatDetalheStatus(text,ok=false){for(const id of ['fat-detalhe-status','fat-detalhe-status-acoes']){const el=document.getElementById(id);if(el){el.textContent=text;el.className='st '+(ok?'ok':'er');}}}
 function fatDetalheAtualizarLiquido(){const v=parseFloat(document.getElementById('fat-det-valor')?.value||0),d=parseFloat(document.getElementById('fat-det-desconto')?.value||0);document.getElementById('fat-det-liquido').value=Math.max(0,v-d).toFixed(2);}
 function fatDetalheAtualizarEmpresaStatus(){const id=document.getElementById('fat-det-empresa')?.value;const empresa=_fatDetalheEmpresas.find(e=>String(e.id)===String(id));const el=document.getElementById('fat-det-inter-status');if(el)el.textContent=empresa?(empresa.inter_configurada?'API Inter configurada para '+empresa.nome+'.':'Esta empresa não tem integração Inter completa. Não será emitido boleto automático; anexe um boleto ou configure a empresa.'):'Selecione uma empresa com integração Inter para emitir boleto automaticamente, ou anexe um boleto.';}
 async function fatDetalheCarregar(id){
@@ -816,6 +816,10 @@ async function fatDetalheGerarAbrir(){const btn=document.getElementById('fat-det
 async function fatDetalheEnviar(){const btn=document.getElementById('fat-det-enviar');if(btn.disabled)return;btn.disabled=true;try{if(!await fatDetalheSalvar())return;for(const tipo of ['nf','boleto']){if(document.getElementById('fat-det-'+tipo)?.files?.length&&!await fatDetalheAnexar(tipo,false))return;}const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/enviar','POST',{});await fatDetalheCarregar(_fatDetalheId);if(r?.erro||!r?.ok){fatDetalheStatus(r?.erro||((r?.erros||[]).join(' '))||'Não foi possível enviar o faturamento.');return;}fatDetalheStatus((r.erros||[]).join(' ')||`Faturamento enviado com a medição ${r.medicao_numero||''}, NF e boleto.`,!r.erros?.length);fatEnvioCarregar();}finally{btn.disabled=false;}}
 async function fatDetalheCancelar(){const motivo=prompt('Motivo do cancelamento','Cancelamento solicitado pelo cliente')||'';if(!motivo)return;const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/cancelar','POST',{motivo});if(r?.erro){fatDetalheStatus(r.erro);return;}fatDetalheStatus('Boleto cancelado no Banco Inter.',true);fatDetalheCarregar(_fatDetalheId);}
 async function fatDetalheCancelarFaturamento(){const r=await fatCancelarFaturamento(_fatDetalheId);if(!r)return;if(r.erro){fatDetalheStatus(r.erro);return;}await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus('Faturamento cancelado e retornado para pendente.',true);fatEnvioCarregar();}
+async function fatDetalheDiagnosticoInter(btn){
+  if(!_fatDetalheId){fatDetalheStatus('Abra um faturamento antes de gerar o diagnóstico.');return;}
+  await baixarDiagnosticoInter('/api/inter/diagnostico/faturamento/'+_fatDetalheId,btn,fatDetalheStatus);
+}
 document.getElementById('fat-det-valor')?.addEventListener('input',fatDetalheAtualizarLiquido);document.getElementById('fat-det-desconto')?.addEventListener('input',fatDetalheAtualizarLiquido);
 document.addEventListener('DOMContentLoaded',async()=>{
   const detalhe=new URLSearchParams(location.search).get('faturamento_envio');
@@ -1865,6 +1869,7 @@ document.addEventListener('DOMContentLoaded',()=>{
           <input id="fat-det-boleto" type="file" accept=".pdf,application/pdf" onchange="if(this.files.length)fatDetalheAnexarBoleto()">
           <div id="fat-det-boleto-info" style="font-size:12px;color:var(--text-muted);margin-top:6px">Nenhum boleto anexado. Se o Banco Inter estiver configurado, o sistema tentará gerar o boleto ao enviar.</div>
           <a id="fat-det-boleto-baixar" class="btn b-gh b-sm" style="display:none;margin-top:8px" target="_blank">Baixar boleto</a>
+          {% if session.get('perfil') == 'dono' %}<button type="button" class="btn b-gh b-sm" style="margin-top:8px" onclick="fatDetalheDiagnosticoInter(this)">Baixar diagnóstico Inter</button><div class="hint">Testa as credenciais salvas e registra a categoria da última falha, sem gerar boleto ou incluir senhas, chaves e tokens.</div>{% endif %}
         </div>
         <div class="card" style="background:var(--cinza-cl);margin-top:12px;padding:12px">
           <div style="font-weight:700;margin-bottom:8px">Medição</div>
@@ -5423,7 +5428,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       {% if session.get('perfil') == 'dono' %}
       <div class="sep"></div>
       <div style="font-size:12px;font-weight:700;color:var(--azul);margin-bottom:6px">Cobrança Bolepix — Banco Inter</div>
-      <div class="hint" style="margin-bottom:8px">Crie e ative uma integração no Internet Banking Inter da empresa, com os escopos <code>boleto-cobranca.write</code> e <code>boleto-cobranca.read</code>. Cadastre as credenciais e o certificado dessa mesma conta. Use Sandbox para homologação. Novos boletos não usam a configuração global. <a href="https://developers.inter.co/references/cobranca-bolepix" target="_blank" rel="noopener noreferrer">Documentação Inter</a>.</div>
+      <div class="hint" style="margin-bottom:8px">Crie e ative uma integração no Internet Banking Inter da empresa, com os escopos <code>boleto-cobranca.write</code> e <code>boleto-cobranca.read</code>. Cadastre as credenciais e o certificado dessa mesma conta e ambiente. Se houver certificados intermediários, envie a cadeia completa no arquivo do certificado. Use Sandbox para homologação. Novos boletos não usam a configuração global. <a href="https://developers.inter.co/references/cobranca-bolepix" target="_blank" rel="noopener noreferrer">Documentação Inter</a>.</div>
       <div class="g3">
         <div class="f"><label>Ambiente do Inter</label><select id="einter-ambiente"><option value="sandbox">Sandbox</option><option value="producao">Produção</option></select></div>
         <div class="f"><label>Client ID</label><input id="einter-client-id"></div>
@@ -5438,7 +5443,8 @@ document.addEventListener('DOMContentLoaded',()=>{
       <label class="hint"><input id="einter-cert-sem-senha" type="checkbox"> O novo certificado ou chave não possui senha</label>
       <div id="einter-status" class="hint" style="margin:0 0 8px"></div>
       <button type="button" class="btn b-gh b-sm" onclick="testarInterEmpresa()">Testar credenciais salvas</button>
-      <div class="hint">O teste solicita autenticação com os escopos de cobrança, sem emitir boleto; não confirma a titularidade da conta. Salve a empresa antes de testar.</div>
+      <button type="button" class="btn b-gh b-sm" onclick="diagnosticoInterEmpresa(this)">Baixar diagnóstico Inter</button>
+      <div class="hint">Os testes usam as credenciais salvas e solicitam autenticação sem emitir boleto; não confirmam a titularidade da conta. O diagnóstico não inclui senhas, chaves ou tokens. Salve a empresa antes de testar.</div>
       {% endif %}
       <div class="sep"></div>
       <div class="f"><label>Certificado digital da empresa (A1 .p12/.pfx)</label>
@@ -8412,6 +8418,26 @@ async function testarInterEmpresa(){
   const erro=r?.erro||(!r?.ok?'Resposta inesperada ao testar a integração.':'');
   st.style.color=erro?'var(--verm)':'var(--verde)';
   st.textContent=erro||'Autenticação aceita pelo Inter. Confirme a titularidade da conta antes de emitir.';
+}
+
+async function baixarDiagnosticoInter(url,btn,mostrar){
+  if(btn.disabled)return;
+  btn.disabled=true;mostrar('Gerando diagnóstico com as credenciais salvas...',true);
+  try{
+    const r=await api(url,'POST',{});
+    if(r?.tipo!=='diagnostico_inter'){mostrar(r?.erro||'Não foi possível gerar o diagnóstico.');return;}
+    const blob=new Blob([JSON.stringify(r,null,2)],{type:'application/json'}),link=document.createElement('a'),obj=URL.createObjectURL(blob);
+    link.href=obj;link.download='diagnostico-inter.json';document.body.appendChild(link);
+    try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(obj),1000);}
+    const sucesso=r.autenticacao?.status==='aceita';
+    mostrar(sucesso?'Diagnóstico baixado. Autenticação aceita pelo Inter.':'Diagnóstico baixado. A autenticação falhou ou não foi executada; consulte o arquivo.',sucesso);
+  }catch(e){console.error('Falha ao gerar diagnóstico Inter',e);mostrar('Não foi possível gerar ou baixar o diagnóstico Inter.');}
+  finally{btn.disabled=false;}
+}
+async function diagnosticoInterEmpresa(btn){
+  const id=document.getElementById('eid').value,st=document.getElementById('einter-status');
+  if(!id){st.textContent='Salve a empresa antes de gerar o diagnóstico.';st.style.color='var(--verm)';return;}
+  await baixarDiagnosticoInter('/api/empresas/'+id+'/inter/diagnostico',btn,(texto,ok)=>{st.textContent=texto;st.style.color=ok?'var(--verde)':'var(--verm)';});
 }
 
 async function excluirEmp(id,nome){
