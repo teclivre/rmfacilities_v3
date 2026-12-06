@@ -1,10 +1,16 @@
-"""Consulta de DPS na SEFIN Nacional, sem emissão de documentos."""
+"""Comunicação com a SEFIN Nacional usando certificado A1."""
+import base64
+import gzip
+import io
+import json
 import os
 import re
 import ssl
 import tempfile
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
+import zlib
 from datetime import datetime, timezone
 
 from cryptography.hazmat.primitives import serialization
@@ -19,6 +25,17 @@ _BASES = {
 
 class SefinErro(Exception):
     pass
+
+
+class SefinResultadoIncerto(SefinErro):
+    """A solicitação pode ter sido processada; consulte antes de repetir."""
+
+
+class SefinRejeicao(SefinErro):
+    def __init__(self, http_status, erros):
+        self.http_status = http_status
+        self.erros = erros
+        super().__init__("A SEFIN rejeitou a DPS.")
 
 
 class _SemRedirecionamento(urllib.request.HTTPRedirectHandler):
@@ -38,11 +55,7 @@ def identificador_dps(municipio, cnpj, serie, numero):
     return f"DPS{municipio}2{cnpj}{int(serie):05d}{int(numero):015d}"
 
 
-def consultar_dps(ambiente, municipio, cnpj, serie, numero, certificado, senha):
-    base = _BASES.get(ambiente)
-    if not base:
-        raise ValueError("Ambiente NFS-e inválido.")
-    identificador = identificador_dps(municipio, cnpj, serie, numero)
+def carregar_certificado(certificado, senha):
     try:
         chave, cert, cadeia = pkcs12.load_key_and_certificates(
             certificado, senha.encode("utf-8") if senha else None
@@ -54,7 +67,11 @@ def consultar_dps(ambiente, municipio, cnpj, serie, numero, certificado, senha):
     agora = datetime.now(timezone.utc)
     if not cert.not_valid_before_utc <= agora <= cert.not_valid_after_utc:
         raise SefinErro("O certificado cadastrado está fora do período de validade.")
+    return chave, cert, cadeia
 
+
+def _cliente_mtls(certificado, senha):
+    chave, cert, cadeia = carregar_certificado(certificado, senha)
     contexto = ssl.create_default_context()
     with tempfile.TemporaryDirectory(prefix="nfse-mtls-") as pasta:
         caminho = os.path.join(pasta, "certificado.pem")
@@ -72,10 +89,23 @@ def consultar_dps(ambiente, municipio, cnpj, serie, numero, certificado, senha):
         except ssl.SSLError as exc:
             raise SefinErro("Não foi possível preparar o certificado para a conexão segura.") from exc
 
-    req = urllib.request.Request(f"{base}/dps/{identificador}", method="HEAD")
-    cliente = urllib.request.build_opener(
+    return urllib.request.build_opener(
         _SemRedirecionamento(), urllib.request.HTTPSHandler(context=contexto)
     )
+
+
+def _base(ambiente):
+    base = _BASES.get(ambiente)
+    if not base:
+        raise ValueError("Ambiente NFS-e inválido.")
+    return base
+
+
+def consultar_dps(ambiente, municipio, cnpj, serie, numero, certificado, senha):
+    base = _base(ambiente)
+    identificador = identificador_dps(municipio, cnpj, serie, numero)
+    cliente = _cliente_mtls(certificado, senha)
+    req = urllib.request.Request(f"{base}/dps/{identificador}", method="HEAD")
     try:
         with cliente.open(req, timeout=20) as resposta:
             status = resposta.status
@@ -89,3 +119,115 @@ def consultar_dps(ambiente, municipio, cnpj, serie, numero, certificado, senha):
     if status == 404:
         return {"situacao": "http_404", "http_status": status}
     raise SefinErro(f"A SEFIN não concluiu a consulta (HTTP {status}).")
+
+
+def _requisicao_json(cliente, url, method, dados=None):
+    corpo = json.dumps(dados).encode("utf-8") if dados is not None else None
+    requisicao = urllib.request.Request(
+        url, data=corpo, method=method,
+        headers={"Accept": "application/json", **({"Content-Type": "application/json"} if corpo else {})},
+    )
+    try:
+        with cliente.open(requisicao, timeout=30) as resposta:
+            status, conteudo = resposta.status, resposta.read(10 * 1024 * 1024 + 1)
+    except urllib.error.HTTPError as exc:
+        status = exc.code
+        try:
+            conteudo = exc.read(10 * 1024 * 1024 + 1)
+        finally:
+            exc.close()
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise SefinResultadoIncerto(
+            "A SEFIN não respondeu. O resultado é incerto; consulte a DPS antes de tentar novamente."
+        ) from exc
+    if len(conteudo) > 10 * 1024 * 1024:
+        raise SefinResultadoIncerto("A resposta da SEFIN excede o tamanho permitido; consulte a DPS.")
+    try:
+        resultado = json.loads(conteudo)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise SefinResultadoIncerto(
+            f"A SEFIN retornou uma resposta inválida (HTTP {status}); consulte a DPS."
+        ) from exc
+    if not isinstance(resultado, dict):
+        raise SefinResultadoIncerto(f"A resposta da SEFIN é inválida (HTTP {status}); consulte a DPS.")
+    if 200 <= status < 300:
+        return resultado
+    erros = resultado.get("erros")
+    if method == "POST" and status in (400, 422) and isinstance(erros, list) and erros:
+        raise SefinRejeicao(status, erros)
+    raise SefinResultadoIncerto(f"A SEFIN não confirmou o resultado (HTTP {status}); consulte a DPS.")
+
+
+def enviar_dps_assinada(ambiente, xml, certificado, senha):
+    """Envia XML já assinado; a resposta exige validação independente antes do uso."""
+    base = _base(ambiente)
+    if not isinstance(xml, bytes) or not xml or len(xml) > 2 * 1024 * 1024:
+        raise ValueError("O XML assinado da DPS é inválido ou excede o tamanho permitido.")
+    try:
+        raiz = ET.fromstring(xml)
+    except ET.ParseError as exc:
+        raise ValueError("O XML da DPS não pôde ser lido.") from exc
+    ns = "{http://www.sped.fazenda.gov.br/nfse}"
+    ds = "{http://www.w3.org/2000/09/xmldsig#}"
+    infos = raiz.findall(f"{ns}infDPS")
+    assinaturas = raiz.findall(f"{ds}Signature")
+    if raiz.tag != f"{ns}DPS" or len(infos) != 1 or len(assinaturas) != 1:
+        raise ValueError("A DPS precisa conter uma identificação e uma assinatura digital.")
+    identificador = infos[0].get("Id", "")
+    referencias = assinaturas[0].findall(f"{ds}SignedInfo/{ds}Reference")
+    if not re.fullmatch(r"DPS[0-9]{42}", identificador) or len(referencias) != 1 or referencias[0].get("URI") != f"#{identificador}":
+        raise ValueError("A assinatura deve referenciar o identificador da DPS.")
+    payload = {"dpsXmlGZipB64": base64.b64encode(gzip.compress(xml)).decode("ascii")}
+    return _requisicao_json(_cliente_mtls(certificado, senha), f"{base}/nfse", "POST", payload)
+
+
+def obter_chave_dps(ambiente, municipio, cnpj, serie, numero, certificado, senha):
+    base = _base(ambiente)
+    identificador = identificador_dps(municipio, cnpj, serie, numero)
+    resposta = _requisicao_json(
+        _cliente_mtls(certificado, senha), f"{base}/dps/{identificador}", "GET"
+    )
+    chave = resposta.get("chaveAcesso")
+    if not isinstance(chave, str) or not re.fullmatch(r"[0-9]{50}", chave):
+        raise SefinResultadoIncerto("A consulta da DPS não retornou uma chave válida.")
+    return chave
+
+
+def obter_nfse(ambiente, chave, certificado, senha):
+    base = _base(ambiente)
+    if not isinstance(chave, str) or not re.fullmatch(r"[0-9]{50}", chave):
+        raise ValueError("A chave de acesso da NFS-e deve ter 50 dígitos.")
+    return _requisicao_json(
+        _cliente_mtls(certificado, senha), f"{base}/nfse/{chave}", "GET"
+    )
+
+
+def extrair_nfse_gerada(resposta, identificador, chave):
+    """Confere identidade e status do XML, sem verificar eventos ou assinatura."""
+    if not isinstance(identificador, str) or not re.fullmatch(r"DPS[0-9]{42}", identificador):
+        raise ValueError("Identificador de DPS inválido.")
+    if not isinstance(chave, str) or not re.fullmatch(r"[0-9]{50}", chave):
+        raise ValueError("A chave de acesso da NFS-e deve ter 50 dígitos.")
+    compactado = resposta.get("nfseXmlGZipB64") if isinstance(resposta, dict) else None
+    try:
+        if not isinstance(compactado, str) or len(compactado) > 10 * 1024 * 1024:
+            raise ValueError
+        binario = base64.b64decode(compactado, validate=True)
+        with gzip.GzipFile(fileobj=io.BytesIO(binario)) as arquivo:
+            xml = arquivo.read(2 * 1024 * 1024 + 1)
+        if len(xml) > 2 * 1024 * 1024:
+            raise ValueError
+        raiz = ET.fromstring(xml)
+    except (ValueError, TypeError, OSError, EOFError, zlib.error, ET.ParseError) as exc:
+        raise SefinResultadoIncerto("A SEFIN não retornou um XML de NFS-e válido.") from exc
+    ns = "{http://www.sped.fazenda.gov.br/nfse}"
+    informacoes = raiz.findall(f"{ns}infNFSe")
+    if raiz.tag != f"{ns}NFSe" or len(informacoes) != 1:
+        raise SefinResultadoIncerto("A resposta não contém uma NFS-e identificável.")
+    info = informacoes[0]
+    dps = info.findall(f"{ns}DPS/{ns}infDPS")
+    status = info.findall(f"{ns}cStat")
+    if (info.get("Id") != f"NFS{chave}" or len(dps) != 1 or dps[0].get("Id") != identificador
+            or len(status) != 1 or status[0].text not in {"100", "102", "103", "107"}):
+        raise SefinResultadoIncerto("A NFS-e retornada não corresponde à DPS e à chave informadas.")
+    return {"xml": xml, "situacao": "gerada_sem_verificacao_de_eventos", "codigo": status[0].text}
