@@ -63,6 +63,69 @@ test('measurement preview identifies its billing record for invoice net value', 
   assert.equal(submitted.body.cliente_cnpj, '12345678000195');
 });
 
+test('opening a measurement preserves its saved client and company until explicitly reselected', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const nodes = {};
+  for (const id of ['btn-med-assinatura', 'btn-emitir', 'tipo-doc', 'nmed', 'mesref', 'dtem',
+    'dtvenc', 'emp-sel', 'acl', 'busca-box', 'cli-sel-box', 'cs-nm', 'cs-sb', 'cs-med-aviso',
+    'c-cnpj', 'c-end', 'c-resp', 'bcli', 'svcs', 'obs', 'ass1', 'ass2']) {
+    nodes[id] = { value: '', textContent: '', style: {}, innerHTML: '' };
+  }
+  nodes['emp-sel'].options = [];
+  nodes['emp-sel'].selectedIndex = -1;
+  const measurement = {
+    cliente_id: 1, cliente_nome: 'Cliente salvo', cliente_cnpj: '11111111111',
+    cliente_end: 'Endereço salvo', empresa_id: null, status: 'emitida', svcs: [],
+  };
+  let saved;
+  const ctx = vm.createContext({
+    document: { getElementById: id => nodes[id], querySelector: () => null },
+    todos: [{ id: 1, nome: 'Cliente atual', cnpj: '22222222222', empresa_id: 7 }],
+    cliAtual: null, medicaoAtualId: null, svcId: 0, N: '',
+    fmtDoc: value => value || '', fmtTelefone: () => '', onEmpSel() {}, showSt() {},
+    nav() {}, addS() {}, calc() {}, getSvcs: () => [], renderHist() {},
+    api: async (url, method, data) => {
+      if (method === 'PUT') { saved = data; return { ok: true }; }
+      return measurement;
+    },
+  });
+  vm.runInContext(html.slice(html.indexOf('async function selCli('), html.indexOf('function clearCli()')), ctx);
+  vm.runInContext(html.slice(html.indexOf('async function abrirMedicao('), html.indexOf('async function solicitarAssinaturaMedicaoAtual()')), ctx);
+  vm.runInContext(html.slice(html.indexOf('async function salvarRascunho()'), html.indexOf('async function emitirMedicao()')), ctx);
+  await ctx.abrirMedicao(23);
+  assert.equal(nodes['cs-nm'].textContent, 'Cliente salvo');
+  assert.equal(nodes['cs-sb'].textContent, '11111111111');
+  assert.equal(nodes['c-cnpj'].value, '11111111111');
+  assert.equal(nodes['emp-sel'].value, '');
+  assert.match(nodes['cs-med-aviso'].textContent, /Dados salvos na medição/);
+  await ctx.salvarRascunho();
+  assert.equal(saved.cliente_cnpj, '11111111111');
+  assert.equal(saved.empresa_id, null);
+  assert.equal('status' in saved, false);
+  await ctx.selCli(1, true);
+  assert.equal(nodes['c-cnpj'].value, '22222222222');
+  assert.equal(nodes['emp-sel'].value, '7');
+  assert.equal(nodes['cs-med-aviso'].style.display, 'none');
+});
+
+test('billing detail keeps the identity mismatch visible after the popup', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const nodes = { 'fat-det-enviar': {}, 'fat-det-medicao-info': {} };
+  let aviso;
+  const ctx = vm.createContext({
+    document: { getElementById: id => nodes[id] || null },
+    _fatRateioSnapshot: null, _fatDetalheId: 1,
+    fatDetalheOperacao: fn => fn(), fatDetalheSalvar: async () => true,
+    fatDetalheCarregar: async () => { nodes['fat-det-medicao-info'].textContent = 'Medição gerada'; },
+    fatEnviarProcesso: async () => ({ erro: 'CPF/CNPJ diferente', divergencias_cadastrais: true }),
+    fatDetalheStatus: value => { aviso = value; },
+  });
+  vm.runInContext(html.slice(html.indexOf('async function fatDetalheEnviar()'), html.indexOf('async function fatDetalheCancelar()')), ctx);
+  await ctx.fatDetalheEnviar();
+  assert.equal(aviso, 'CPF/CNPJ diferente');
+  assert.equal(nodes['fat-det-medicao-info'].textContent, aviso);
+});
+
 test('fiscal discounts require saved billing and submit the loaded version', async () => {
   const { ctx, nodes, alerts } = setup();
   const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');

@@ -1199,7 +1199,16 @@ def api_medicao_detalhe(id):
         return jsonify({"ok": True})
     if request.method == "PUT":
         d = request.json or {}
-        if any(campo in d for campo in ("servicos", "valor_bruto", "desconto")):
+        identidade_alterada = (
+            ("cliente_cnpj" in d and only_digits(d["cliente_cnpj"] or "") != only_digits(m.cliente_cnpj or ""))
+            or ("empresa_id" in d and (to_num(d["empresa_id"]) or None) != m.empresa_id)
+            or any(campo in d and (d[campo] or "") != (getattr(m, campo) or "")
+                   for campo in ("cliente_nome", "cliente_end", "cliente_resp", "empresa_nome"))
+            or ("cliente_id" in d and (to_num(d["cliente_id"]) or None) != m.cliente_id)
+        )
+        if identidade_alterada and (m.assinatura_status or "").lower() in ("assinado", "pendente"):
+            return jsonify({"erro": "A medição possui assinatura concluída ou pendente. Não é possível alterar os dados de identificação."}), 409
+        if identidade_alterada or any(campo in d for campo in ("servicos", "valor_bruto", "desconto")):
             faturamentos = FaturamentoEnvio.query.filter_by(medicao_id=id).all()
             if any(
                 (fat.inter_codigo and fat.inter_status != "CANCELADO")
@@ -1207,7 +1216,7 @@ def api_medicao_detalhe(id):
                 or (fat.inter_retry_lock_until and fat.inter_retry_lock_until > utcnow())
                 for fat in faturamentos
             ):
-                return jsonify({"erro": "Cancele o boleto ou aguarde o processamento antes de alterar os valores da medição."}), 409
+                return jsonify({"erro": "Cancele o boleto ou aguarde o processamento antes de alterar os valores ou a identificação da medição."}), 409
         for campo in [
             "numero",
             "tipo",
@@ -3166,11 +3175,21 @@ def api_cobranca_faturamento_enviar(id):
     if divergencias:
         item.status = "pendente"
         db.session.commit()
+        detalhes = []
+        if "CPF/CNPJ do cliente" in divergencias:
+            detalhes.append(f"CPF/CNPJ na medição: {medicao.cliente_cnpj or 'não informado'}; no faturamento: {item.cliente_cnpj or 'não informado'}")
+        if "empresa prestadora" in divergencias:
+            def empresa_descricao(ident):
+                empresa = db.session.get(Empresa, ident) if ident else None
+                return f"{empresa.nome if empresa else 'Empresa'} (ID {ident})" if ident else "não informada"
+            detalhes.append(f"Empresa na medição: {empresa_descricao(medicao.empresa_id)}; no faturamento: {empresa_descricao(empresa_id)}")
         return jsonify({
             "erro": "A medição e o faturamento têm dados diferentes: " + " e ".join(divergencias)
-                    + ". Abra a medição e confira esses dados antes de enviar. Essa divergência não se refere aos valores.",
+                    + ". " + ". ".join(detalhes)
+                    + ". Abra a medição e confira os dados salvos antes de enviar. Essa divergência não se refere aos valores.",
             "medicao_id": medicao.id,
             "medicao_numero": medicao.numero,
+            "divergencias_cadastrais": True,
         }), 400
 
     contrato_fat = db.session.get(Contrato, item.contrato_id) if item.contrato_id else None

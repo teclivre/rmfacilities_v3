@@ -163,7 +163,7 @@ class BillingDeliveryTests(unittest.TestCase):
                     valor=100, desconto=0, status="pendente", boleto_caminho="boleto.pdf",
                 )
                 medicao = app_module.Medicao(
-                    id=10, numero="110/2026", cliente_cnpj=item.cliente_cnpj,
+                    id=10, numero="110/2026", cliente_cnpj="12.345.678/0001-95",
                     dt_vencimento=item.data_prevista, desconto=0,
                     servicos=json.dumps([{"desc": "Revisado", "vtot": 100}]),
                 )
@@ -2246,8 +2246,13 @@ class BillingDeliveryTests(unittest.TestCase):
                  patch.object(app_module, "smtp_send_text") as smtp:
                 resposta, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
                 self.assertEqual(status, 400)
+                self.assertTrue(resposta.get_json()["divergencias_cadastrais"])
                 self.assertIn(esperado, resposta.get_json()["erro"])
                 self.assertIn("não se refere aos valores", resposta.get_json()["erro"])
+                if doc != "12345678000195":
+                    self.assertIn(f"CPF/CNPJ na medição: {doc}; no faturamento: 12345678000195", resposta.get_json()["erro"])
+                if empresa != 7:
+                    self.assertIn(f"Empresa na medição: Empresa (ID {empresa}); no faturamento: Empresa (ID 7)", resposta.get_json()["erro"])
                 inter.assert_not_called()
                 smtp.assert_not_called()
 
@@ -2538,6 +2543,53 @@ class BillingDeliveryTests(unittest.TestCase):
                 self.assertEqual(status, 409)
                 self.assertIn("Cancele", response.get_json()["erro"])
                 commit.assert_not_called()
+
+    def test_measurement_identity_changes_are_blocked_after_signature_or_charge(self):
+        for signature, billing in (
+            ("pendente", None),
+            ("assinado", None),
+            (None, app_module.FaturamentoEnvio(inter_codigo="codigo", inter_status="ATIVO")),
+            (None, app_module.FaturamentoEnvio(status="processando")),
+        ):
+            medicao = app_module.Medicao(
+                id=10, cliente_cnpj="12.345.678/0001-95", empresa_id=7,
+                assinatura_status=signature,
+            )
+            with (
+                self.subTest(signature=signature, billing=billing),
+                app_module.app.test_request_context(method="PUT", json={"cliente_cnpj": "11111111111"}),
+                patch.object(app_module.db, "get_or_404", return_value=medicao),
+                patch.object(app_module.FaturamentoEnvio, "query") as query,
+                patch.object(app_module.db.session, "commit") as commit,
+            ):
+                query.filter_by.return_value.first.return_value = None
+                query.filter_by.return_value.all.return_value = [billing] if billing else []
+                response, status = app_module.api_medicao_detalhe.__wrapped__(10)
+                self.assertEqual(status, 409)
+                self.assertTrue(response.get_json()["erro"])
+                self.assertEqual(medicao.cliente_cnpj, "12.345.678/0001-95")
+                commit.assert_not_called()
+
+    def test_measurement_identity_can_be_corrected_without_changing_status(self):
+        medicao = app_module.Medicao(
+            id=10, cliente_cnpj="11111111111", empresa_id=None, status="emitida",
+        )
+        with (
+            app_module.app.test_request_context(method="PUT", json={
+                "cliente_cnpj": "04.517.241/0023-79", "empresa_id": 7,
+            }),
+            patch.object(app_module.db, "get_or_404", return_value=medicao),
+            patch.object(app_module.FaturamentoEnvio, "query") as query,
+            patch.object(app_module.db.session, "commit"),
+            patch.object(app_module, "audit_event"),
+        ):
+            query.filter_by.return_value.first.return_value = None
+            query.filter_by.return_value.all.return_value = []
+            response = app_module.api_medicao_detalhe.__wrapped__(10)
+            self.assertTrue(response.get_json()["ok"])
+            self.assertEqual(medicao.cliente_cnpj, "04.517.241/0023-79")
+            self.assertEqual(medicao.empresa_id, 7)
+            self.assertEqual(medicao.status, "emitida")
 
     def test_removing_pending_billing_with_active_inter_boleto_is_blocked(self):
         item = app_module.FaturamentoEnvio(

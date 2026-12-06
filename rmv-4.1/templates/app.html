@@ -1031,7 +1031,7 @@ async function fatDetalheAnexarNF(){return fatDetalheOperacao(async()=>{if(await
 async function fatDetalheAnexarBoleto(){return fatDetalheOperacao(async()=>{if(await fatDetalheSalvar())return fatDetalheAnexar('boleto');});}
 function fatDetalheAbrirMedicao(){const id=_fatDetalheMedicaoId;if(id)window.open(_fatDetalheEnviado?'/api/cobranca/faturamento/'+_fatDetalheId+'/medicao/pdf':'/?medicao_id='+encodeURIComponent(id),'medicao-'+id,'noopener');}
 async function fatDetalheGerarAbrir(){const btn=document.getElementById('fat-det-gerar');if(btn.disabled)return;const janela=window.open('about:blank','_blank');btn.disabled=true;return fatDetalheOperacao(async()=>{try{if(!await fatDetalheSalvar()){janela?.close();return;}const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/medicao','POST',{});if(r?.erro||!r?.medicao_id){janela?.close();fatDetalheStatus(r?.erro||'Não foi possível gerar a medição.');return;}_fatDetalheMedicaoId=Number(r.medicao_id);if(janela){janela.opener=null;janela.location.href='/?medicao_id='+encodeURIComponent(r.medicao_id);}await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus(janela?'Medição aberta. Revise e salve; depois volte para enviar o faturamento.':'Medição gerada. Use Abrir medição para revisá-la; seu navegador bloqueou a nova aba.',true);}finally{btn.disabled=false;}});}
-async function fatDetalheEnviar(){const btn=document.getElementById('fat-det-enviar');if(btn.disabled)return;if(_fatRateioSnapshot!==null&&JSON.stringify(fatRateioDados())!==_fatRateioSnapshot){fatDetalheStatus('Salve ou descarte os descontos por serviço antes de enviar.');return;}btn.disabled=true;return fatDetalheOperacao(async()=>{try{if(!await fatDetalheSalvar())return;for(const tipo of ['nf','boleto']){if(document.getElementById('fat-det-'+tipo)?.files?.length&&!await fatDetalheAnexar(tipo,false))return;}const r=await fatEnviarProcesso(_fatDetalheId,{});await fatDetalheCarregar(_fatDetalheId);if(r?.erro){fatDetalheStatus(r.erro);return;}if(r?.processando_inter){fatMostrarAgendamento(r.mensagem);fatEnvioCarregar();return;}if(!r?.ok){fatDetalheStatus(((r?.erros||[]).join(' '))||'Não foi possível enviar o faturamento.');return;}fatDetalheStatus((r.erros||[]).join(' ')||`Faturamento enviado com a medição ${r.medicao_numero||''}, NF e boleto.`,!r.erros?.length);fatEnvioCarregar();}finally{btn.disabled=false;}});}
+async function fatDetalheEnviar(){const btn=document.getElementById('fat-det-enviar');if(btn.disabled)return;if(_fatRateioSnapshot!==null&&JSON.stringify(fatRateioDados())!==_fatRateioSnapshot){fatDetalheStatus('Salve ou descarte os descontos por serviço antes de enviar.');return;}btn.disabled=true;return fatDetalheOperacao(async()=>{try{if(!await fatDetalheSalvar())return;for(const tipo of ['nf','boleto']){if(document.getElementById('fat-det-'+tipo)?.files?.length&&!await fatDetalheAnexar(tipo,false))return;}const r=await fatEnviarProcesso(_fatDetalheId,{});await fatDetalheCarregar(_fatDetalheId);if(r?.erro){if(r.divergencias_cadastrais)document.getElementById('fat-det-medicao-info').textContent=r.erro;fatDetalheStatus(r.erro);return;}if(r?.processando_inter){fatMostrarAgendamento(r.mensagem);fatEnvioCarregar();return;}if(!r?.ok){fatDetalheStatus(((r?.erros||[]).join(' '))||'Não foi possível enviar o faturamento.');return;}fatDetalheStatus((r.erros||[]).join(' ')||`Faturamento enviado com a medição ${r.medicao_numero||''}, NF e boleto.`,!r.erros?.length);fatEnvioCarregar();}finally{btn.disabled=false;}});}
 async function fatDetalheCancelar(){if(fatDetalheTemAlteracoes()&&!confirm('As alterações não salvas serão descartadas. Continuar?'))return;const motivo=prompt('Motivo do cancelamento','Cancelamento solicitado pelo cliente')||'';if(!motivo)return;return fatDetalheOperacao(async()=>{const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/cancelar','POST',{motivo});if(r?.erro){fatDetalheStatus(r.erro);return;}await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus('Boleto cancelado no Banco Inter.',true);});}
 async function fatDetalheCancelarFaturamento(){if(fatDetalheTemAlteracoes()&&!confirm('As alterações não salvas serão descartadas. Continuar?'))return;return fatDetalheOperacao(async()=>{const r=await fatCancelarFaturamento(_fatDetalheId);if(!r)return;if(r.erro){fatDetalheStatus(r.erro);return;}await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus('Faturamento cancelado e retornado para pendente.',true);fatEnvioCarregar();});}
 async function fatDetalheDiagnosticoInter(btn){
@@ -2211,9 +2211,9 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
 
       <div class="card">
-        <div class="card-header"><span class="card-title">Cliente</span></div>
+        <div class="card-header"><span class="card-title">Cliente da medição</span></div>
         <div id="cli-sel-box" style="display:none" class="cli-card">
-          <div><div class="nm" id="cs-nm"></div><div class="sb" id="cs-sb"></div></div>
+          <div><div class="nm" id="cs-nm"></div><div class="sb" id="cs-sb"></div><div class="sb" id="cs-med-aviso" style="display:none"></div></div>
           <div style="display:flex;gap:7px">
             <button class="btn b-gh b-sm" onclick="editCliAtual()">Editar</button>
             <button class="btn b-ci b-sm" onclick="clearCli()">Trocar</button>
@@ -7785,7 +7785,7 @@ function acKey(e){
 function updAC(its){its.forEach((el,i)=>el.classList.toggle('sel',i===acIdx));if(acIdx>=0)its[acIdx].scrollIntoView({block:'nearest'});}
 document.addEventListener('click',e=>{if(!e.target.closest('#bcli')&&!e.target.closest('#acl'))document.getElementById('acl').style.display='none';});
 
-async function selCli(id,manterServicos=false){
+async function selCli(id,manterServicos=false,preservarEmpresa=false){
   const c=todos.find(x=>x.id===id); if(!c)return;
   cliAtual=c;
   document.getElementById('acl').style.display='none';
@@ -7793,10 +7793,11 @@ async function selCli(id,manterServicos=false){
   document.getElementById('cli-sel-box').style.display='flex';
   document.getElementById('cs-nm').textContent=c.nome;
   document.getElementById('cs-sb').textContent=[fmtDoc(c.cnpj),c.responsavel,fmtTelefone(c.telefone)].filter(Boolean).join(' · ');
+  document.getElementById('cs-med-aviso').style.display='none';
   document.getElementById('c-cnpj').value=fmtDoc(c.cnpj);
   document.getElementById('c-end').value=c.end_fmt||'';
   document.getElementById('c-resp').value=c.responsavel||'';
-  if(!document.getElementById('emp-sel').value && c.empresa_id){
+  if(!preservarEmpresa && !document.getElementById('emp-sel').value && c.empresa_id){
     document.getElementById('emp-sel').value=String(c.empresa_id); onEmpSel();
   }
   if(manterServicos){
@@ -7955,15 +7956,15 @@ async function salvarRascunho(){
     cliente_id:cliAtual?.id||null,cliente_nome:cNome,cliente_cnpj:document.getElementById('c-cnpj').value,
     cliente_end:document.getElementById('c-end').value,cliente_resp:document.getElementById('c-resp').value,
     servicos:svcs,observacoes:document.getElementById('obs').value,
-    ass_empresa:document.getElementById('ass1').value,ass_cliente:document.getElementById('ass2').value,
-    status:'rascunho'};
+    ass_empresa:document.getElementById('ass1').value,ass_cliente:document.getElementById('ass2').value};
+  const eraNova=!medicaoAtualId;
   let r;
   if(medicaoAtualId){r=await api('/api/medicoes/'+medicaoAtualId,'PUT',d);}
   else{r=await api('/api/medicoes','POST',d);if(r&&!r.erro&&r.id)medicaoAtualId=r.id;}
   if(r&&r.erro){showSt('st-med',r.erro,true);return;}
   const bEmit=document.getElementById('btn-emitir');
-  if(bEmit) bEmit.style.display='';
-  showSt('st-med','Rascunho salvo!',false);
+  if(bEmit && eraNova) bEmit.style.display='';
+  showSt('st-med',eraNova?'Rascunho salvo!':'Medição salva!',false);
   renderHist(1);
 }
 
@@ -8089,7 +8090,16 @@ async function abrirMedicao(id){
   onEmpSel();
   cliAtual=todos.find(c=>c.id===m.cliente_id)||null;
   if(cliAtual){
-    await selCli(cliAtual.id,true);
+    await selCli(cliAtual.id,true,true);
+    cliAtual={...cliAtual,nome:m.cliente_nome||'',cnpj:m.cliente_cnpj||''};
+    document.getElementById('cs-nm').textContent=m.cliente_nome||'Cliente não informado';
+    document.getElementById('cs-sb').textContent=[fmtDoc(m.cliente_cnpj),m.cliente_resp].filter(Boolean).join(' · ')||'CPF/CNPJ não informado';
+    document.getElementById('c-cnpj').value=fmtDoc(m.cliente_cnpj||'');
+    document.getElementById('c-end').value=m.cliente_end||'';
+    document.getElementById('c-resp').value=m.cliente_resp||'';
+    const aviso=document.getElementById('cs-med-aviso');
+    aviso.textContent='Dados salvos na medição. Para atualizá-los, use Trocar, selecione o cliente e salve.';
+    aviso.style.display='';
   }else{
     document.getElementById('busca-box').style.display='block';
     document.getElementById('cli-sel-box').style.display='none';
