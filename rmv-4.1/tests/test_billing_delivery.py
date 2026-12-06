@@ -500,6 +500,60 @@ class BillingDeliveryTests(unittest.TestCase):
             "campos": ["numDiasAgenda", "pagador.cep"],
         })
 
+    def test_inter_http_error_retains_response_but_logs_only_redacted_structure(self):
+        cfg = {"base": "https://example.invalid", "client_id": "id", "client_secret": "secret",
+               "cert_arquivo": __file__, "cert_senha": "", "conta": "123"}
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = b'{"access_token":"token"}'
+        body = json.dumps({
+            "status": 400, "detail": "dado privado",
+            "violacoes": [{"propriedade": "pagador.cep", "razao": "CPF privado", "valor": "12345678"}],
+            "chave secreta": "segredo",
+        })
+        error = app_module.urllib.error.HTTPError(
+            "https://example.invalid", 400, "Bad Request", {}, BytesIO(body.encode())
+        )
+        with (
+            patch.dict(app_module._INTER_TOKEN_CACHE, {}, clear=True),
+            patch.object(app_module, "_inter_config_for_empresa", return_value=cfg),
+            patch.object(ssl, "create_default_context"),
+            patch.object(app_module.urllib.request, "urlopen", side_effect=[response, error]),
+            self.assertLogs(app_module.app.logger, level="WARNING") as logs,
+        ):
+            with self.assertRaises(app_module.InterHTTPError) as raised:
+                app_module._inter_request("GET", "/cobranca/v3/cobrancas/codigo/pdf")
+        self.assertEqual(raised.exception.resposta, body)
+        texto = " ".join(logs.output) + str(raised.exception)
+        self.assertIn("pagador.cep", texto)
+        self.assertIn('"violacoes"', texto)
+        for secret in ("dado privado", "CPF privado", "12345678", "chave secreta", "segredo"):
+            self.assertNotIn(secret, texto)
+
+    def test_inter_emission_claim_runs_after_authentication_before_operation(self):
+        cfg = {"base": "https://example.invalid", "client_id": "id", "client_secret": "secret",
+               "cert_arquivo": __file__, "cert_senha": "", "conta": "123"}
+        callback = MagicMock()
+        token = MagicMock()
+        token.__enter__.return_value.read.return_value = b'{"access_token":"token"}'
+        with (
+            patch.dict(app_module._INTER_TOKEN_CACHE, {}, clear=True),
+            patch.object(app_module, "_inter_config_for_empresa", return_value=cfg),
+            patch.object(ssl, "create_default_context"),
+            patch.object(app_module.urllib.request, "urlopen", side_effect=TimeoutError("auth")),
+        ):
+            with self.assertRaises(TimeoutError):
+                app_module._inter_request("POST", "/cobranca/v3/cobrancas", antes_operacao=callback)
+        callback.assert_not_called()
+        with (
+            patch.dict(app_module._INTER_TOKEN_CACHE, {}, clear=True),
+            patch.object(app_module, "_inter_config_for_empresa", return_value=cfg),
+            patch.object(ssl, "create_default_context"),
+            patch.object(app_module.urllib.request, "urlopen", side_effect=[token, TimeoutError("operation")]),
+        ):
+            with self.assertRaises(TimeoutError):
+                app_module._inter_request("POST", "/cobranca/v3/cobrancas", antes_operacao=callback)
+        callback.assert_called_once()
+
     def test_inter_diagnostic_reports_failure_without_sensitive_data(self):
         cert, key = self.inter_pem_pair()
         package = pkcs12.serialize_key_and_certificates(
@@ -1001,6 +1055,105 @@ class BillingDeliveryTests(unittest.TestCase):
         inter.assert_called_once()
         sleep.assert_not_called()
 
+    def test_inter_checks_status_before_pdf_and_stops_when_processing_or_failed(self):
+        pending = {"cobranca": {"situacao": "EM_PROCESSAMENTO"}}
+        with (
+            patch.object(app_module, "_inter_request", side_effect=[pending, pending]) as inter,
+            patch.object(app_module.time, "sleep") as sleep,
+        ):
+            with self.assertRaises(app_module.InterPdfEmProcessamento):
+                app_module._inter_aguardar_cobranca("codigo-1", 7, False)
+        self.assertEqual(inter.call_count, 2)
+        self.assertTrue(all(call.args[1] == "/cobranca/v3/cobrancas/codigo-1"
+                            for call in inter.call_args_list))
+        sleep.assert_called_once_with(1)
+        with patch.object(app_module, "_inter_request", return_value={
+            "cobranca": {"situacao": "FALHA_EMISSAO"},
+        }):
+            with self.assertRaisesRegex(RuntimeError, "não está disponível"):
+                app_module._inter_aguardar_cobranca("codigo-1", 7, False)
+
+    def test_inter_unknown_emission_is_claimed_only_once(self):
+        with app_module.app.test_request_context():
+            item = app_module.FaturamentoEnvio(status="pendente", inter_codigo="", inter_status="")
+            app_module.db.session.add(item)
+            app_module.db.session.commit()
+            self.assertTrue(app_module._faturamento_inter_iniciar_emissao(item))
+            self.assertEqual(item.inter_status, "EMISSAO_DESCONHECIDA")
+            self.assertFalse(app_module._faturamento_inter_iniciar_emissao(item))
+
+    def test_inter_timeout_does_not_repeat_uncertain_emission(self):
+        with tempfile.TemporaryDirectory() as root, app_module.app.test_request_context(json={}):
+            item = app_module.FaturamentoEnvio(
+                medicao_id=10, empresa_id=7, cliente_nome="Cliente",
+                cliente_cnpj="12345678000195", cliente_email="teste@example.com",
+                competencia="2026-12", data_prevista="2026-12-10",
+                valor=100, desconto=0, status="pendente",
+            )
+            app_module.db.session.add(item)
+            app_module.db.session.commit()
+            medicao = app_module.Medicao(
+                id=10, numero="110/2026", cliente_cnpj=item.cliente_cnpj, empresa_id=7,
+                dt_vencimento=item.data_prevista, desconto=0,
+                servicos=json.dumps([{"desc": "Revisado", "vtot": 100}]),
+            )
+            def timeout_depois_de_iniciar(*args, **kwargs):
+                kwargs["antes_operacao"]()
+                raise TimeoutError("timeout")
+
+            with (
+                patch.object(app_module, "UPLOAD_ROOT", root),
+                patch.object(app_module.db, "get_or_404", return_value=item),
+                patch.object(app_module.db.session, "get", return_value=None),
+                patch.object(app_module, "_faturamento_obter_medicao", return_value=medicao),
+                patch.object(app_module, "_faturamento_inter_pagador", return_value={}),
+                patch.object(app_module, "_inter_config_for_empresa", return_value={
+                    "client_id": "a", "client_secret": "b", "cert_arquivo": "c", "conta": "d",
+                }),
+                patch.object(app_module, "_inter_request", side_effect=timeout_depois_de_iniciar) as inter,
+                patch.object(app_module, "smtp_send_text") as smtp,
+            ):
+                _, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(item.id)
+                self.assertEqual(status, 502)
+                self.assertEqual(item.inter_status, "EMISSAO_DESCONHECIDA")
+                response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(item.id)
+                self.assertEqual(status, 409)
+                self.assertIn("consulte o banco", response.get_json()["erro"].lower())
+                inter.assert_called_once()
+                smtp.assert_not_called()
+
+    def test_inter_invalid_pdf_does_not_send_email(self):
+        item = app_module.FaturamentoEnvio(
+            id=1, medicao_id=10, empresa_id=7, cliente_nome="Cliente",
+            cliente_cnpj="12345678000195", cliente_email="teste@example.com",
+            competencia="2026-12", data_prevista="2026-12-10", valor=100, desconto=0,
+            status="pendente", inter_codigo="codigo-1", inter_origem="empresa",
+        )
+        medicao = app_module.Medicao(
+            id=10, numero="110/2026", cliente_cnpj=item.cliente_cnpj, empresa_id=7,
+            dt_vencimento=item.data_prevista, desconto=0,
+            servicos=json.dumps([{"desc": "Revisado", "vtot": 100}]),
+        )
+        with (
+            tempfile.TemporaryDirectory() as root,
+            app_module.app.test_request_context(json={}),
+            patch.object(app_module, "UPLOAD_ROOT", root),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+            patch.object(app_module.db.session, "get", return_value=None),
+            patch.object(app_module.db.session, "commit"),
+            patch.object(app_module, "_faturamento_obter_medicao", return_value=medicao),
+            patch.object(app_module, "_inter_config_for_empresa", return_value={}),
+            patch.object(app_module, "_inter_request", side_effect=[
+                {"cobranca": {"situacao": "A_RECEBER"}},
+                {"pdf": base64.b64encode(b"nao e pdf").decode()},
+            ]),
+            patch.object(app_module, "smtp_send_text") as smtp,
+        ):
+            response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+            self.assertEqual(status, 502)
+            self.assertIn("não retornou o PDF", response.get_json()["erro"])
+            smtp.assert_not_called()
+
     def test_pending_inter_pdf_reuses_charge_and_does_not_send_until_ready(self):
         processing = RuntimeError(
             "Banco Inter retornou HTTP 400: Não foi possível gerar o boleto PDF, "
@@ -1018,8 +1171,10 @@ class BillingDeliveryTests(unittest.TestCase):
             dt_vencimento=item.data_prevista, desconto=0,
             servicos=json.dumps([{"desc": "Revisado", "vtot": 100}]),
         )
-        bank = [RuntimeError("Banco Inter retornou HTTP 429"), processing, processing, processing,
-                {"pdf": base64.b64encode(b"%PDF-boleto").decode()}]
+        ready = {"cobranca": {"situacao": "A_RECEBER"}}
+        bank = [ready, RuntimeError("Banco Inter retornou HTTP 429"),
+                ready, processing, processing, processing,
+                ready, {"pdf": base64.b64encode(b"%PDF-boleto").decode()}]
         with (
             tempfile.TemporaryDirectory() as root,
             app_module.app.test_request_context(json={}),
@@ -1047,12 +1202,16 @@ class BillingDeliveryTests(unittest.TestCase):
             self.assertEqual(item.inter_erro, "")
             smtp.assert_not_called()
             response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+            self.assertEqual(status, 202)
+            self.assertTrue(response.get_json()["boleto_pronto"])
+            smtp.assert_not_called()
+            response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
             self.assertEqual(status, 200, response.get_json())
             self.assertTrue(response.get_json()["ok"])
             smtp.assert_called_once()
             self.assertEqual(item.status, "enviado")
-        self.assertEqual(inter.call_count, 5)
-        self.assertTrue(all(call.args[0] == "GET" and call.args[1].endswith("/codigo-1/pdf")
+        self.assertEqual(inter.call_count, 8)
+        self.assertTrue(all(call.args[0] == "GET" and "/codigo-1" in call.args[1]
                             for call in inter.call_args_list))
 
     def test_delivery_preserves_reviewed_measurement_and_sends_all_attachments(self):
@@ -1084,6 +1243,7 @@ class BillingDeliveryTests(unittest.TestCase):
                 pdf_data = app_module.app.response_class(b"%PDF-medicao")
                 bank = [
                     {"codigoSolicitacao": "codigo-1"},
+                    {"cobranca": {"situacao": "A_RECEBER"}},
                     {"pdf": base64.b64encode(b"%PDF-boleto").decode()},
                 ]
                 attachments = []
@@ -1100,19 +1260,31 @@ class BillingDeliveryTests(unittest.TestCase):
                     patch.object(app_module.db.session, "get", side_effect=lambda model, _: medicao if model is app_module.Medicao else app_module.Empresa(id=7, nome="Empresa")),
                     patch.object(app_module.db.session, "commit"),
                     patch.object(app_module, "_inter_config_for_empresa", return_value={"client_id": "a", "client_secret": "b", "cert_arquivo": "c", "conta": "d"}),
+                    patch.object(app_module, "_faturamento_inter_iniciar_emissao", return_value=True),
                     patch.object(app_module, "_inter_request", side_effect=bank) as inter,
                     patch.object(app_module, "_build_pdf", return_value=pdf_data) as pdf,
                     patch.object(app_module, "smtp_send_text", side_effect=capture_email) as smtp,
                     patch.object(app_module, "audit_event"),
                 ):
                     response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+                    if automatic:
+                        self.assertEqual(status, 202)
+                        self.assertTrue(response.get_json()["processando_inter"])
+                        self.assertEqual(item.inter_codigo, "codigo-1")
+                        self.assertEqual(inter.call_count, 1)
+                        smtp.assert_not_called()
+                        response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+                        self.assertEqual(status, 202)
+                        self.assertTrue(response.get_json()["boleto_pronto"])
+                        smtp.assert_not_called()
+                        response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
 
                 self.assertEqual(status, 200, response.get_json())
                 self.assertTrue(response.get_json()["ok"])
                 self.assertEqual(attachments, [b"%PDF-boleto", b"%PDF-nota", b"%PDF-medicao"])
                 self.assertIn("Prezado(a) <strong>Cliente</strong>", smtp.call_args.kwargs["corpo_html"])
                 self.assertEqual(pdf.call_args.args[0]["svcs"][0]["desc"], "Revisado")
-                self.assertEqual(inter.call_count, 2 if automatic else 0)
+                self.assertEqual(inter.call_count, 3 if automatic else 0)
                 if automatic:
                     self.assertEqual(inter.call_args_list[0].args[2]["numDiasAgenda"], 60)
                     self.assertEqual(inter.call_args_list[0].args[2]["multa"], {"codigo": "PERCENTUAL", "taxa": 4})

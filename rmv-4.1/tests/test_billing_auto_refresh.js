@@ -161,3 +161,38 @@ test('a pending Inter PDF is not reported as a sent invoice', async () => {
   assert.equal(messages.at(-1)[0], 'PDF em processamento');
   assert.notEqual(messages.at(-1)[1], true);
 });
+
+test('billing continues once after the PDF is saved, but never retries errors or pending results', async () => {
+  const { ctx } = setup();
+  for (const [first, expectedCalls] of [
+    [{ boleto_pronto: true }, 2],
+    [{ processando_inter: true }, 1],
+    [{ erro: 'Erro HTTP 502' }, 1],
+  ]) {
+    let calls = 0;
+    ctx.api = async () => (++calls === 1 ? first : { enviado: true });
+    const result = await ctx.fatEnviarProcesso(1, {});
+    assert.equal(calls, expectedCalls);
+    if (expectedCalls === 2) assert.equal(result.enviado, true);
+    else assert.equal(result, first);
+  }
+});
+
+test('API helpers never expose gateway HTML or invalid JSON', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const script = html.slice(html.indexOf('async function api(url'), html.indexOf('function certInfoHtml('));
+  const ctx = vm.createContext({ fetch: null });
+  vm.runInContext(script, ctx);
+  for (const contentType of ['text/html', 'application/json']) {
+    ctx.fetch = async () => ({
+      status: 502, ok: false,
+      headers: { get: () => contentType },
+      json: async () => { throw new Error('<!DOCTYPE html> private gateway'); },
+      text: async () => '<!DOCTYPE html> private gateway',
+    });
+    for (const result of [await ctx.api('/api/test'), await ctx.apiForm('/api/test', {})]) {
+      assert.match(result.erro, /HTTP 502/);
+      assert.doesNotMatch(result.erro, /html|private gateway/i);
+    }
+  }
+});

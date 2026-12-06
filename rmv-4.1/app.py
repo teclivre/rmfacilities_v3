@@ -37,6 +37,7 @@ from flask import (
 
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
+from werkzeug.exceptions import HTTPException
 from cryptography.fernet import Fernet
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import text, event, or_, func
@@ -1825,12 +1826,36 @@ _INTER_CAMPOS_COBRANCA = frozenset({
 _INTER_CAMPOS_ERRO_PREFIXO = "Campos indicados pelo Inter: "
 _INTER_TOKEN_CACHE = {}
 _INTER_TOKEN_LOCK = threading.Lock()
+_INTER_HTTP_TIMEOUT = 15
+_INTER_ERRO_CHAVES = frozenset({
+    "title", "detail", "message", "status", "type", "timestamp",
+    "violacoes", "propriedade", "razao", "valor", "code", "errors",
+})
 
 
 class InterHTTPError(RuntimeError):
-    def __init__(self, mensagem, etapa):
+    def __init__(self, mensagem, etapa, resposta=None):
         super().__init__(mensagem)
         self.etapa = etapa
+        self.resposta = resposta
+
+
+def _inter_erro_redigido(valor, campo="", profundidade=0):
+    if profundidade >= 8:
+        return "[limite de profundidade]"
+    if isinstance(valor, dict):
+        resultado = {}
+        for indice, (chave, conteudo) in enumerate(valor.items()):
+            nome = chave if chave in _INTER_ERRO_CHAVES else f"campo_oculto_{indice}"
+            resultado[nome] = _inter_erro_redigido(conteudo, chave, profundidade + 1)
+        return resultado
+    if isinstance(valor, list):
+        return [_inter_erro_redigido(item, campo, profundidade + 1) for item in valor]
+    if campo == "propriedade" and isinstance(valor, str) and valor in _INTER_CAMPOS_COBRANCA:
+        return valor
+    if campo == "status" and isinstance(valor, int) and not isinstance(valor, bool) and 400 <= valor <= 599:
+        return valor
+    return "[redigido]"
 
 
 def _inter_token(cfg, context, cert_path, scope, testar=False):
@@ -1850,7 +1875,7 @@ def _inter_token(cfg, context, cert_path, scope, testar=False):
         }).encode()
         token_req = urllib.request.Request(cfg["base"] + "/oauth/v2/token", data=token_data, method="POST")
         token_req.add_header("Content-Type", "application/x-www-form-urlencoded")
-        with urllib.request.urlopen(token_req, context=context, timeout=30) as resp:
+        with urllib.request.urlopen(token_req, context=context, timeout=_INTER_HTTP_TIMEOUT) as resp:
             resposta = json.loads(resp.read().decode())
         token = resposta.get("access_token")
         if not token:
@@ -1878,7 +1903,8 @@ def _inter_token(cfg, context, cert_path, scope, testar=False):
         return token, chave
 
 
-def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empresa_id=None, permitir_global=True):
+def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empresa_id=None, permitir_global=True,
+                   antes_operacao=None):
     cfg = _inter_config_for_empresa(empresa_id, permitir_global=permitir_global)
     required = [cfg.get(k) for k in ("client_id", "client_secret", "cert_arquivo", "conta")]
     if not all(required):
@@ -1940,7 +1966,9 @@ def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empre
         req.add_header("x-conta-corrente", cfg["conta"])
         if payload is not None:
             req.add_header("Content-Type", "application/json")
-        with urllib.request.urlopen(req, context=context, timeout=30) as resp:
+        if antes_operacao:
+            antes_operacao()
+        with urllib.request.urlopen(req, context=context, timeout=_INTER_HTTP_TIMEOUT) as resp:
             raw = resp.read().decode()
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as ex:
@@ -1948,10 +1976,11 @@ def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empre
             with _INTER_TOKEN_LOCK:
                 if _INTER_TOKEN_CACHE.get(chave_token, (None,))[0] == token:
                     _INTER_TOKEN_CACHE.pop(chave_token, None)
-        detalhe = ex.read().decode("utf-8", errors="replace").strip()
+        resposta = ex.read().decode("utf-8", errors="replace").strip()
+        detalhe = ""
         campos = []
         try:
-            erro_api = json.loads(detalhe)
+            erro_api = json.loads(resposta)
             if ex.code == 400 and method == "POST" and path == "/cobranca/v3/cobrancas":
                 violacoes = erro_api.get("violacoes")
                 if isinstance(violacoes, list):
@@ -1960,19 +1989,24 @@ def _inter_request(method, path, body=None, scope="boleto-cobranca.write", empre
                         if isinstance(v, dict) and isinstance(v.get("propriedade"), str)
                         and v["propriedade"] in _INTER_CAMPOS_COBRANCA
                     })
-            detalhe = (
-                erro_api.get("detail")
-                or erro_api.get("message")
-                or erro_api.get("title")
-                or detalhe
+            texto = " ".join(
+                valor for valor in (
+                    erro_api.get("detail"), erro_api.get("message"), erro_api.get("title")
+                ) if isinstance(valor, str)
             )
-        except (ValueError, AttributeError):
-            pass
+            if "tente novamente após conclusão do processamento da cobrança" in texto.casefold():
+                detalhe = "tente novamente após conclusão do processamento da cobrança"
+        except (ValueError, AttributeError, TypeError):
+            erro_api = resposta
+        app.logger.warning(
+            "Inter HTTP %s etapa=%s resposta_redigida=%s",
+            ex.code, etapa, json.dumps(_inter_erro_redigido(erro_api), ensure_ascii=False),
+        )
         raise InterHTTPError(
             f"Banco Inter retornou HTTP {ex.code}"
             + (f". {_INTER_CAMPOS_ERRO_PREFIXO}{', '.join(campos)}." if campos else "")
-            + (f": {detalhe[:500]}" if detalhe else "."),
-            etapa,
+            + (f": {detalhe}" if detalhe else "."),
+            etapa, resposta,
         ) from ex
     except urllib.error.URLError as ex:
         if isinstance(ex.reason, ssl.SSLError) and "TLSV1_ALERT_UNKNOWN_CA" in str(ex.reason).upper():
@@ -2064,6 +2098,37 @@ def _inter_pdf_em_processamento(ex):
     )
 
 
+def _inter_aguardar_cobranca(codigo, empresa_id, permitir_global):
+    for tentativa in range(2):
+        try:
+            dados = _inter_request(
+                "GET", f"/cobranca/v3/cobrancas/{codigo}",
+                scope="boleto-cobranca.read",
+                empresa_id=empresa_id, permitir_global=permitir_global,
+            )
+        except RuntimeError as ex:
+            if _inter_classificar_falha(ex).get("codigo_http") == 429:
+                raise InterPdfLimiteExcedido(
+                    "O Inter limitou as consultas (HTTP 429). A cobrança já está registrada; "
+                    "aguarde alguns minutos e envie o faturamento novamente."
+                ) from ex
+            raise
+        cobranca = dados.get("cobranca") if isinstance(dados, dict) else None
+        situacao = cobranca.get("situacao") if isinstance(cobranca, dict) else None
+        if situacao in ("A_RECEBER", "ATRASADO"):
+            return
+        if situacao != "EM_PROCESSAMENTO":
+            raise RuntimeError(
+                "A cobrança não está disponível para envio. Consulte sua situação no Banco Inter."
+            )
+        if tentativa == 0:
+            time.sleep(1)
+    raise InterPdfEmProcessamento(
+        "A cobrança já foi registrada e ainda está em processamento no Inter. "
+        "Aguarde e envie o faturamento novamente; a cobrança existente será reutilizada."
+    )
+
+
 def _inter_obter_pdf(codigo, empresa_id, permitir_global):
     for tentativa in range(3):
         try:
@@ -2124,6 +2189,22 @@ def _inter_diagnosticar_cobranca(codigo, empresa_id, permitir_global):
             resultado["pdf"] = {"status": "falhou", "falha": _inter_classificar_falha(ex)}
             app.logger.warning("Diagnóstico Inter: consulta do PDF falhou (%s)", type(ex).__name__)
     return resultado
+
+
+def _faturamento_inter_iniciar_emissao(item):
+    atualizados = (
+        db.session.query(FaturamentoEnvio)
+        .filter(
+            FaturamentoEnvio.id == item.id,
+            or_(FaturamentoEnvio.inter_codigo.is_(None), FaturamentoEnvio.inter_codigo == ""),
+            or_(FaturamentoEnvio.inter_status.is_(None), FaturamentoEnvio.inter_status != "EMISSAO_DESCONHECIDA"),
+        )
+        .update({FaturamentoEnvio.inter_status: "EMISSAO_DESCONHECIDA"}, synchronize_session=False)
+    )
+    db.session.commit()
+    if atualizados:
+        item.inter_status = "EMISSAO_DESCONHECIDA"
+    return bool(atualizados)
 
 
 def _inter_verificar_cobranca(item, cfg):
@@ -2829,6 +2910,15 @@ def api_cobranca_faturamento_enviar(id):
         )
     else:
         inter_configurado = True
+    if not boleto_path and item.inter_status == "EMISSAO_DESCONHECIDA" and not item.inter_codigo:
+        item.status = "pendente"
+        db.session.commit()
+        return jsonify({
+            "erro": "A emissão anterior pode ter sido concluída pelo Inter. "
+                    "Consulte o banco e solicite a conferência antes de emitir novamente.",
+            "medicao_id": medicao.id, "medicao_numero": medicao.numero,
+            "item": item.to_dict(),
+        }), 409
     if not boleto_path and (inter_configurado or item.inter_codigo):
         try:
             if item.inter_status == "CANCELADO":
@@ -2836,31 +2926,57 @@ def api_cobranca_faturamento_enviar(id):
                 item.inter_status = ""
             if not item.inter_codigo:
                 pagador = _faturamento_inter_pagador(item, cliente, emails)
-                inter = _inter_request(
-                    "POST",
-                    "/cobranca/v3/cobrancas",
-                    {
-                        "seuNumero": str(medicao.numero)[:15],
-                        "valorNominal": valor_boleto,
-                        "dataVencimento": _fat_venc(item),
-                        "numDiasAgenda": 60,
-                        "multa": {"codigo": "PERCENTUAL", "taxa": 4},
-                        "mora": {"codigo": "TAXAMENSAL", "taxa": 2},
-                        "pagador": pagador,
-                        "formasRecebimento": ["BOLETO", "PIX"],
-                    },
-                    empresa_id=medicao.empresa_id,
-                    permitir_global=False,
-                )
+                def iniciar_emissao():
+                    if not _faturamento_inter_iniciar_emissao(item):
+                        raise RuntimeError(
+                            "A emissão anterior pode ter sido concluída pelo Inter. "
+                            "Consulte o banco e solicite a conferência antes de emitir novamente."
+                        )
+                try:
+                    inter = _inter_request(
+                        "POST",
+                        "/cobranca/v3/cobrancas",
+                        {
+                            "seuNumero": str(medicao.numero)[:15],
+                            "valorNominal": valor_boleto,
+                            "dataVencimento": _fat_venc(item),
+                            "numDiasAgenda": 60,
+                            "multa": {"codigo": "PERCENTUAL", "taxa": 4},
+                            "mora": {"codigo": "TAXAMENSAL", "taxa": 2},
+                            "pagador": pagador,
+                            "formasRecebimento": ["BOLETO", "PIX"],
+                        },
+                        empresa_id=medicao.empresa_id,
+                        permitir_global=False,
+                        antes_operacao=iniciar_emissao,
+                    )
+                except InterHTTPError as ex:
+                    falha = _inter_classificar_falha(ex)
+                    if ex.etapa == "autenticacao" or falha.get("codigo_http") in (400, 401, 403, 404, 422, 429):
+                        item.inter_status = "FALHA_EMISSAO"
+                    raise
                 item.inter_codigo = inter.get("codigoSolicitacao", "")
+                if not item.inter_codigo:
+                    raise RuntimeError(
+                        "O Inter não retornou o código da cobrança. Consulte o banco antes de emitir novamente."
+                    )
                 item.inter_origem = "empresa"
                 empresa_inter = medicao.empresa_id
                 item.inter_status = "EM_PROCESSAMENTO"
                 item.canal = "inter"
+                item.inter_erro = ""
+                item.status = "pendente"
                 db.session.commit()
-            if not item.inter_codigo:
-                raise RuntimeError("Banco Inter não retornou o código da cobrança.")
+                return jsonify({
+                    "processando_inter": True,
+                    "mensagem": "Cobrança registrada no Inter. Aguarde o processamento e envie o faturamento novamente.",
+                    "medicao_id": medicao.id, "medicao_numero": medicao.numero,
+                    "item": item.to_dict(),
+                }), 202
 
+            _inter_aguardar_cobranca(
+                item.inter_codigo, empresa_inter, permitir_global=item.inter_origem != "empresa",
+            )
             boleto = _inter_obter_pdf(
                 item.inter_codigo, empresa_inter, permitir_global=item.inter_origem != "empresa",
             )
@@ -2878,7 +2994,14 @@ def api_cobranca_faturamento_enviar(id):
             item.boleto_caminho = os.path.relpath(boleto_path, UPLOAD_ROOT)
             item.inter_status = "BOLETO_GERADO"
             item.inter_erro = ""
+            item.status = "pendente"
             db.session.commit()
+            return jsonify({
+                "boleto_pronto": True,
+                "mensagem": "Boleto recuperado. Preparando o envio do faturamento.",
+                "medicao_id": medicao.id, "medicao_numero": medicao.numero,
+                "item": item.to_dict(),
+            }), 202
         except InterPdfEmProcessamento as ex:
             item.inter_status = "EM_PROCESSAMENTO"
             item.inter_erro = ""
@@ -2912,6 +3035,17 @@ def api_cobranca_faturamento_enviar(id):
                     "erros": erros,
                 }
             ), 502
+
+    if boleto_path:
+        try:
+            with open(boleto_path, "rb") as arquivo:
+                boleto_valido = arquivo.read(5) == b"%PDF-"
+        except OSError:
+            boleto_valido = False
+        if not boleto_valido:
+            item.status = "erro"
+            db.session.commit()
+            return jsonify({"erro": "O boleto anexado não é um PDF válido. Confira o arquivo antes de enviar."}), 400
 
     pdf_path = None
     try:
@@ -38801,6 +38935,19 @@ def _sse_after(response):
 
 
 # === HANDLERS GLOBAIS DE ERRO (JSON) ===
+@app.errorhandler(HTTPException)
+def _err_http(exc):
+    if not request.path.startswith("/api/"):
+        return exc
+    resposta = exc.get_response()
+    resposta.set_data(app.json.dumps({
+        "erro": "A requisição não pôde ser processada.",
+        "request_id": getattr(g, "request_id", ""),
+    }))
+    resposta.content_type = "application/json"
+    return resposta
+
+
 @app.errorhandler(404)
 def _err_404(exc):
     return jsonify(

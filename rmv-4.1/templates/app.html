@@ -618,11 +618,16 @@ async function fatKanbanMover(id,etapa){
   _fatKanbanEnviando.add(id);fatKanbanRender();fatEnvioStatus('Enviando faturamento de '+item.cliente_nome+'...',true);
   try{
     // Gera a medição, obtém o boleto (anexado ou Inter) e envia e-mail com link e anexos (NF, boleto e medição).
-    const r=await api('/api/cobranca/faturamento/'+id+'/enviar','POST',{});
+    const r=await fatEnviarProcesso(id,{});
     if(r?.erro)fatEnvioStatus(r.erro);
     else if(r?.processando_inter)fatEnvioStatus(r.mensagem);
     else fatEnvioStatus('Faturamento enviado para '+item.cliente_nome+'.',true);
   }finally{_fatKanbanEnviando.delete(id);fatKanbanRender();await fatEnvioCarregar();}
+}
+async function fatEnviarProcesso(id,dados){
+  const url='/api/cobranca/faturamento/'+id+'/enviar';
+  const resultado=await api(url,'POST',dados);
+  return resultado?.boleto_pronto ? await api(url,'POST',dados) : resultado;
 }
 async function fatEnvioEditarContrato(clienteId,contratoId){
   if(!todos.length)todos=await api('/api/clientes');
@@ -740,7 +745,7 @@ async function fatEnvioCriarAvulso(){
   if(typeof setSubAba==='function')setSubAba('pg-cobrancas',0);
   fatEnvioCarregar();
 }
-async function fatEnvioEnviar(id){const valor=parseFloat(document.getElementById('fat-envio-valor-'+id)?.value||0), descricao_servico=document.getElementById('fat-envio-desc-'+id)?.value||'', nfInput=document.getElementById('fat-envio-nf-'+id),file=nfInput?.files?.[0];if(file){const fd=new FormData();fd.append('arquivo',file);const nf=await fetch('/api/cobranca/faturamento/'+id+'/nf',{method:'POST',body:fd,credentials:'same-origin'});if(!nf.ok){fatEnvioStatus('Não foi possível anexar a NF.');return;}nfInput.value='';}const r=await api('/api/cobranca/faturamento/'+id+'/enviar','POST',{valor,descricao_servico});if(r?.erro||r?.processando_inter){fatEnvioStatus(r.erro||r.mensagem);fatEnvioCarregar();return;}fatEnvioStatus((r.erros||[]).join(' ')||'Faturamento enviado.',true);fatEnvioCarregar();}
+async function fatEnvioEnviar(id){const valor=parseFloat(document.getElementById('fat-envio-valor-'+id)?.value||0), descricao_servico=document.getElementById('fat-envio-desc-'+id)?.value||'', nfInput=document.getElementById('fat-envio-nf-'+id),file=nfInput?.files?.[0];if(file){const fd=new FormData();fd.append('arquivo',file);const nf=await fetch('/api/cobranca/faturamento/'+id+'/nf',{method:'POST',body:fd,credentials:'same-origin'});if(!nf.ok){fatEnvioStatus('Não foi possível anexar a NF.');return;}nfInput.value='';}const r=await fatEnviarProcesso(id,{valor,descricao_servico});if(r?.erro||r?.processando_inter){fatEnvioStatus(r.erro||r.mensagem);fatEnvioCarregar();return;}fatEnvioStatus((r.erros||[]).join(' ')||'Faturamento enviado.',true);fatEnvioCarregar();}
 async function fatEnvioCancelar(id){if(!confirm('Cancelar o boleto deste faturamento no Banco Inter?'))return;const motivo=prompt('Motivo do cancelamento','Cancelamento solicitado pelo cliente')||'';if(!motivo)return;const r=await api('/api/cobranca/faturamento/'+id+'/cancelar','POST',{motivo});if(r?.erro){fatEnvioStatus(r.erro);return;}fatEnvioStatus('Boleto cancelado no Banco Inter.',true);fatEnvioCarregar();}
 let _fatDetalheId=0, _fatDetalheMedicaoId=0, _fatDetalheEmpresas=[], _fatDetalheEnviado=false;
 function fatDetalheStatus(text,ok=false){for(const id of ['fat-detalhe-status','fat-detalhe-status-acoes']){const el=document.getElementById(id);if(el){el.textContent=text;el.className='st '+(ok?'ok':'er');}}}
@@ -816,7 +821,7 @@ async function fatDetalheAnexarNF(){if(await fatDetalheSalvar())return fatDetalh
 async function fatDetalheAnexarBoleto(){if(await fatDetalheSalvar())return fatDetalheAnexar('boleto');}
 function fatDetalheAbrirMedicao(){const id=_fatDetalheMedicaoId;if(id)window.open(_fatDetalheEnviado?'/api/cobranca/faturamento/'+_fatDetalheId+'/medicao/pdf':'/?medicao_id='+encodeURIComponent(id),'medicao-'+id,'noopener');}
 async function fatDetalheGerarAbrir(){const btn=document.getElementById('fat-det-gerar');if(btn.disabled)return;const janela=window.open('about:blank','_blank');btn.disabled=true;try{if(!await fatDetalheSalvar()){janela?.close();return;}const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/medicao','POST',{});if(r?.erro||!r?.medicao_id){janela?.close();fatDetalheStatus(r?.erro||'Não foi possível gerar a medição.');return;}_fatDetalheMedicaoId=Number(r.medicao_id);if(janela){janela.opener=null;janela.location.href='/?medicao_id='+encodeURIComponent(r.medicao_id);}await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus(janela?'Medição aberta. Revise e salve; depois volte para enviar o faturamento.':'Medição gerada. Use Abrir medição para revisá-la; seu navegador bloqueou a nova aba.',true);}finally{btn.disabled=false;}}
-async function fatDetalheEnviar(){const btn=document.getElementById('fat-det-enviar');if(btn.disabled)return;btn.disabled=true;try{if(!await fatDetalheSalvar())return;for(const tipo of ['nf','boleto']){if(document.getElementById('fat-det-'+tipo)?.files?.length&&!await fatDetalheAnexar(tipo,false))return;}const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/enviar','POST',{});await fatDetalheCarregar(_fatDetalheId);if(r?.processando_inter){fatDetalheStatus(r.mensagem);fatEnvioCarregar();return;}if(r?.erro||!r?.ok){fatDetalheStatus(r?.erro||((r?.erros||[]).join(' '))||'Não foi possível enviar o faturamento.');return;}fatDetalheStatus((r.erros||[]).join(' ')||`Faturamento enviado com a medição ${r.medicao_numero||''}, NF e boleto.`,!r.erros?.length);fatEnvioCarregar();}finally{btn.disabled=false;}}
+async function fatDetalheEnviar(){const btn=document.getElementById('fat-det-enviar');if(btn.disabled)return;btn.disabled=true;try{if(!await fatDetalheSalvar())return;for(const tipo of ['nf','boleto']){if(document.getElementById('fat-det-'+tipo)?.files?.length&&!await fatDetalheAnexar(tipo,false))return;}const r=await fatEnviarProcesso(_fatDetalheId,{});await fatDetalheCarregar(_fatDetalheId);if(r?.processando_inter){fatDetalheStatus(r.mensagem);fatEnvioCarregar();return;}if(r?.erro||!r?.ok){fatDetalheStatus(r?.erro||((r?.erros||[]).join(' '))||'Não foi possível enviar o faturamento.');return;}fatDetalheStatus((r.erros||[]).join(' ')||`Faturamento enviado com a medição ${r.medicao_numero||''}, NF e boleto.`,!r.erros?.length);fatEnvioCarregar();}finally{btn.disabled=false;}}
 async function fatDetalheCancelar(){const motivo=prompt('Motivo do cancelamento','Cancelamento solicitado pelo cliente')||'';if(!motivo)return;const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/cancelar','POST',{motivo});if(r?.erro){fatDetalheStatus(r.erro);return;}fatDetalheStatus('Boleto cancelado no Banco Inter.',true);fatDetalheCarregar(_fatDetalheId);}
 async function fatDetalheCancelarFaturamento(){const r=await fatCancelarFaturamento(_fatDetalheId);if(!r)return;if(r.erro){fatDetalheStatus(r.erro);return;}await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus('Faturamento cancelado e retornado para pendente.',true);fatEnvioCarregar();}
 async function fatDetalheDiagnosticoInter(btn){
@@ -5928,27 +5933,29 @@ async function api(url,m='GET',b=null){
     const r=await fetch(url,o);
     const ct=(r.headers.get('content-type')||'').toLowerCase();
     if(ct.includes('application/json')){
-      const d=await r.json();
-      if(!r.ok && !d?.erro) d.erro='Erro HTTP '+r.status;
-      return d;
+      try{
+        const d=await r.json();
+        return !r.ok && !d?.erro ? {erro:'Erro HTTP '+r.status} : d;
+      }catch(e){return {erro:`Resposta JSON inválida do servidor (HTTP ${r.status}).`};}
     }
-    const tx=(await r.text()||'').trim();
-    return {erro:`Erro HTTP ${r.status}${tx?`: ${tx.slice(0,120)}`:''}`};
+    return {erro:`Resposta inesperada do servidor ou gateway (HTTP ${r.status}). Consulte os logs do servidor.`};
   }catch(e){
     return {erro:'Falha de conexao com o servidor. Verifique sua rede e tente novamente.'};
   }
 }
 
 async function apiForm(url,fd,m='POST'){
-  const r=await fetch(url,{method:m,body:fd,credentials:'same-origin'});
-  const ct=(r.headers.get('content-type')||'').toLowerCase();
-  if(ct.includes('application/json')){
-    const d=await r.json();
-    if(!r.ok && !d?.erro) d.erro='Erro HTTP '+r.status;
-    return d;
-  }
-  const tx=(await r.text()||'').trim();
-  return {erro:`Erro HTTP ${r.status}${tx?`: ${tx.slice(0,120)}`:''}`};
+  try{
+    const r=await fetch(url,{method:m,body:fd,credentials:'same-origin'});
+    const ct=(r.headers.get('content-type')||'').toLowerCase();
+    if(ct.includes('application/json')){
+      try{
+        const d=await r.json();
+        return !r.ok && !d?.erro ? {erro:'Erro HTTP '+r.status} : d;
+      }catch(e){return {erro:`Resposta JSON inválida do servidor (HTTP ${r.status}).`};}
+    }
+    return {erro:`Resposta inesperada do servidor ou gateway (HTTP ${r.status}). Consulte os logs do servidor.`};
+  }catch(e){return {erro:'Falha de conexao com o servidor. Verifique sua rede e tente novamente.'};}
 }
 
 function certInfoHtml(ent){
