@@ -225,6 +225,7 @@ Na primeira inicialização sem `DATABASE_URL`, o app tenta migrar automaticamen
 | Variável | Descrição |
 |---|---|
 | `SECRET_KEY` | Chave de sessão Flask (**obrigatória em produção**) |
+| `NFSE_SECRET_KEY` | Chave estável, com pelo menos 32 caracteres, para cifrar o certificado A1 e sua senha (se ausente, usa `SECRET_KEY` do ambiente) |
 | `PORT` | Porta de execução (padrão: 5000) |
 | `DATA_DIR` | Diretório persistente para banco, uploads e auxiliares |
 | `SENTRY_DSN` | DSN do Sentry para monitoramento de erros (opcional) |
@@ -234,6 +235,7 @@ Na primeira inicialização sem `DATABASE_URL`, o app tenta migrar automaticamen
 - **WhatsApp Evolution API**: `wa_url`, `wa_instancia`, `wa_token`.
 - **Firebase FCM**: configurado via `google-services.json` no app e `serviceAccountKey` no servidor.
 - **IA**: provedor OpenAI ou Gemini para respostas automáticas no WhatsApp.
+- **NFS-e Nacional**: dados fiscais, catálogo de serviços, certificado A1 e numeração DPS são configurados por empresa. O catálogo ainda não está integrado aos contratos nem ao faturamento. A emissão e consulta nacionais ainda não estão implementadas; ao solicitar emissão automática, o boleto e envio ficam bloqueados mesmo com nota anexada. Os números são separados por CNPJ, ambiente e série; não reduza o contador nem reutilize números reservados. Configure uma chave estável igual em todos os workers e preserve-a fora dos backups: alterá-la sem migrar os dados impede a leitura dos certificados já cadastrados.
 
 ## Segurança (obrigatório em produção)
 

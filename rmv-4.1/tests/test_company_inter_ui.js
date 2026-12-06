@@ -9,6 +9,7 @@ test('opening company settings displays saved or missing certificate without rea
   const code = html.slice(html.indexOf('function interCertInfo('), html.indexOf('async function uploadCertEmpresa('));
   const elements = {};
   const document = { getElementById(id) {
+    if (id.startsWith('enfse-')) return null;
     return elements[id] ||= { value: '', style: {}, classList: { add() {} } };
   }};
   const company = { id: 7, inter_cert_configurado: true, inter_cert_disponivel: true };

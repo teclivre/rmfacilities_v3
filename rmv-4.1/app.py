@@ -3117,6 +3117,10 @@ def api_cobranca_faturamento_enviar(id):
     nf_disponivel = bool(nf_path and os.path.isfile(nf_path))
     if item.nf_caminho and not nf_disponivel:
         return jsonify({"erro": "Nota fiscal anexada não encontrada. Anexe novamente antes de enviar."}), 400
+    empresa_fiscal_id = item.empresa_id or (cliente.empresa_id if cliente else None)
+    fiscal = db.session.get(EmpresaFiscal, empresa_fiscal_id) if empresa_fiscal_id else None
+    if fiscal and fiscal.emissao_automatica:
+        return jsonify({"erro": "A emissão e a consulta de autorização da NFS-e ainda não estão disponíveis. O boleto e o envio permanecem bloqueados, mesmo com nota anexada."}), 409
     if nf_disponivel:
         metadata = _extrair_nf_metadata(nf_path)
         if metadata.get("nf_chave") and not item.nf_chave:
@@ -4294,6 +4298,57 @@ class Empresa(db.Model):
         d.pop("inter_client_secret", None)
         d.pop("inter_cert_senha", None)
         return d
+
+
+class EmpresaFiscal(db.Model):
+    empresa_id = db.Column(db.Integer, db.ForeignKey("empresa.id"), primary_key=True)
+    empresa = db.relationship("Empresa", backref=db.backref("config_fiscal_nfse", uselist=False, cascade="all, delete-orphan"))
+    inscricao_municipal = db.Column(db.String(30), default="")
+    inscricao_estadual = db.Column(db.String(30), default="")
+    municipio_ibge = db.Column(db.String(7), default="")
+    regime_tributario = db.Column(db.String(30), default="")
+    regime_especial = db.Column(db.String(1), default="0")
+    incentivador_cultural = db.Column(db.Boolean, default=False)
+    simples_nacional = db.Column(db.String(1), default="")
+    apuracao_simples = db.Column(db.String(1), default="")
+    cnae_principal = db.Column(db.String(7), default="")
+    cnaes_secundarios = db.Column(db.Text, default="[]")
+    ambiente = db.Column(db.String(20), default="homologacao")
+    serie = db.Column(db.String(5), default="1")
+    emissao_automatica = db.Column(db.Boolean, default=False)
+    certificado_cifrado = db.Column(db.LargeBinary)
+    certificado_senha_cifrada = db.Column(db.Text)
+    certificado_validade = db.Column(db.String(30))
+
+
+class NfseDpsSerie(db.Model):
+    __table_args__ = (
+        db.UniqueConstraint("cnpj", "ambiente", "serie", name="uq_nfse_dps_cnpj_ambiente_serie"),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    cnpj = db.Column(db.String(14), nullable=False)
+    ambiente = db.Column(db.String(20), nullable=False)
+    serie = db.Column(db.String(5), nullable=False)
+    ultimo_numero = db.Column(db.BigInteger, nullable=False, default=0)
+
+
+class ServicoFiscal(db.Model):
+    __table_args__ = (
+        db.UniqueConstraint("empresa_id", "codigo", name="uq_servico_fiscal_empresa_codigo"),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    empresa_id = db.Column(db.Integer, db.ForeignKey("empresa.id"), nullable=False, index=True)
+    codigo = db.Column(db.String(40), nullable=False)
+    descricao = db.Column(db.Text, nullable=False)
+    ativo = db.Column(db.Boolean, nullable=False, default=True)
+    dados = db.Column(db.Text, nullable=False)
+    empresa = db.relationship("Empresa", backref=db.backref("servicos_fiscais", cascade="all, delete-orphan"))
+
+    def to_dict(self):
+        resultado = json.loads(self.dados)
+        resultado.update(id=self.id, empresa_id=self.empresa_id, codigo=self.codigo,
+                         descricao=self.descricao, ativo=self.ativo)
+        return resultado
 
 
 class Config(db.Model):
@@ -14009,6 +14064,209 @@ def api_empresas():
 @lr
 def api_empresa(id):
     return jsonify(db.get_or_404(Empresa, id).to_dict())
+
+
+def _nfse_fernet():
+    segredo = (os.environ.get("NFSE_SECRET_KEY") or os.environ.get("SECRET_KEY") or "").strip()
+    if not segredo or len(segredo) < 32:
+        raise ValueError("Configure NFSE_SECRET_KEY ou SECRET_KEY estável com pelo menos 32 caracteres.")
+    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(segredo.encode()).digest()))
+
+
+def _nfse_fiscal_dict(empresa, fiscal):
+    campos = (
+        "inscricao_municipal", "inscricao_estadual", "municipio_ibge",
+        "regime_tributario", "regime_especial", "incentivador_cultural",
+        "simples_nacional", "apuracao_simples", "cnae_principal",
+        "ambiente", "serie", "emissao_automatica", "certificado_validade",
+    )
+    dados = {campo: getattr(fiscal, campo) for campo in campos} if fiscal else {}
+    dados["cnaes_secundarios"] = json.loads(fiscal.cnaes_secundarios or "[]") if fiscal else []
+    dados["certificado_configurado"] = bool(fiscal and fiscal.certificado_cifrado)
+    dados["emissao_implementada"] = False
+    cnpj = only_digits(empresa.cnpj or "")
+    serie = str(int((fiscal.serie if fiscal else "1") or "1"))
+    ambiente = (fiscal.ambiente if fiscal else "homologacao") or "homologacao"
+    contador = NfseDpsSerie.query.filter_by(cnpj=cnpj, serie=serie, ambiente=ambiente).first()
+    dados["ultimo_numero"] = contador.ultimo_numero if contador else 0
+    return dados
+
+
+def _nfse_reservar_numero(cnpj, ambiente, serie):
+    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+
+    if not re.fullmatch(r"[0-9]{14}", cnpj or "") or ambiente not in ("homologacao", "producao") or not re.fullmatch(r"[0-9]{1,5}", serie or ""):
+        raise ValueError("Identificação da série DPS inválida.")
+    serie = str(int(serie))
+    tabela = NfseDpsSerie.__table__
+    comando = sqlite_insert(tabela).values(cnpj=cnpj, ambiente=ambiente, serie=serie, ultimo_numero=1)
+    comando = comando.on_conflict_do_update(
+        index_elements=["cnpj", "ambiente", "serie"],
+        set_={"ultimo_numero": tabela.c.ultimo_numero + 1},
+        where=tabela.c.ultimo_numero < 999999999999999,
+    ).returning(tabela.c.ultimo_numero)
+    with db.engine.begin() as conexao:
+        numero = conexao.execute(comando).scalar_one_or_none()
+        if numero is None:
+            raise ValueError("Numeração da DPS esgotada para esta série.")
+    return numero
+
+
+@app.route("/api/empresas/<int:id>/nfse", methods=["GET", "POST"])
+@dr
+def api_empresa_nfse(id):
+    empresa = db.get_or_404(Empresa, id)
+    fiscal = db.session.get(EmpresaFiscal, id)
+    if request.method == "GET":
+        return jsonify(_nfse_fiscal_dict(empresa, fiscal))
+
+    try:
+        dados = json.loads(request.form.get("dados", "{}"))
+        if not isinstance(dados, dict):
+            raise ValueError("Dados fiscais inválidos.")
+        cnpj = only_digits(empresa.cnpj or "")
+        if len(cnpj) != 14:
+            raise ValueError("Cadastre o CNPJ da empresa antes de configurar a NFS-e.")
+        ambiente = dados.get("ambiente")
+        if ambiente not in ("homologacao", "producao"):
+            raise ValueError("Ambiente NFS-e inválido.")
+        serie = str(dados.get("serie", "")).strip()
+        if not re.fullmatch(r"[0-9]{1,5}", serie):
+            raise ValueError("A série da DPS deve conter até cinco dígitos.")
+        serie = str(int(serie))
+        municipio = str(dados.get("municipio_ibge", "")).strip()
+        if municipio and not re.fullmatch(r"[0-9]{7}", municipio):
+            raise ValueError("O código IBGE deve conter sete dígitos.")
+        principal = str(dados.get("cnae_principal", "")).strip()
+        secundarios = dados.get("cnaes_secundarios", [])
+        if not isinstance(secundarios, list) or any(not isinstance(c, str) or not re.fullmatch(r"[0-9]{7}", c) for c in secundarios):
+            raise ValueError("Os CNAEs secundários devem conter sete dígitos cada.")
+        if principal and not re.fullmatch(r"[0-9]{7}", principal):
+            raise ValueError("O CNAE principal deve conter sete dígitos.")
+        if len(set(secundarios)) != len(secundarios) or principal in secundarios:
+            raise ValueError("Os CNAEs não podem ser repetidos.")
+        regime = dados.get("regime_tributario", "")
+        especial = dados.get("regime_especial", "0")
+        simples = dados.get("simples_nacional", "")
+        apuracao = dados.get("apuracao_simples", "")
+        if regime not in ("", "simples", "simples_sublimite", "presumido", "real", "mei"):
+            raise ValueError("Regime tributário inválido.")
+        if especial not in ("0", "1", "2", "3", "4", "5", "6", "9"):
+            raise ValueError("Regime especial inválido.")
+        if simples not in ("", "1", "2", "3") or apuracao not in ("", "1", "2", "3"):
+            raise ValueError("Opção ou apuração do Simples Nacional inválida.")
+        simples_por_regime = {"simples": "3", "simples_sublimite": "3", "mei": "2", "presumido": "1", "real": "1"}
+        if regime and simples and simples_por_regime[regime] != simples:
+            raise ValueError("O regime tributário não corresponde à opção do Simples Nacional.")
+        if apuracao and simples != "3":
+            raise ValueError("A apuração do Simples aplica-se somente a ME/EPP optante.")
+        for campo in ("incentivador_cultural", "emissao_automatica"):
+            if not isinstance(dados.get(campo, False), bool):
+                raise ValueError("Opção fiscal inválida.")
+        for campo in ("inscricao_municipal", "inscricao_estadual"):
+            if not isinstance(dados.get(campo, ""), str) or len(dados.get(campo, "").strip()) > 30:
+                raise ValueError("Inscrição fiscal inválida.")
+        numero_texto = str(dados.get("ultimo_numero", "")).strip()
+        if numero_texto and (not re.fullmatch(r"[0-9]{1,15}", numero_texto) or int(numero_texto) >= 999999999999999):
+            raise ValueError("Último número da DPS inválido ou esgotado.")
+
+        arquivo = request.files.get("certificado")
+        cert_cifrado = senha_cifrada = validade = None
+        if arquivo and arquivo.filename:
+            if os.path.splitext(secure_filename(arquivo.filename))[1].lower() not in (".pfx", ".p12"):
+                raise ValueError("Envie um certificado A1 .pfx ou .p12.")
+            senha = request.form.get("certificado_senha", "")
+            bruto = arquivo.read(2 * 1024 * 1024 + 1)
+            if not bruto or len(bruto) > 2 * 1024 * 1024:
+                raise ValueError("Certificado vazio ou maior que 2 MB.")
+            from cryptography.hazmat.primitives.serialization import pkcs12
+            try:
+                chave, certificado, _ = pkcs12.load_key_and_certificates(bruto, senha.encode() if senha else None)
+            except ValueError:
+                raise ValueError("Certificado A1 ou senha inválidos.")
+            if not chave or not certificado:
+                raise ValueError("O certificado precisa conter chave privada.")
+            validade = certificado.not_valid_after_utc.isoformat()
+            cifrador = _nfse_fernet()
+            cert_cifrado = cifrador.encrypt(bruto)
+            senha_cifrada = cifrador.encrypt(senha.encode()).decode()
+
+        if not fiscal:
+            fiscal = EmpresaFiscal(empresa_id=id)
+            db.session.add(fiscal)
+        for campo in ("inscricao_municipal", "inscricao_estadual"):
+            setattr(fiscal, campo, dados.get(campo, "").strip())
+        fiscal.municipio_ibge = municipio
+        fiscal.regime_tributario, fiscal.regime_especial = regime, especial
+        fiscal.simples_nacional, fiscal.apuracao_simples = simples, apuracao
+        fiscal.incentivador_cultural = dados.get("incentivador_cultural", False)
+        fiscal.emissao_automatica = dados.get("emissao_automatica", False)
+        fiscal.cnae_principal = principal
+        fiscal.cnaes_secundarios = json.dumps(secundarios)
+        fiscal.ambiente, fiscal.serie = ambiente, serie
+        if cert_cifrado is not None:
+            fiscal.certificado_cifrado = cert_cifrado
+            fiscal.certificado_senha_cifrada = senha_cifrada
+            fiscal.certificado_validade = validade
+        if numero_texto:
+            from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+            tabela = NfseDpsSerie.__table__
+            comando = sqlite_insert(tabela).values(cnpj=cnpj, ambiente=ambiente, serie=serie, ultimo_numero=int(numero_texto))
+            comando = comando.on_conflict_do_update(
+                index_elements=["cnpj", "ambiente", "serie"],
+                set_={"ultimo_numero": comando.excluded.ultimo_numero},
+                where=tabela.c.ultimo_numero <= comando.excluded.ultimo_numero,
+            )
+            resultado = db.session.execute(comando)
+            if resultado.rowcount == 0:
+                raise ValueError("O último número não pode ser reduzido; atualize os dados da série.")
+        db.session.commit()
+        audit_event("empresa_nfse_configurada", "usuario", session.get("uid"), "empresa", id, True, {"ambiente": ambiente})
+        return jsonify(_nfse_fiscal_dict(empresa, fiscal))
+    except (ValueError, json.JSONDecodeError) as ex:
+        db.session.rollback()
+        return jsonify({"erro": str(ex)}), 400
+
+
+@app.route("/api/empresas/<int:empresa_id>/servicos-fiscais", methods=["GET", "POST"])
+@app.route("/api/empresas/<int:empresa_id>/servicos-fiscais/<int:servico_id>", methods=["GET", "PUT", "DELETE"])
+@dr
+def api_servicos_fiscais(empresa_id, servico_id=None):
+    from nfse_catalogo import validar_servico
+
+    db.get_or_404(Empresa, empresa_id)
+    servico = None
+    if servico_id is not None:
+        servico = ServicoFiscal.query.filter_by(id=servico_id, empresa_id=empresa_id).first_or_404()
+    if request.method == "GET":
+        if servico:
+            return jsonify(servico.to_dict())
+        query = ServicoFiscal.query.filter_by(empresa_id=empresa_id)
+        if request.args.get("incluir_inativos") != "1":
+            query = query.filter_by(ativo=True)
+        return jsonify([item.to_dict() for item in query.order_by(ServicoFiscal.codigo).all()])
+    if request.method == "DELETE":
+        servico.ativo = False
+        db.session.commit()
+        return jsonify(servico.to_dict())
+    try:
+        dados = validar_servico(request.get_json(silent=True))
+    except ValueError as ex:
+        return jsonify({"erro": str(ex)}), 400
+    if servico is None:
+        servico = ServicoFiscal(empresa_id=empresa_id)
+        db.session.add(servico)
+    servico.codigo = dados["codigo"]
+    servico.descricao = dados["descricao"]
+    servico.ativo = dados["ativo"]
+    servico.dados = json.dumps(dados, ensure_ascii=False)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"erro": "Já existe um serviço com este código para a empresa."}), 409
+    audit_event("servico_fiscal_salvo", "usuario", session.get("uid"), "empresa", empresa_id, True, {"servico_id": servico.id})
+    return jsonify(servico.to_dict()), 201 if request.method == "POST" else 200
 
 
 @app.route("/api/empresas", methods=["POST"])

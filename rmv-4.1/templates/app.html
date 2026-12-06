@@ -5622,6 +5622,78 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
       {% if session.get('perfil') == 'dono' %}
       <div class="sep"></div>
+      <div style="font-size:12px;font-weight:700;color:var(--azul);margin-bottom:6px">NFS-e Nacional — dados fiscais da empresa</div>
+      <div class="hint">Salve a empresa antes de configurar. A emissão e consulta nacional ainda estão em desenvolvimento: ao marcar emissão automática, o boleto e envio ficam bloqueados mesmo com nota anexada até a integração estar pronta.</div>
+      <div class="g3">
+        <div class="f"><label>Inscrição municipal</label><input id="enfse-im" maxlength="30"></div>
+        <div class="f"><label>Inscrição estadual</label><input id="enfse-ie" maxlength="30"></div>
+        <div class="f"><label>Município IBGE</label><input id="enfse-ibge" inputmode="numeric" maxlength="7" placeholder="7 dígitos"></div>
+      </div>
+      <div class="g3">
+        <div class="f"><label>Regime tributário</label><select id="enfse-regime"><option value="">Não informado</option><option value="simples">Simples Nacional</option><option value="simples_sublimite">Simples Nacional — excesso de sublimite</option><option value="presumido">Lucro Presumido</option><option value="real">Lucro Real</option><option value="mei">MEI</option></select></div>
+        <div class="f"><label>Regime especial (padrão nacional)</label><select id="enfse-especial"><option value="0">Nenhum</option><option value="1">Ato cooperado</option><option value="2">Estimativa</option><option value="3">Microempresa municipal</option><option value="4">Notário ou registrador</option><option value="5">Profissional autônomo</option><option value="6">Sociedade de profissionais</option><option value="9">Outros</option></select></div>
+        <div class="f"><label>Simples Nacional</label><select id="enfse-simples"><option value="">Não informado</option><option value="1">Não optante</option><option value="2">MEI</option><option value="3">ME/EPP optante</option></select></div>
+      </div>
+      <div class="g3">
+        <div class="f"><label>Apuração do Simples (ME/EPP)</label><select id="enfse-apuracao"><option value="">Não informada</option><option value="1">Federal e ISS pelo SN</option><option value="2">Federal pelo SN; ISS fora do SN</option><option value="3">Federal e ISS fora do SN</option></select></div>
+        <div class="f"><label>CNAE principal</label><input id="enfse-cnae" maxlength="7" inputmode="numeric" placeholder="7 dígitos"></div>
+        <div class="f"><label>CNAEs secundários</label><input id="enfse-cnaes" placeholder="7 dígitos, separados por vírgula"></div>
+      </div>
+      <label class="hint"><input id="enfse-cultural" type="checkbox"> Incentivador cultural</label>
+      <div class="g3">
+        <div class="f"><label>Ambiente NFS-e</label><select id="enfse-ambiente" onchange="nfseSerieAlterada()"><option value="homologacao">Homologação</option><option value="producao">Produção</option></select></div>
+        <div class="f"><label>Série DPS</label><input id="enfse-serie" inputmode="numeric" maxlength="5" value="1" oninput="nfseSerieAlterada()"></div>
+        <div class="f"><label>Último número da DPS</label><input id="enfse-numero" inputmode="numeric" maxlength="15" placeholder="Vazio mantém o número"><div id="enfse-numero-info" class="hint"></div></div>
+      </div>
+      <div class="g2">
+        <div class="f"><label>Certificado A1 (.pfx/.p12)</label><input id="enfse-cert" type="file" accept=".pfx,.p12"></div>
+        <div class="f"><label>Senha do novo certificado</label><input id="enfse-senha" type="password" autocomplete="new-password"></div>
+      </div>
+      <div id="enfse-cert-info" class="hint"></div>
+      <label class="hint"><input id="enfse-auto" type="checkbox"> Solicitar emissão automática no faturamento</label>
+      <div id="enfse-status" class="hint" role="status"></div>
+      <button type="button" id="enfse-salvar" class="btn b-gh b-sm" onclick="salvarNfseEmpresa()" disabled>Salvar dados fiscais</button>
+      <button type="button" class="btn b-gh b-sm" onclick="if(document.getElementById('eid').value)nfseCarregarEmpresa(document.getElementById('eid').value)">Recarregar dados fiscais</button>
+      <div class="sep"></div>
+      <div style="font-size:12px;font-weight:700;color:var(--azul)">Catálogo fiscal de serviços</div>
+      <div class="hint">Os parâmetros são cadastrados por empresa. A aplicação aos contratos e a emissão ainda estão em desenvolvimento.</div>
+      <div class="f"><label>Serviço cadastrado</label><select id="nfserv-selecao" onchange="nfservSelecionar()"><option value="">Novo serviço</option></select></div>
+      <div class="g2">
+        <div class="f"><label>Código interno</label><input id="nfserv-codigo" maxlength="40"></div>
+        <div class="f"><label>Valor unitário padrão</label><input id="nfserv-valor_unitario" type="number" step="0.01" min="0"></div>
+      </div>
+      <div class="f"><label>Descrição (aceita {mes_referencia} e {contrato_numero})</label><textarea id="nfserv-descricao" rows="3" maxlength="2000"></textarea></div>
+      <div class="g3">
+        <div class="f"><label>Tributação nacional (6 dígitos)</label><input id="nfserv-tributacao_nacional" maxlength="6" inputmode="numeric"></div>
+        <div class="f"><label>Tributação municipal</label><input id="nfserv-tributacao_municipal" maxlength="20"></div>
+        <div class="f"><label>NBS (9 dígitos)</label><input id="nfserv-nbs" maxlength="9" inputmode="numeric"></div>
+        <div class="f"><label>CNAE (7 dígitos)</label><input id="nfserv-cnae" maxlength="7" inputmode="numeric"></div>
+        <div class="f"><label>Exigibilidade ISS</label><select id="nfserv-exigibilidade"><option value="exigivel">Exigível</option><option value="nao_incidencia">Não incidência</option><option value="isencao">Isenção</option><option value="exportacao">Exportação</option><option value="imunidade">Imunidade</option><option value="suspensa_judicial">Suspensa por decisão judicial</option><option value="suspensa_administrativa">Suspensa por decisão administrativa</option></select></div>
+        <div class="f"><label>Processo de suspensão</label><input id="nfserv-processo_suspensao" maxlength="30"></div>
+        <div class="f"><label>Retenção do ISS</label><select id="nfserv-iss_responsavel"><option value="nenhum">Sem retenção</option><option value="tomador">Tomador</option><option value="intermediario">Intermediário</option></select></div>
+        <div class="f"><label>Deduções padrão</label><input id="nfserv-deducoes" type="number" min="0" step="0.01"></div>
+      </div>
+      <div class="g3">
+        {% for tributo, rotulo in [('iss','ISS'),('pis','PIS'),('cofins','COFINS'),('csll','CSLL'),('irrf','IRRF'),('inss','INSS')] %}
+        <div class="f"><label>{{ rotulo }} (%)</label><input id="nfserv-{{ tributo }}_aliquota" type="number" min="0" max="100" step="0.0001">{% if tributo != 'iss' %}<label class="hint"><input id="nfserv-{{ tributo }}_retido" type="checkbox"> Retido</label>{% endif %}</div>
+        {% endfor %}
+      </div>
+      <div class="g2">
+        <div class="f"><label>Regra do limite de retenção</label><select id="nfserv-regra_limite_retencao"><option value="nenhuma">Nenhuma</option><option value="valor_servico">Valor do serviço</option><option value="valor_retencao">Valor da retenção</option></select></div>
+        <div class="f"><label>Valor mínimo para retenção</label><input id="nfserv-limite_minimo_retencao" type="number" min="0" step="0.01"></div>
+      </div>
+      <div class="g3">
+        <div class="f"><label>IBS/CBS CST</label><input id="nfserv-ibs_cbs_cst" maxlength="3"></div>
+        <div class="f"><label>IBS/CBS classificação</label><input id="nfserv-ibs_cbs_classificacao" maxlength="6"></div>
+        {% for campo, rotulo in [('ibs_estadual','IBS estadual'),('ibs_municipal','IBS municipal'),('cbs','CBS'),('ibpt_federal','IBPT federal'),('ibpt_estadual','IBPT estadual'),('ibpt_municipal','IBPT municipal')] %}
+        <div class="f"><label>{{ rotulo }} (%)</label><input id="nfserv-{{ campo }}" type="number" min="0" max="100" step="0.0001"></div>
+        {% endfor %}
+      </div>
+      <label class="hint"><input id="nfserv-ativo" type="checkbox" checked> Serviço ativo</label>
+      <div id="nfserv-status" class="hint" role="status"></div>
+      <button type="button" id="nfserv-salvar" class="btn b-gh b-sm" onclick="nfservSalvar()" disabled>Salvar serviço</button>
+      <button type="button" class="btn b-gh b-sm" onclick="nfservRecarregar()">Recarregar serviços</button>
+      <div class="sep"></div>
       <div style="font-size:12px;font-weight:700;color:var(--azul);margin-bottom:6px">Cobrança Bolepix — Banco Inter</div>
       <div class="hint" style="margin-bottom:8px">Crie e ative uma integração no Internet Banking Inter da empresa, com os escopos <code>boleto-cobranca.write</code> e <code>boleto-cobranca.read</code>. Cadastre as credenciais e o certificado dessa mesma conta e ambiente. Se houver certificados intermediários, envie a cadeia completa no arquivo do certificado. Use Sandbox para homologação. Novos boletos usam multa de 4% e juros de 2% ao mês, e não usam a configuração global. Cobranças já registradas não são alteradas. <a href="https://developers.inter.co/references/cobranca-bolepix" target="_blank" rel="noopener noreferrer">Documentação Inter</a>.</div>
       <div class="g3">
@@ -8476,6 +8548,97 @@ function interCertInfo(configurado,disponivel){
   return 'Certificado Inter salvo e disponível. Por segurança, os campos de arquivo ficam vazios ao reabrir; selecione arquivos somente para substituí-lo.';
 }
 
+let _nfservItens=[];
+const _nfservCampos=['codigo','descricao','valor_unitario','tributacao_nacional','tributacao_municipal','nbs','cnae','exigibilidade','processo_suspensao','iss_responsavel','deducoes','regra_limite_retencao','limite_minimo_retencao','ibs_cbs_cst','ibs_cbs_classificacao','iss_aliquota','pis_aliquota','cofins_aliquota','csll_aliquota','irrf_aliquota','inss_aliquota','ibs_estadual','ibs_municipal','cbs','ibpt_federal','ibpt_estadual','ibpt_municipal'];
+const _nfservFlags=['pis_retido','cofins_retido','csll_retido','irrf_retido','inss_retido','ativo'];
+function nfservSelecionar(){
+  const id=document.getElementById('nfserv-selecao').value;
+  const item=_nfservItens.find(x=>String(x.id)===id)||{};
+  for(const campo of _nfservCampos)document.getElementById('nfserv-'+campo).value=item[campo]??({exigibilidade:'exigivel',iss_responsavel:'nenhum',regra_limite_retencao:'nenhuma'}[campo]||'');
+  for(const campo of _nfservFlags)document.getElementById('nfserv-'+campo).checked=campo==='ativo'?item.ativo!==false:!!item[campo];
+}
+async function nfservRecarregar(selecionado=''){
+  const empresa=document.getElementById('eid').value,status=document.getElementById('nfserv-status');
+  document.getElementById('nfserv-salvar').disabled=true;
+  if(!empresa){status.textContent='Salve a empresa antes de cadastrar serviços.';return;}
+  status.textContent='Carregando serviços...';
+  try{
+    const lista=await api('/api/empresas/'+empresa+'/servicos-fiscais?incluir_inativos=1');
+    if(document.getElementById('eid').value!==empresa)return;
+    if(!Array.isArray(lista)){status.textContent=lista?.erro||'Não foi possível carregar os serviços.';return;}
+    _nfservItens=lista;
+    const sel=document.getElementById('nfserv-selecao');
+    sel.replaceChildren(new Option('Novo serviço',''));
+    for(const s of lista)sel.add(new Option(s.codigo+' — '+s.descricao+(s.ativo?'':' (inativo)'),String(s.id)));
+    sel.value=String(selecionado);nfservSelecionar();status.textContent='';document.getElementById('nfserv-salvar').disabled=false;
+  }catch(e){if(document.getElementById('eid').value===empresa)status.textContent='Não foi possível carregar os serviços. Verifique a conexão.';}
+}
+async function nfservSalvar(){
+  const empresa=document.getElementById('eid').value,status=document.getElementById('nfserv-status');
+  if(!empresa){status.textContent='Salve a empresa antes de cadastrar serviços.';return;}
+  const dados={};
+  for(const campo of _nfservCampos)dados[campo]=document.getElementById('nfserv-'+campo).value.trim();
+  for(const campo of _nfservFlags)dados[campo]=document.getElementById('nfserv-'+campo).checked;
+  for(const campo of ['valor_unitario','deducoes','limite_minimo_retencao','iss_aliquota','pis_aliquota','cofins_aliquota','csll_aliquota','irrf_aliquota','inss_aliquota','ibs_estadual','ibs_municipal','cbs','ibpt_federal','ibpt_estadual','ibpt_municipal'])if(!dados[campo])dados[campo]='0';
+  const id=document.getElementById('nfserv-selecao').value;
+  status.textContent='Salvando serviço...';
+  try{
+    const resp=await api('/api/empresas/'+empresa+'/servicos-fiscais'+(id?'/'+id:''),id?'PUT':'POST',dados);
+    if(document.getElementById('eid').value!==empresa)return;
+    if(!resp?.id){status.textContent=resp?.erro||'Não foi possível salvar o serviço.';return;}
+    await nfservRecarregar(resp.id);
+    status.textContent='Serviço salvo. Os parâmetros ainda não são aplicados ao faturamento.';
+  }catch(e){if(document.getElementById('eid').value===empresa)status.textContent='Não foi possível salvar o serviço. Verifique a conexão.';}
+}
+
+function nfseSerieAlterada(){
+  document.getElementById('enfse-numero').value='';
+  document.getElementById('enfse-numero-info').textContent='Série ou ambiente alterado. Salve para consultar o número correspondente.';
+}
+function nfsePreencherEmpresa(d={}){
+  const campos={im:'inscricao_municipal',ie:'inscricao_estadual',ibge:'municipio_ibge',regime:'regime_tributario',especial:'regime_especial',simples:'simples_nacional',apuracao:'apuracao_simples',cnae:'cnae_principal',ambiente:'ambiente',serie:'serie'};
+  for(const [id,campo] of Object.entries(campos))document.getElementById('enfse-'+id).value=d[campo]||({especial:'0',ambiente:'homologacao',serie:'1'}[id]||'');
+  document.getElementById('enfse-cnaes').value=(d.cnaes_secundarios||[]).join(', ');
+  document.getElementById('enfse-cultural').checked=!!d.incentivador_cultural;
+  document.getElementById('enfse-auto').checked=!!d.emissao_automatica;
+  for(const id of ['numero','cert','senha'])document.getElementById('enfse-'+id).value='';
+  document.getElementById('enfse-numero-info').textContent='Último número da série salva: '+(d.ultimo_numero||0)+'. Informe um número apenas para aumentá-lo.';
+  let cert=d.certificado_configurado?'Certificado salvo. Validade: '+(d.certificado_validade||'não informada'):'Nenhum certificado NFS-e cadastrado.';
+  if(d.certificado_validade){
+    const dias=Math.ceil((Date.parse(d.certificado_validade)-Date.now())/86400000);
+    if(dias<=0)cert+=' Certificado vencido.';
+    else if(dias<=30)cert+=` Atenção: vence em ${dias} dia(s).`;
+  }
+  document.getElementById('enfse-cert-info').textContent=cert;
+}
+async function nfseCarregarEmpresa(id){
+  const status=document.getElementById('enfse-status');
+  document.getElementById('enfse-salvar').disabled=true;
+  status.textContent='Carregando configuração fiscal...';
+  try{
+    const d=await api('/api/empresas/'+id+'/nfse');
+    if(String(document.getElementById('eid').value)!==String(id))return;
+    if(!d||d.erro){status.textContent=d?.erro||'Não foi possível carregar a configuração fiscal.';return;}
+    nfsePreencherEmpresa(d);status.textContent='';document.getElementById('enfse-salvar').disabled=false;
+  }catch(e){if(String(document.getElementById('eid').value)===String(id))status.textContent='Não foi possível carregar a configuração fiscal. Verifique a conexão.';}
+}
+async function salvarNfseEmpresa(){
+  const id=document.getElementById('eid').value, status=document.getElementById('enfse-status');
+  if(!id){status.textContent='Salve a empresa antes de configurar a NFS-e.';return;}
+  const valor=id=>document.getElementById('enfse-'+id).value.trim();
+  const dados={inscricao_municipal:valor('im'),inscricao_estadual:valor('ie'),municipio_ibge:valor('ibge'),regime_tributario:valor('regime'),regime_especial:valor('especial'),simples_nacional:valor('simples'),apuracao_simples:valor('apuracao'),cnae_principal:valor('cnae'),cnaes_secundarios:valor('cnaes').split(',').map(x=>x.trim()).filter(Boolean),ambiente:valor('ambiente'),serie:valor('serie'),ultimo_numero:valor('numero'),incentivador_cultural:document.getElementById('enfse-cultural').checked,emissao_automatica:document.getElementById('enfse-auto').checked};
+  const form=new FormData();form.append('dados',JSON.stringify(dados));
+  const cert=document.getElementById('enfse-cert').files?.[0];
+  if(cert){form.append('certificado',cert);form.append('certificado_senha',document.getElementById('enfse-senha').value);}
+  status.textContent='Salvando configuração fiscal...';
+  try{
+    const r=await apiForm('/api/empresas/'+id+'/nfse',form,'POST');
+    if(String(document.getElementById('eid').value)!==String(id))return;
+    if(!r||r.erro){status.textContent=r?.erro||'Não foi possível salvar a configuração fiscal.';return;}
+    nfsePreencherEmpresa(r);status.textContent='Configuração fiscal salva. A emissão nacional ainda não está disponível.';
+  }catch(e){status.textContent='Não foi possível salvar a configuração fiscal. Verifique a conexão.';}
+}
+
 function openModalEmp(modo,id){
   document.getElementById('eid').value='';
   ['enome','erazao','ecnpj','esite','econtato','econtato-email','econtato-tel','elogo','etel','eemail','ecep','elogr','enum-end','ebairro','ecidade','estado','ecompl','epix','ebanco','eagencia','econta','eboleto'].forEach(k=>document.getElementById(k).value='');
@@ -8490,6 +8653,7 @@ function openModalEmp(modo,id){
   document.getElementById('ecert-file').value='';
   document.getElementById('ecert-pass').value='';
   document.getElementById('ecert-info').textContent='Nenhum certificado cadastrado.';
+  if(document.getElementById('enfse-status')){nfsePreencherEmpresa();document.getElementById('enfse-salvar').disabled=true;document.getElementById('enfse-status').textContent='Salve a empresa antes de configurar a NFS-e.';_nfservItens=[];document.getElementById('nfserv-selecao').replaceChildren(new Option('Novo serviço',''));nfservSelecionar();document.getElementById('nfserv-salvar').disabled=true;document.getElementById('nfserv-status').textContent='Salve a empresa antes de cadastrar serviços.';}
   if(modo==='editar'&&id){
     const e=emps.find(x=>x.id===id); if(!e)return;
     document.getElementById('mod-emp-tit').textContent='Editar empresa';
@@ -8530,6 +8694,7 @@ function openModalEmp(modo,id){
         : (e.inter_cert_configurado?'Certificado cadastrado; complete as credenciais.':'Integração ainda não configurada.');
     }
     document.getElementById('ecert-info').textContent=certInfoHtml(e);
+    if(document.getElementById('enfse-status')){nfseCarregarEmpresa(e.id);nfservRecarregar();}
   } else {
     document.getElementById('mod-emp-tit').textContent='Nova empresa';
   }
