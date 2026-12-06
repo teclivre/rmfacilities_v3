@@ -61,3 +61,17 @@ test('save sends company configuration and only newly selected certificate', asy
   assert.equal(sent.form.values.certificado_senha, 'senha');
   assert.equal(nodes['enfse-senha'].value, '');
 });
+
+test('DPS consultation uses the saved company and describes an ambiguous 404', async () => {
+  const { ctx, nodes } = setup();
+  nodes['enfse-consulta-numero'] = { value: '42' };
+  let sent;
+  ctx.api = async (url, method, data) => {
+    sent = { url, method, numero: data.numero };
+    return { situacao: 'http_404' };
+  };
+  await ctx.consultarDpsEmpresa();
+  assert.deepEqual(sent, { url: '/api/empresas/7/nfse/consultar-dps', method: 'POST', numero: '42' });
+  assert.match(nodes['enfse-consulta-status'].textContent, /não comprova a habilitação/);
+  assert.equal(nodes['enfse-consultar'].disabled, false);
+});

@@ -121,6 +121,32 @@ class NfseCompanyConfigTests(unittest.TestCase):
             response = client.get(f"/api/empresas/{self.company_id}/nfse")
         self.assertEqual(response.status_code, 403)
 
+    def test_dps_lookup_uses_saved_company_and_requires_owner(self):
+        self.assertEqual(self.save(self.config())[1], 200)
+        with app_module.app.app_context():
+            fiscal = app_module.db.session.get(app_module.EmpresaFiscal, self.company_id)
+            cifrador = app_module._nfse_fernet()
+            fiscal.certificado_cifrado = cifrador.encrypt(b"certificado-teste")
+            fiscal.certificado_senha_cifrada = cifrador.encrypt(b"senha-teste").decode()
+            app_module.db.session.commit()
+        client = app_module.app.test_client()
+        with client.session_transaction() as session:
+            session["uid"] = 123
+        url = f"/api/empresas/{self.company_id}/nfse/consultar-dps"
+        with patch.object(app_module, "is_owner_user", return_value=False):
+            self.assertEqual(client.post(url, json={"numero": "42"}).status_code, 403)
+        with patch.object(app_module, "is_owner_user", return_value=True), \
+                patch("nfse_sefin.consultar_dps", return_value={"situacao": "encontrada", "http_status": 200}) as consulta:
+            response = client.post(url, json={"numero": "42"})
+            other_response = client.post("/api/empresas/999999999/nfse/consultar-dps", json={"numero": "42"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(other_response.status_code, 404)
+        self.assertEqual(response.get_json(), {"situacao": "encontrada", "http_status": 200})
+        consulta.assert_called_once_with(
+            "homologacao", "3549904", "39416796000101", "1", "42",
+            b"certificado-teste", "senha-teste",
+        )
+
     def test_fiscal_settings_are_separate_for_each_company(self):
         self.assertEqual(self.save(self.config(inscricao_municipal="123"))[1], 200)
         with app_module.app.app_context():

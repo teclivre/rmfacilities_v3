@@ -14228,6 +14228,36 @@ def api_empresa_nfse(id):
         return jsonify({"erro": str(ex)}), 400
 
 
+@app.route("/api/empresas/<int:id>/nfse/consultar-dps", methods=["POST"])
+@dr
+def api_empresa_nfse_consultar_dps(id):
+    from cryptography.fernet import InvalidToken
+    from nfse_sefin import SefinErro, consultar_dps
+
+    empresa = db.get_or_404(Empresa, id)
+    fiscal = db.session.get(EmpresaFiscal, id)
+    if not fiscal or not fiscal.certificado_cifrado or fiscal.certificado_senha_cifrada is None:
+        return jsonify({"erro": "Salve a configuração fiscal e o certificado A1 antes da consulta."}), 400
+    dados = request.get_json(silent=True)
+    if not isinstance(dados, dict):
+        return jsonify({"erro": "Informe o número da DPS para consulta."}), 400
+    try:
+        cifrador = _nfse_fernet()
+        certificado = cifrador.decrypt(fiscal.certificado_cifrado)
+        senha = cifrador.decrypt(fiscal.certificado_senha_cifrada.encode()).decode("utf-8")
+        resultado = consultar_dps(
+            fiscal.ambiente, fiscal.municipio_ibge, only_digits(empresa.cnpj or ""),
+            fiscal.serie, dados.get("numero"), certificado, senha,
+        )
+    except (InvalidToken, UnicodeDecodeError):
+        return jsonify({"erro": "Não foi possível ler o certificado salvo. Verifique a chave de criptografia do servidor."}), 400
+    except ValueError as ex:
+        return jsonify({"erro": str(ex)}), 400
+    except SefinErro as ex:
+        return jsonify({"erro": str(ex)}), 502
+    return jsonify(resultado)
+
+
 @app.route("/api/empresas/<int:empresa_id>/servicos-fiscais", methods=["GET", "POST"])
 @app.route("/api/empresas/<int:empresa_id>/servicos-fiscais/<int:servico_id>", methods=["GET", "PUT", "DELETE"])
 @dr

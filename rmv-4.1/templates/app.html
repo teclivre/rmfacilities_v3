@@ -5623,7 +5623,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       {% if session.get('perfil') == 'dono' %}
       <div class="sep"></div>
       <div style="font-size:12px;font-weight:700;color:var(--azul);margin-bottom:6px">NFS-e Nacional — dados fiscais da empresa</div>
-      <div class="hint">Salve a empresa antes de configurar. A emissão e consulta nacional ainda estão em desenvolvimento: ao marcar emissão automática, o boleto e envio ficam bloqueados mesmo com nota anexada até a integração estar pronta.</div>
+      <div class="hint">Salve a empresa antes de configurar. A emissão e a verificação de autorização ainda estão em desenvolvimento: ao marcar emissão automática, o boleto e envio ficam bloqueados mesmo com nota anexada até a integração estar pronta.</div>
       <div class="g3">
         <div class="f"><label>Inscrição municipal</label><input id="enfse-im" maxlength="30"></div>
         <div class="f"><label>Inscrição estadual</label><input id="enfse-ie" maxlength="30"></div>
@@ -5654,6 +5654,10 @@ document.addEventListener('DOMContentLoaded',()=>{
       <div id="enfse-status" class="hint" role="status"></div>
       <button type="button" id="enfse-salvar" class="btn b-gh b-sm" onclick="salvarNfseEmpresa()" disabled>Salvar dados fiscais</button>
       <button type="button" class="btn b-gh b-sm" onclick="if(document.getElementById('eid').value)nfseCarregarEmpresa(document.getElementById('eid').value)">Recarregar dados fiscais</button>
+      <div class="f"><label>Número de DPS para consulta na SEFIN</label><input id="enfse-consulta-numero" inputmode="numeric" maxlength="15" placeholder="Número de uma DPS da série salva"></div>
+      <div class="hint">Consulta somente leitura usando CNPJ, município, ambiente, série e certificado salvos. Não emite nota nem verifica autorização ou cancelamento.</div>
+      <button type="button" id="enfse-consultar" class="btn b-gh b-sm" onclick="consultarDpsEmpresa()">Consultar DPS na SEFIN</button>
+      <div id="enfse-consulta-status" class="hint" role="status"></div>
       <div class="sep"></div>
       <div style="font-size:12px;font-weight:700;color:var(--azul)">Catálogo fiscal de serviços</div>
       <div class="hint">Os parâmetros são cadastrados por empresa. A aplicação aos contratos e a emissão ainda estão em desenvolvimento.</div>
@@ -8639,8 +8643,29 @@ async function salvarNfseEmpresa(){
   }catch(e){status.textContent='Não foi possível salvar a configuração fiscal. Verifique a conexão.';}
 }
 
+async function consultarDpsEmpresa(){
+  const id=document.getElementById('eid').value, status=document.getElementById('enfse-consulta-status');
+  if(!id){status.textContent='Salve a empresa e os dados fiscais antes da consulta.';return;}
+  const numero=document.getElementById('enfse-consulta-numero').value.trim();
+  if(!/^[0-9]{1,15}$/.test(numero)||/^0+$/.test(numero)){status.textContent='Informe um número de DPS válido.';return;}
+  const botao=document.getElementById('enfse-consultar');
+  botao.disabled=true;status.textContent='Consultando a SEFIN com os dados fiscais salvos...';
+  try{
+    const r=await api('/api/empresas/'+id+'/nfse/consultar-dps','POST',{numero});
+    if(document.getElementById('eid').value!==id)return;
+    if(r?.situacao==='encontrada')status.textContent='A SEFIN informou que existe uma NFS-e para esta DPS. Esta consulta não verifica autorização ou cancelamento.';
+    else if(r?.situacao==='http_404')status.textContent='A SEFIN respondeu HTTP 404. A DPS pode não existir; a resposta também pode indicar endereço indisponível. Isso não comprova a habilitação para emitir.';
+    else status.textContent=r?.erro||'Não foi possível consultar a SEFIN.';
+  }catch(e){if(document.getElementById('eid').value===id)status.textContent='Não foi possível consultar a SEFIN. Verifique a conexão.';}
+  finally{botao.disabled=false;}
+}
+
 function openModalEmp(modo,id){
   document.getElementById('eid').value='';
+  if(document.getElementById('enfse-consulta-status')){
+    document.getElementById('enfse-consulta-status').textContent='';
+    document.getElementById('enfse-consulta-numero').value='';
+  }
   ['enome','erazao','ecnpj','esite','econtato','econtato-email','econtato-tel','elogo','etel','eemail','ecep','elogr','enum-end','ebairro','ecidade','estado','ecompl','epix','ebanco','eagencia','econta','eboleto'].forEach(k=>document.getElementById(k).value='');
   if(document.getElementById('einter-ambiente')){
     document.getElementById('einter-ambiente').value='sandbox';
