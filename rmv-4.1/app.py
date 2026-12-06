@@ -1691,7 +1691,7 @@ def api_cobranca_faturamento_avulso():
     return jsonify({"ok": True, "item": item.to_dict()}), 201
 
 
-def _faturamento_inter_pagador(item, cliente, emails):
+def _faturamento_inter_dados_pagador(item, cliente, emails):
     endereco_cliente = ", ".join(
         filter(
             None,
@@ -1717,6 +1717,15 @@ def _faturamento_inter_pagador(item, cliente, emails):
         "uf": (item.cliente_estado or getattr(cliente, "estado", "") or "").strip().upper(),
         "cep": only_digits(item.cliente_cep or getattr(cliente, "cep", "") or ""),
     }
+    if len(telefone) >= 10:
+        pagador["ddd"] = telefone[:2]
+        pagador["telefone"] = telefone[2:]
+    return pagador
+
+
+def _faturamento_inter_pagador(item, cliente, emails):
+    pagador = _faturamento_inter_dados_pagador(item, cliente, emails)
+    cpf_cnpj = pagador["cpfCnpj"]
     if len(cpf_cnpj) not in (11, 14):
         raise RuntimeError("Informe um CPF ou CNPJ válido para emitir o boleto.")
     if not pagador["nome"]:
@@ -1733,10 +1742,19 @@ def _faturamento_inter_pagador(item, cliente, emails):
         raise RuntimeError(
             "Preencha endereço, bairro, cidade, estado e CEP do pagador antes de emitir o boleto."
         )
-    if len(telefone) >= 10:
-        pagador["ddd"] = telefone[:2]
-        pagador["telefone"] = telefone[2:]
     return pagador
+
+
+def _faturamento_emails_inter(item, contrato):
+    emails = []
+    for valor in re.split(
+        r"[,;\n]+",
+        f"{item.cliente_email or ''},{getattr(contrato, 'emails_faturamento', '') or ''}",
+    ):
+        valor = valor.strip()
+        if valor and valor.lower() not in [email.lower() for email in emails]:
+            emails.append(valor)
+    return emails
 
 
 def _inter_config():
@@ -1969,6 +1987,58 @@ def _inter_classificar_falha(erro):
     return {"categoria": "nao_classificado"}
 
 
+def _inter_verificar_cobranca(item, cfg):
+    cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
+    contrato = db.session.get(Contrato, item.contrato_id) if item.contrato_id else None
+    medicao = db.session.get(Medicao, item.medicao_id) if item.medicao_id else None
+    pagador = _faturamento_inter_dados_pagador(
+        item, cliente, _faturamento_emails_inter(item, contrato)
+    )
+    problemas = []
+
+    def apontar(campo, motivo):
+        problemas.append({"campo": campo, "motivo": motivo})
+
+    conta = cfg.get("conta") or ""
+    if conta and not re.fullmatch(r"[1-9][0-9]*", conta):
+        apontar("conta", "Use somente números, incluindo o dígito, sem zeros à esquerda.")
+    if medicao and not str(medicao.numero or "")[:15]:
+        apontar("seuNumero", "Número da medição ausente.")
+    if not 2.5 <= _fat_valor_boleto(item) <= 99999999.99:
+        apontar("valorNominal", "O valor deve estar entre R$ 2,50 e R$ 99.999.999,99.")
+    try:
+        vencimento = date.fromisoformat(_fat_venc(item) or "")
+    except (TypeError, ValueError):
+        apontar("dataVencimento", "Data de vencimento inválida ou ausente.")
+    else:
+        agora = localnow()
+        if vencimento < agora.date():
+            apontar("dataVencimento", "A data de vencimento já passou.")
+        elif vencimento == agora.date() and (agora.hour, agora.minute) > (19, 59):
+            apontar("dataVencimento", "O prazo de emissão para vencimento hoje terminou às 19h59.")
+    if len(pagador["cpfCnpj"]) not in (11, 14):
+        apontar("pagador.cpfCnpj", "Informe CPF com 11 ou CNPJ com 14 dígitos.")
+    for campo, minimo, maximo in (
+        ("nome", 1, 100), ("endereco", 1, 100), ("bairro", 1, 60),
+        ("cidade", 1, 60), ("email", 0, 50), ("telefone", 0, 9),
+    ):
+        if not minimo <= len(pagador.get(campo, "")) <= maximo:
+            apontar(f"pagador.{campo}", f"Quantidade de caracteres fora do limite permitido ({minimo} a {maximo}).")
+    if pagador["uf"] not in {
+        "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT",
+        "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO",
+        "RR", "SC", "SP", "SE", "TO",
+    }:
+        apontar("pagador.uf", "UF inválida ou ausente.")
+    if len(pagador["cep"]) != 8:
+        apontar("pagador.cep", "O CEP deve conter 8 dígitos.")
+    return {
+        "problemas": problemas,
+        "medicao_verificada": bool(medicao),
+        "observacao": "Verificação local parcial no momento do diagnóstico; não confirma a aceitação pelo Inter.",
+    }
+
+
 def _inter_diagnostico(empresa_id, item=None):
     import ssl
     from cryptography import x509
@@ -2016,6 +2086,7 @@ def _inter_diagnostico(empresa_id, item=None):
             "id": item.id,
             "existe_cobranca_inter": bool(item.inter_codigo),
             "falha_anterior": _inter_classificar_falha(erro_anterior) if erro_anterior else None,
+            "verificacao_local": _inter_verificar_cobranca(item, cfg),
         }
     if not cfg.get("cert_arquivo"):
         relatorio["certificado"] = {"status": "nao_configurado"}
@@ -2584,14 +2655,7 @@ def api_cobranca_faturamento_enviar(id):
         }), 400
 
     contrato_fat = db.session.get(Contrato, item.contrato_id) if item.contrato_id else None
-    emails = []
-    for x in re.split(
-        r"[,;\n]+",
-        f"{item.cliente_email or ''},{getattr(contrato_fat, 'emails_faturamento', '') or ''}",
-    ):
-        x = x.strip()
-        if x and x.lower() not in [e.lower() for e in emails]:
-            emails.append(x)
+    emails = _faturamento_emails_inter(item, contrato_fat)
     if not emails and not item.cliente_telefone:
         item.status = "pendente"
         db.session.commit()

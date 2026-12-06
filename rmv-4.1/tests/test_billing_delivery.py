@@ -378,6 +378,51 @@ class BillingDeliveryTests(unittest.TestCase):
         self.assertEqual(report["autenticacao"]["motivo"], "configuracao_incompleta")
         inter.assert_not_called()
 
+    def test_inter_local_diagnostic_checks_actual_request_without_exposing_values(self):
+        item = app_module.FaturamentoEnvio(
+            id=5, cliente_id=10, contrato_id=11, medicao_id=12,
+            cliente_nome="Nome privado", cliente_cnpj="12345678000195",
+            cliente_email="", cliente_telefone="119876543210",
+            cliente_endereco="", cliente_bairro="", cliente_cidade="São Paulo",
+            cliente_estado="SP", cliente_cep="01001000",
+            data_vencimento="2026-12-05", valor=100,
+        )
+        cliente = SimpleNamespace(
+            logradouro="Rua privada", numero_end="1", complemento="", bairro="Centro",
+            cidade="", estado="", cep="",
+        )
+        contrato = SimpleNamespace(emails_faturamento=("x" * 51) + "@example.com")
+        medicao = SimpleNamespace(numero="120/2026")
+        lookup = {
+            app_module.Cliente: cliente, app_module.Contrato: contrato,
+            app_module.Medicao: medicao,
+        }
+        with (
+            patch.object(app_module.db.session, "get", side_effect=lambda model, _: lookup[model]),
+            patch.object(app_module, "localnow", return_value=datetime(2026, 12, 5, 20, 0)),
+        ):
+            result = app_module._inter_verificar_cobranca(item, {"conta": "001234-5"})
+        self.assertEqual(
+            {problem["campo"] for problem in result["problemas"]},
+            {"conta", "dataVencimento", "pagador.email", "pagador.telefone"},
+        )
+        self.assertTrue(result["medicao_verificada"])
+        serialized = json.dumps(result, ensure_ascii=False)
+        for value in ("Nome privado", "12345678000195", "Rua privada", "001234-5", "@example.com"):
+            self.assertNotIn(value, serialized)
+
+    def test_inter_local_diagnostic_accepts_future_date_and_documented_limits(self):
+        item = app_module.FaturamentoEnvio(
+            cliente_nome="Cliente", cliente_cnpj="12345678000195",
+            cliente_email="a@example.com", cliente_endereco="Rua A",
+            cliente_bairro="Centro", cliente_cidade="São Paulo", cliente_estado="SP",
+            cliente_cep="01001000", data_vencimento="2026-12-06", valor=2.5,
+        )
+        with patch.object(app_module, "localnow", return_value=datetime(2026, 12, 5, 21, 0)):
+            result = app_module._inter_verificar_cobranca(item, {"conta": "12345"})
+        self.assertEqual(result["problemas"], [])
+        self.assertFalse(result["medicao_verificada"])
+
     def test_inter_diagnostic_routes_are_owner_only(self):
         client = app_module.app.test_client()
         with client.session_transaction() as sess:
