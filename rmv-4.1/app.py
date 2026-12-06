@@ -2207,6 +2207,162 @@ def _faturamento_inter_iniciar_emissao(item):
     return bool(atualizados)
 
 
+def _faturamento_inter_agendar(item, segundos):
+    item.inter_retry_at = utcnow() + timedelta(seconds=max(0, segundos))
+    item.inter_retry_attempts = (item.inter_retry_attempts or 0) + 1
+    if has_request_context() and not item.inter_retry_base_url:
+        item.inter_retry_base_url = request.url_root
+
+
+def _faturamento_inter_claim_due():
+    with app.app_context():
+        agora = utcnow()
+        filtros = (
+            FaturamentoEnvio.inter_retry_at.isnot(None),
+            FaturamentoEnvio.inter_retry_at <= agora,
+            or_(
+                FaturamentoEnvio.inter_retry_lock_until.is_(None),
+                FaturamentoEnvio.inter_retry_lock_until <= agora,
+            ),
+            FaturamentoEnvio.status.in_(("pendente", "erro", "processando")),
+        )
+        candidato = (
+            db.session.query(FaturamentoEnvio.id, FaturamentoEnvio.inter_retry_base_url)
+            .filter(*filtros)
+            .order_by(FaturamentoEnvio.inter_retry_at, FaturamentoEnvio.id)
+            .first()
+        )
+        if not candidato:
+            db.session.rollback()
+            return None
+        atualizado = (
+            db.session.query(FaturamentoEnvio)
+            .filter(FaturamentoEnvio.id == candidato.id, *filtros)
+            .update(
+                {FaturamentoEnvio.inter_retry_lock_until: agora + timedelta(minutes=5)},
+                synchronize_session=False,
+            )
+        )
+        db.session.commit()
+        return (candidato.id, candidato.inter_retry_base_url or "") if atualizado else None
+
+
+def _faturamento_inter_worker_request(item_id, base_url):
+    caminho = f"/api/cobranca/faturamento/{item_id}/enviar"
+    with app.test_request_context(caminho, method="POST", json={}, base_url=base_url or "http://localhost/"):
+        request.environ["faturamento_inter_background_worker"] = True
+        return api_cobranca_faturamento_enviar.__wrapped__(item_id)
+
+
+def _faturamento_inter_processar_job(item_id, base_url):
+    with app.app_context():
+        item = db.session.get(FaturamentoEnvio, item_id)
+        if item and item.inter_retry_enviando:
+            item.status = "erro"
+            item.inter_erro = (
+                "O servidor reiniciou durante o envio do e-mail. Confira se a mensagem foi entregue "
+                "antes de solicitar novo envio."
+            )
+            item.inter_retry_at = None
+            item.inter_retry_lock_until = None
+            item.inter_retry_base_url = ""
+            item.inter_retry_enviando = False
+            db.session.commit()
+            db.session.remove()
+            app.logger.warning(
+                "[faturamento-inter-worker] faturamento=%s resultado_email_incerto",
+                item_id,
+            )
+            return
+        db.session.remove()
+
+    resposta, status = _faturamento_inter_worker_request(item_id, base_url)
+    dados = resposta.get_json(silent=True) or {}
+    if status == 202 and dados.get("boleto_pronto"):
+        resposta, status = _faturamento_inter_worker_request(item_id, base_url)
+        dados = resposta.get_json(silent=True) or {}
+
+    with app.app_context():
+        item = db.session.get(FaturamentoEnvio, item_id)
+        if item:
+            item.inter_retry_lock_until = None
+            codigo_falha = _inter_classificar_falha(
+                RuntimeError(item.inter_erro or (dados.get("erro") or ""))
+            ).get("codigo_http")
+            texto_falha = (item.inter_erro or dados.get("erro") or "").casefold()
+            erro_transitorio_pdf = (
+                status >= 500
+                and item.inter_status == "EM_PROCESSAMENTO"
+                and (
+                    codigo_falha in (500, 502, 503, 504)
+                    or any(palavra in texto_falha for palavra in (
+                        "timeout", "timed out", "tempo esgotado",
+                        "connection reset", "falha de conexão",
+                    ))
+                )
+            )
+            if erro_transitorio_pdf:
+                item.status = "pendente"
+                atraso = min(300, 15 * (2 ** min(item.inter_retry_attempts or 0, 4)))
+                _faturamento_inter_agendar(item, atraso)
+            elif status != 202 or not dados.get("processando_inter"):
+                item.inter_retry_at = None
+                item.inter_retry_base_url = ""
+            elif not item.inter_retry_at or item.inter_retry_at <= utcnow():
+                atraso = 60 if "429" in (dados.get("mensagem") or "") else 15
+                _faturamento_inter_agendar(item, atraso)
+            db.session.commit()
+        else:
+            db.session.rollback()
+        db.session.remove()
+    if status >= 400:
+        app.logger.warning(
+            "[faturamento-inter-worker] faturamento=%s status_http=%s",
+            item_id, status,
+        )
+
+
+def _faturamento_inter_retry_loop():
+    while True:
+        try:
+            job = _faturamento_inter_claim_due()
+            if job:
+                try:
+                    _faturamento_inter_processar_job(*job)
+                except Exception as ex:
+                    app.logger.error(
+                        "[faturamento-inter-worker] faturamento=%s falha=%s",
+                        job[0], type(ex).__name__,
+                    )
+                    with app.app_context():
+                        item = db.session.get(FaturamentoEnvio, job[0])
+                        if item:
+                            item.inter_retry_lock_until = None
+                            item.inter_retry_at = None
+                            item.inter_retry_base_url = ""
+                            item.status = "erro"
+                            item.inter_erro = (
+                                "O envio automático foi interrompido. Confira se a mensagem foi entregue "
+                                "antes de solicitar novo envio."
+                                if item.inter_retry_enviando else
+                                "O processamento automático foi interrompido. Verifique os logs do servidor."
+                            )
+                            item.inter_retry_enviando = False
+                            db.session.commit()
+                        else:
+                            db.session.rollback()
+                        db.session.remove()
+            else:
+                time.sleep(2)
+        except Exception as ex:
+            app.logger.error("[faturamento-inter-worker] ciclo falhou: %s", type(ex).__name__)
+            try:
+                db.session.remove()
+            except Exception:
+                pass
+            time.sleep(2)
+
+
 def _inter_verificar_cobranca(item, cfg):
     cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
     contrato = db.session.get(Contrato, item.contrato_id) if item.contrato_id else None
@@ -2809,9 +2965,24 @@ def api_cobranca_faturamento_enviar(id):
     import tempfile
 
     item = db.get_or_404(FaturamentoEnvio, id)
-    d = request.json or {}
     if item.status == "enviado":
         return jsonify({"erro": "Cancele o faturamento enviado antes de alterá-lo ou enviá-lo novamente."}), 409
+    executado_pelo_worker = bool(request.environ.get("faturamento_inter_background_worker"))
+    if not executado_pelo_worker and (
+        item.status == "processando"
+        or item.inter_retry_at is not None
+        or (
+            item.inter_retry_lock_until is not None
+            and item.inter_retry_lock_until > utcnow()
+        )
+    ):
+        return jsonify({
+            "processando_inter": True,
+            "envio_automatico": True,
+            "mensagem": "O processamento foi agendado no servidor. O boleto e o faturamento serão enviados automaticamente; não é necessário manter esta tela aberta.",
+            "item": item.to_dict(),
+        }), 202
+    d = request.json or {}
     try:
         if d.get("valor") is not None:
             item.valor = max(0, float(d.get("valor") or 0))
@@ -2893,6 +3064,19 @@ def api_cobranca_faturamento_enviar(id):
             }
         ), 400
 
+    if not executado_pelo_worker:
+        item.status = "pendente"
+        item.inter_retry_enviando = False
+        _faturamento_inter_agendar(item, 0)
+        db.session.commit()
+        return jsonify({
+            "processando_inter": True,
+            "envio_automatico": True,
+            "mensagem": "O faturamento foi agendado. O servidor processará o boleto e enviará os documentos automaticamente; você pode fechar esta tela.",
+            "medicao_id": medicao.id, "medicao_numero": medicao.numero,
+            "item": item.to_dict(),
+        }), 202
+
     boleto_path = (
         os.path.join(UPLOAD_ROOT, item.boleto_caminho)
         if item.boleto_caminho
@@ -2966,10 +3150,12 @@ def api_cobranca_faturamento_enviar(id):
                 item.canal = "inter"
                 item.inter_erro = ""
                 item.status = "pendente"
+                _faturamento_inter_agendar(item, 15)
                 db.session.commit()
                 return jsonify({
                     "processando_inter": True,
-                    "mensagem": "Cobrança registrada no Inter. Aguarde o processamento e envie o faturamento novamente.",
+                    "envio_automatico": True,
+                    "mensagem": "Cobrança registrada no Inter. O servidor continuará tentando baixar o PDF e enviará o faturamento automaticamente.",
                     "medicao_id": medicao.id, "medicao_numero": medicao.numero,
                     "item": item.to_dict(),
                 }), 202
@@ -2995,10 +3181,13 @@ def api_cobranca_faturamento_enviar(id):
             item.inter_status = "BOLETO_GERADO"
             item.inter_erro = ""
             item.status = "pendente"
+            _faturamento_inter_agendar(item, 0)
             db.session.commit()
             return jsonify({
                 "boleto_pronto": True,
-                "mensagem": "Boleto recuperado. Preparando o envio do faturamento.",
+                "processando_inter": True,
+                "envio_automatico": True,
+                "mensagem": "Boleto recuperado. O servidor enviará o faturamento automaticamente.",
                 "medicao_id": medicao.id, "medicao_numero": medicao.numero,
                 "item": item.to_dict(),
             }), 202
@@ -3006,18 +3195,22 @@ def api_cobranca_faturamento_enviar(id):
             item.inter_status = "EM_PROCESSAMENTO"
             item.inter_erro = ""
             item.status = "pendente"
+            _faturamento_inter_agendar(item, 15)
             db.session.commit()
             return jsonify({
-                "processando_inter": True, "mensagem": str(ex),
+                "processando_inter": True, "envio_automatico": True,
+                "mensagem": "O PDF ainda está sendo processado. O servidor tentará novamente e enviará o faturamento automaticamente.",
                 "medicao_id": medicao.id, "medicao_numero": medicao.numero,
                 "item": item.to_dict(),
             }), 202
         except InterPdfLimiteExcedido as ex:
             item.inter_erro = str(ex)
             item.status = "pendente"
+            _faturamento_inter_agendar(item, 60)
             db.session.commit()
             return jsonify({
-                "processando_inter": True, "mensagem": str(ex),
+                "processando_inter": True, "envio_automatico": True,
+                "mensagem": "O Inter limitou temporariamente as consultas. O servidor aguardará um minuto e tentará novamente.",
                 "medicao_id": medicao.id, "medicao_numero": medicao.numero,
                 "item": item.to_dict(),
             }), 202
@@ -3074,6 +3267,8 @@ def api_cobranca_faturamento_enviar(id):
         corpo, corpo_html = _faturamento_email_corpos(
             item, medicao, valor_boleto, lista_docs, _fat_docs_link(item)
         )
+        item.inter_retry_enviando = True
+        db.session.commit()
         enviado_email = False
         enviado_whatsapp = 0
         if emails:
@@ -3143,6 +3338,10 @@ def api_cobranca_faturamento_enviar(id):
 
     item.status = "enviado" if enviado else "erro"
     item.data_envio = utcnow() if enviado else None
+    item.inter_retry_at = None
+    item.inter_retry_lock_until = None
+    item.inter_retry_base_url = ""
+    item.inter_retry_enviando = False
     db.session.commit()
     audit_event(
         "faturamento_enviado",
@@ -3212,6 +3411,10 @@ def _faturamento_cancelar_boleto_inter(item, motivo):
     )
     item.inter_status = "CANCELADO"
     item.inter_erro = ""
+    item.inter_retry_at = None
+    item.inter_retry_lock_until = None
+    item.inter_retry_base_url = ""
+    item.inter_retry_enviando = False
     if os.path.basename(item.boleto_caminho or "").startswith(f"boleto_inter_{item.id}_"):
         item.boleto_caminho = ""
     return resposta
@@ -3231,6 +3434,9 @@ def _faturamento_retornar_pendente(item):
     item.status = "pendente"
     item.data_envio = None
     item.documentos_versao = secrets.token_urlsafe(24)
+    item.inter_retry_at = None
+    item.inter_retry_lock_until = None
+    item.inter_retry_base_url = ""
     db.session.commit()
     audit_event("faturamento_retornado_pendente", "usuario", session.get("uid"), "faturamento_envio", item.id, True, {"status_anterior": status_anterior, "data_envio_anterior": data_envio, "inter_codigo": item.inter_codigo if cancelado else None})
     return jsonify({"ok": True, "retornado_pendente": True})
@@ -3723,6 +3929,8 @@ def api_cobranca_cnab400_remessa():
 @lr
 def api_cobranca_faturamento_cancelar(id):
     item = db.get_or_404(FaturamentoEnvio, id)
+    if item.inter_retry_lock_until and item.inter_retry_lock_until > utcnow():
+        return jsonify({"erro": "O envio automático está sendo processado no servidor. Aguarde antes de cancelar."}), 409
     if item.status == "processando":
         return jsonify({"erro": "Aguarde a conclusão do envio antes de cancelar o faturamento."}), 409
     if item.status == "enviado":
@@ -5268,6 +5476,11 @@ class FaturamentoEnvio(db.Model):
     inter_origem = db.Column(db.String(20), default="")
     inter_status = db.Column(db.String(40), default="")
     inter_erro = db.Column(db.Text, default="")
+    inter_retry_at = db.Column(db.DateTime)
+    inter_retry_lock_until = db.Column(db.DateTime)
+    inter_retry_attempts = db.Column(db.Integer, nullable=False, default=0)
+    inter_retry_base_url = db.Column(db.String(500), default="")
+    inter_retry_enviando = db.Column(db.Boolean, nullable=False, default=False)
     nf_numero = db.Column(db.String(40), default="")
     nf_serie = db.Column(db.String(20), default="")
     nf_data_emissao = db.Column(db.String(10), default="")
@@ -5283,6 +5496,14 @@ class FaturamentoEnvio(db.Model):
     def to_dict(self):
         d = {c.name: getattr(self, c.name) for c in self.__table__.columns}
         d.pop("documentos_versao", None)
+        for campo in (
+            "inter_retry_at", "inter_retry_lock_until", "inter_retry_attempts",
+            "inter_retry_base_url", "inter_retry_enviando",
+        ):
+            d.pop(campo, None)
+        d["envio_automatico_pendente"] = bool(
+            self.inter_retry_at or self.inter_retry_lock_until
+        )
         d["data_envio"] = self.data_envio.strftime("%d/%m/%Y %H:%M") if self.data_envio else ""
         d["criado_em"] = self.criado_em.strftime("%d/%m/%Y %H:%M") if self.criado_em else ""
         d["data_vencimento"] = self.data_vencimento or self.data_prevista
@@ -43078,6 +43299,11 @@ with app.app_context(), _StartupSchemaLock():
             'data_vencimento VARCHAR(10) DEFAULT ""',
             'documentos_versao VARCHAR(80) DEFAULT ""',
             'inter_origem VARCHAR(20) DEFAULT ""',
+            "inter_retry_at DATETIME",
+            "inter_retry_lock_until DATETIME",
+            "inter_retry_attempts INTEGER NOT NULL DEFAULT 0",
+            'inter_retry_base_url VARCHAR(500) DEFAULT ""',
+            "inter_retry_enviando BOOLEAN NOT NULL DEFAULT 0",
         ],
     )
     ensure_cols(
@@ -44014,4 +44240,13 @@ def _sse_cleanup_loop():
 
 
 threading.Thread(target=_sse_cleanup_loop, daemon=True, name="sse-cleanup").start()
+
+if os.environ.get("FATURAMENTO_INTER_WORKER_ENABLED", "1").strip().lower() not in {
+    "0", "false", "no",
+}:
+    threading.Thread(
+        target=_faturamento_inter_retry_loop,
+        daemon=True,
+        name="faturamento-inter-retry",
+    ).start()
 # ============================================================

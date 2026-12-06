@@ -1082,6 +1082,264 @@ class BillingDeliveryTests(unittest.TestCase):
             self.assertEqual(item.inter_status, "EMISSAO_DESCONHECIDA")
             self.assertFalse(app_module._faturamento_inter_iniciar_emissao(item))
 
+    def test_inter_retry_queue_is_durable_and_claimed_once(self):
+        now = app_module.utcnow()
+        with app_module.app.app_context():
+            item = app_module.FaturamentoEnvio(
+                status="pendente", inter_codigo="worker-test",
+                inter_status="EM_PROCESSAMENTO", inter_retry_at=now,
+                inter_retry_base_url="https://portal.example/",
+            )
+            app_module.db.session.add(item)
+            app_module.db.session.commit()
+            item_id = item.id
+        try:
+            with patch.object(app_module, "utcnow", return_value=now + timedelta(seconds=1)):
+                self.assertEqual(
+                    app_module._faturamento_inter_claim_due(),
+                    (item_id, "https://portal.example/"),
+                )
+                self.assertIsNone(app_module._faturamento_inter_claim_due())
+            with app_module.app.app_context():
+                saved = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                self.assertGreater(saved.inter_retry_lock_until, now)
+                self.assertIsNotNone(saved.inter_retry_at)
+        finally:
+            with app_module.app.app_context():
+                saved = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                if saved:
+                    app_module.db.session.delete(saved)
+                    app_module.db.session.commit()
+
+    def test_inter_retry_route_does_not_duplicate_a_queued_request(self):
+        queued = SimpleNamespace(
+            id=123, status="pendente",
+            inter_retry_at=app_module.utcnow() + timedelta(seconds=15),
+            inter_retry_lock_until=None,
+            to_dict=lambda: {"id": 123, "status": "pendente"},
+        )
+        with (
+            app_module.app.test_request_context(
+                "/api/cobranca/faturamento/123/enviar", method="POST", json={},
+            ),
+            patch.object(app_module.db, "get_or_404", return_value=queued),
+            patch.object(app_module, "_inter_request") as inter,
+        ):
+            response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(123)
+        self.assertEqual(status, 202)
+        self.assertTrue(response.get_json()["envio_automatico"])
+        inter.assert_not_called()
+
+    def test_worker_emits_downloads_and_emails_after_browser_request_finishes(self):
+        with app_module.app.app_context():
+            medicao = app_module.Medicao(
+                numero="999/2026", cliente_cnpj="12345678000195",
+                dt_vencimento="2026-12-10", desconto=0,
+                servicos=json.dumps([{"desc": "Revisado", "vtot": 100}]),
+            )
+            app_module.db.session.add(medicao)
+            app_module.db.session.flush()
+            item = app_module.FaturamentoEnvio(
+                medicao_id=medicao.id, cliente_nome="Cliente",
+                cliente_cnpj="12345678000195", cliente_email="teste@example.com",
+                competencia="2026-12", data_prevista="2026-12-10",
+                valor=100, desconto=0, status="pendente",
+            )
+            app_module.db.session.add(item)
+            app_module.db.session.commit()
+            item_id, medicao_id = item.id, medicao.id
+
+        calls = []
+
+        def fake_inter(method, path, *args, **kwargs):
+            calls.append((method, path))
+            if method == "POST":
+                kwargs["antes_operacao"]()
+                return {"codigoSolicitacao": "codigo-worker"}
+            if path.endswith("/pdf"):
+                return {"pdf": base64.b64encode(b"%PDF-boleto").decode()}
+            return {"cobranca": {"situacao": "A_RECEBER"}}
+
+        try:
+            with (
+                tempfile.TemporaryDirectory() as root,
+                patch.object(app_module, "UPLOAD_ROOT", root),
+                patch.object(app_module, "_inter_config_for_empresa", return_value={
+                    "client_id": "id", "client_secret": "secret", "cert_arquivo": "cert", "conta": "123",
+                }),
+                patch.object(app_module, "_faturamento_inter_pagador", return_value={}),
+                patch.object(app_module, "_inter_request", side_effect=fake_inter),
+                patch.object(app_module, "_build_pdf", side_effect=lambda *a, **k: app_module.app.response_class(b"%PDF-medicao")),
+                patch.object(app_module, "smtp_send_text", return_value=None) as smtp,
+                patch.object(app_module, "audit_event"),
+            ):
+                with app_module.app.test_request_context(
+                    f"/api/cobranca/faturamento/{item_id}/enviar",
+                    base_url="https://portal.example/", method="POST", json={},
+                ):
+                    response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(item_id)
+                    self.assertEqual(status, 202)
+                    self.assertTrue(response.get_json()["envio_automatico"])
+                self.assertEqual(calls, [])
+                smtp.assert_not_called()
+
+                job = app_module._faturamento_inter_claim_due()
+                self.assertEqual(job, (item_id, "https://portal.example/"))
+                app_module._faturamento_inter_processar_job(*job)
+                self.assertEqual(len(calls), 1)
+                smtp.assert_not_called()
+                with app_module.app.app_context():
+                    queued = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                    self.assertEqual(queued.inter_codigo, "codigo-worker")
+                    queued.inter_retry_at = app_module.utcnow()
+                    app_module.db.session.commit()
+                job = app_module._faturamento_inter_claim_due()
+                app_module._faturamento_inter_processar_job(*job)
+                smtp.assert_called_once()
+                with app_module.app.app_context():
+                    completed = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                    self.assertEqual(completed.status, "enviado")
+                    self.assertIsNone(completed.inter_retry_at)
+                    self.assertFalse(completed.inter_retry_enviando)
+                self.assertEqual([method for method, _ in calls], ["POST", "GET", "GET"])
+        finally:
+            with app_module.app.app_context():
+                item = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                if item:
+                    app_module.db.session.delete(item)
+                medicao = app_module.db.session.get(app_module.Medicao, medicao_id)
+                if medicao:
+                    app_module.db.session.delete(medicao)
+                app_module.db.session.commit()
+
+    def test_inter_worker_sends_after_pdf_is_ready_without_browser_request(self):
+        with app_module.app.app_context():
+            item = app_module.FaturamentoEnvio(
+                status="pendente", inter_codigo="worker-test",
+                inter_status="BOLETO_GERADO", inter_retry_at=app_module.utcnow(),
+                inter_retry_lock_until=app_module.utcnow() + timedelta(minutes=5),
+                inter_retry_base_url="https://portal.example/",
+            )
+            app_module.db.session.add(item)
+            app_module.db.session.commit()
+            item_id = item.id
+            pdf_ready = app_module.app.response_class(
+                json.dumps({"boleto_pronto": True}), status=202, mimetype="application/json",
+            )
+            email_sent = app_module.app.response_class(
+                json.dumps({"ok": True}), status=200, mimetype="application/json",
+            )
+        try:
+            with patch.object(
+                app_module, "_faturamento_inter_worker_request",
+                side_effect=[(pdf_ready, 202), (email_sent, 200)],
+            ) as worker_request:
+                app_module._faturamento_inter_processar_job(item_id, "https://portal.example/")
+            self.assertEqual(worker_request.call_count, 2)
+            with app_module.app.app_context():
+                saved = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                self.assertIsNone(saved.inter_retry_at)
+                self.assertIsNone(saved.inter_retry_lock_until)
+                self.assertEqual(saved.inter_retry_base_url, "")
+        finally:
+            with app_module.app.app_context():
+                saved = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                if saved:
+                    app_module.db.session.delete(saved)
+                    app_module.db.session.commit()
+
+    def test_inter_worker_retries_transient_pdf_gateway_errors_but_not_email_failures(self):
+        created = []
+        with app_module.app.app_context():
+            for inter_status in ("EM_PROCESSAMENTO", "BOLETO_GERADO"):
+                item = app_module.FaturamentoEnvio(
+                    status="pendente", inter_codigo=f"worker-{inter_status}",
+                    inter_status=inter_status, inter_retry_at=app_module.utcnow(),
+                    inter_retry_lock_until=app_module.utcnow() + timedelta(minutes=5),
+                    inter_retry_base_url="https://portal.example/",
+                )
+                app_module.db.session.add(item)
+                created.append(item)
+            app_module.db.session.commit()
+            ids = [item.id for item in created]
+
+        def transient_failure(item_id, _base_url):
+            with app_module.app.app_context():
+                item = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                item.status = "erro"
+                item.inter_erro = "Banco Inter retornou HTTP 503."
+                app_module.db.session.commit()
+            response = app_module.app.response_class(
+                json.dumps({"erro": "Falha temporária"}), status=502, mimetype="application/json",
+            )
+            return response, 502
+
+        def email_failure(item_id, _base_url):
+            with app_module.app.app_context():
+                item = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                item.status = "erro"
+                item.inter_erro = "Falha SMTP."
+                app_module.db.session.commit()
+            response = app_module.app.response_class(
+                json.dumps({"erro": "Falha SMTP"}), status=502, mimetype="application/json",
+            )
+            return response, 502
+
+        try:
+            with patch.object(
+                app_module, "_faturamento_inter_worker_request",
+                side_effect=lambda item_id, base_url: (
+                    transient_failure(item_id, base_url)
+                    if item_id == ids[0] else email_failure(item_id, base_url)
+                ),
+            ):
+                app_module._faturamento_inter_processar_job(ids[0], "https://portal.example/")
+                app_module._faturamento_inter_processar_job(ids[1], "https://portal.example/")
+            with app_module.app.app_context():
+                retry_pdf = app_module.db.session.get(app_module.FaturamentoEnvio, ids[0])
+                retry_email = app_module.db.session.get(app_module.FaturamentoEnvio, ids[1])
+                self.assertIsNotNone(retry_pdf.inter_retry_at)
+                self.assertEqual(retry_pdf.status, "pendente")
+                self.assertIsNone(retry_pdf.inter_retry_lock_until)
+                self.assertIsNone(retry_email.inter_retry_at)
+                self.assertIsNone(retry_email.inter_retry_lock_until)
+        finally:
+            with app_module.app.app_context():
+                for item_id in ids:
+                    saved = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                    if saved:
+                        app_module.db.session.delete(saved)
+                app_module.db.session.commit()
+
+    def test_inter_worker_does_not_repeat_an_email_with_uncertain_delivery(self):
+        with app_module.app.app_context():
+            item = app_module.FaturamentoEnvio(
+                status="processando", inter_codigo="worker-uncertain",
+                inter_status="BOLETO_GERADO", inter_retry_at=app_module.utcnow(),
+                inter_retry_lock_until=app_module.utcnow() + timedelta(minutes=5),
+                inter_retry_enviando=True,
+                inter_retry_base_url="https://portal.example/",
+            )
+            app_module.db.session.add(item)
+            app_module.db.session.commit()
+            item_id = item.id
+        try:
+            with patch.object(app_module, "_faturamento_inter_worker_request") as worker_request:
+                app_module._faturamento_inter_processar_job(item_id, "https://portal.example/")
+            worker_request.assert_not_called()
+            with app_module.app.app_context():
+                saved = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                self.assertEqual(saved.status, "erro")
+                self.assertIn("Confira se a mensagem foi entregue", saved.inter_erro)
+                self.assertIsNone(saved.inter_retry_at)
+                self.assertIsNone(saved.inter_retry_lock_until)
+        finally:
+            with app_module.app.app_context():
+                saved = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                if saved:
+                    app_module.db.session.delete(saved)
+                    app_module.db.session.commit()
+
     def test_inter_timeout_does_not_repeat_uncertain_emission(self):
         with tempfile.TemporaryDirectory() as root, app_module.app.test_request_context(json={}):
             item = app_module.FaturamentoEnvio(
@@ -1113,6 +1371,7 @@ class BillingDeliveryTests(unittest.TestCase):
                 patch.object(app_module, "_inter_request", side_effect=timeout_depois_de_iniciar) as inter,
                 patch.object(app_module, "smtp_send_text") as smtp,
             ):
+                app_module.request.environ["faturamento_inter_background_worker"] = True
                 _, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(item.id)
                 self.assertEqual(status, 502)
                 self.assertEqual(item.inter_status, "EMISSAO_DESCONHECIDA")
@@ -1149,6 +1408,7 @@ class BillingDeliveryTests(unittest.TestCase):
             ]),
             patch.object(app_module, "smtp_send_text") as smtp,
         ):
+            app_module.request.environ["faturamento_inter_background_worker"] = True
             response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
             self.assertEqual(status, 502)
             self.assertIn("não retornou o PDF", response.get_json()["erro"])
@@ -1177,7 +1437,7 @@ class BillingDeliveryTests(unittest.TestCase):
                 ready, {"pdf": base64.b64encode(b"%PDF-boleto").decode()}]
         with (
             tempfile.TemporaryDirectory() as root,
-            app_module.app.test_request_context(json={}),
+            app_module.app.test_request_context(json={}) as request_ctx,
             patch.object(app_module, "UPLOAD_ROOT", root),
             patch.object(app_module.db, "get_or_404", return_value=item),
             patch.object(app_module.db.session, "get", side_effect=lambda model, _: medicao if model is app_module.Medicao else app_module.Empresa(id=7, nome="Empresa")),
@@ -1191,9 +1451,16 @@ class BillingDeliveryTests(unittest.TestCase):
         ):
             response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
             self.assertEqual(status, 202)
-            self.assertIn("HTTP 429", response.get_json()["mensagem"])
+            self.assertTrue(response.get_json()["envio_automatico"])
+            inter.assert_not_called()
+            smtp.assert_not_called()
+            request_ctx.request.environ["faturamento_inter_background_worker"] = True
+            response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+            self.assertEqual(status, 202)
+            self.assertIn("um minuto", response.get_json()["mensagem"])
             self.assertEqual(item.inter_codigo, "codigo-1")
             smtp.assert_not_called()
+            request_ctx.request.environ["faturamento_inter_background_worker"] = True
             response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
             self.assertEqual(status, 202)
             self.assertTrue(response.get_json()["processando_inter"])
@@ -1254,7 +1521,7 @@ class BillingDeliveryTests(unittest.TestCase):
                             attachments.append(file.read())
 
                 with (
-                    app_module.app.test_request_context(json={}),
+                    app_module.app.test_request_context(json={}) as request_ctx,
                     patch.object(app_module, "UPLOAD_ROOT", root),
                     patch.object(app_module.db, "get_or_404", return_value=item),
                     patch.object(app_module.db.session, "get", side_effect=lambda model, _: medicao if model is app_module.Medicao else app_module.Empresa(id=7, nome="Empresa")),
@@ -1266,6 +1533,12 @@ class BillingDeliveryTests(unittest.TestCase):
                     patch.object(app_module, "smtp_send_text", side_effect=capture_email) as smtp,
                     patch.object(app_module, "audit_event"),
                 ):
+                    response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
+                    self.assertEqual(status, 202)
+                    self.assertTrue(response.get_json()["envio_automatico"])
+                    inter.assert_not_called()
+                    smtp.assert_not_called()
+                    request_ctx.request.environ["faturamento_inter_background_worker"] = True
                     response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
                     if automatic:
                         self.assertEqual(status, 202)
@@ -1318,6 +1591,7 @@ class BillingDeliveryTests(unittest.TestCase):
                 patch.object(app_module, "smtp_send_text", side_effect=lambda *a, **k: names.extend(x["name"] for x in k["anexos"])),
                 patch.object(app_module, "audit_event"),
             ):
+                app_module.request.environ["faturamento_inter_background_worker"] = True
                 response, status = app_module.api_cobranca_faturamento_enviar.__wrapped__(1)
         self.assertEqual(status, 200)
         self.assertEqual(len(names), 1)

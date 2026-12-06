@@ -146,11 +146,11 @@ test('billing and detail errors are visible', () => {
   assert.equal(nodes['fat-detalhe-status-acoes'].className, 'st er');
 });
 
-test('a pending Inter PDF is not reported as a sent invoice', async () => {
+test('a pending Inter PDF is reported as queued and not reported as sent', async () => {
   const { ctx } = setup();
   const messages = [];
   ctx.confirm = () => true;
-  ctx.api = async () => ({ processando_inter: true, mensagem: 'PDF em processamento' });
+  ctx.api = async () => ({ processando_inter: true, envio_automatico: true, mensagem: 'Envio automático agendado' });
   ctx.captureStatus = (text, ok) => messages.push([text, ok]);
   vm.runInContext(`
     _fatKanbanItens=[{id:1,cliente_nome:'Cliente',status:'pendente'}];
@@ -158,24 +158,17 @@ test('a pending Inter PDF is not reported as a sent invoice', async () => {
     fatEnvioCarregar=async()=>{};
   `, ctx);
   await ctx.fatKanbanMover(1, 'enviar');
-  assert.equal(messages.at(-1)[0], 'PDF em processamento');
+  assert.equal(messages.at(-1)[0], 'Envio automático agendado');
   assert.notEqual(messages.at(-1)[1], true);
 });
 
-test('billing continues once after the PDF is saved, but never retries errors or pending results', async () => {
+test('billing request is submitted once because retries run on the server', async () => {
   const { ctx } = setup();
-  for (const [first, expectedCalls] of [
-    [{ boleto_pronto: true }, 2],
-    [{ processando_inter: true }, 1],
-    [{ erro: 'Erro HTTP 502' }, 1],
-  ]) {
-    let calls = 0;
-    ctx.api = async () => (++calls === 1 ? first : { enviado: true });
-    const result = await ctx.fatEnviarProcesso(1, {});
-    assert.equal(calls, expectedCalls);
-    if (expectedCalls === 2) assert.equal(result.enviado, true);
-    else assert.equal(result, first);
-  }
+  let calls = 0;
+  ctx.api = async () => { calls++; return { processando_inter: true, envio_automatico: true }; };
+  const result = await ctx.fatEnviarProcesso(1, {});
+  assert.equal(calls, 1);
+  assert.equal(result.envio_automatico, true);
 });
 
 test('API helpers never expose gateway HTML or invalid JSON', async () => {

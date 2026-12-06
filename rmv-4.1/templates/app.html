@@ -626,8 +626,7 @@ async function fatKanbanMover(id,etapa){
 }
 async function fatEnviarProcesso(id,dados){
   const url='/api/cobranca/faturamento/'+id+'/enviar';
-  const resultado=await api(url,'POST',dados);
-  return resultado?.boleto_pronto ? await api(url,'POST',dados) : resultado;
+  return await api(url,'POST',dados);
 }
 async function fatEnvioEditarContrato(clienteId,contratoId){
   if(!todos.length)todos=await api('/api/clientes');
@@ -794,12 +793,14 @@ async function fatDetalheCarregar(id){
   nfDownload.href=`/api/cobranca/faturamento/${_fatDetalheId}/nf/download`;
   nfDownload.style.display=i.nf_anexada?'inline-flex':'none';
   const boletoInfo=document.getElementById('fat-det-boleto-info');
-  boletoInfo.textContent=i.boleto_anexado
+  boletoInfo.textContent=i.envio_automatico_pendente
+    ? 'Envio automático em andamento no servidor. Você pode fechar esta tela.'
+    : i.boleto_anexado
     ? (i.inter_codigo?`Boleto disponível — Banco Inter (${i.inter_codigo}).`:'Boleto PDF anexado.')
     : (i.inter_erro
       ? `Não foi possível gerar pelo Banco Inter: ${i.inter_erro} Anexe o boleto PDF para continuar.`
       : (i.inter_codigo&&i.inter_status==='EM_PROCESSAMENTO'
-        ? 'Cobrança registrada no Inter; o PDF ainda está em processamento. Aguarde e envie o faturamento novamente.'
+        ? 'Cobrança registrada no Inter. Clique em enviar para iniciar o processamento automático.'
         : 'Nenhum boleto anexado. Se o Banco Inter estiver configurado, o sistema tentará gerar o boleto ao enviar.'));
   const boletoDownload=document.getElementById('fat-det-boleto-baixar');
   boletoDownload.href=`/api/cobranca/faturamento/${_fatDetalheId}/boleto/download`;
