@@ -38,6 +38,48 @@ function setup() {
   return { ctx, nodes, card, events, timers, alerts };
 }
 
+test('fiscal discounts require saved billing and submit the loaded version', async () => {
+  const { ctx, nodes, alerts } = setup();
+  const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
+  const script = html.slice(html.indexOf('let _fatDetalheId='), html.indexOf('async function fatDetalheAnexar('));
+  vm.runInContext(script, ctx);
+  const createElement = () => ({
+    style: {}, children: [], value: '', textContent: '',
+    appendChild(child) { this.children.push(child); },
+  });
+  Object.assign(nodes, {
+    'fat-rateio-lista': createElement(),
+    'fat-rateio-salvar': {},
+    'fat-rateio-aviso': {},
+    'fat-detalhe-status': {},
+    'fat-detalhe-status-acoes': {},
+  });
+  ctx.document.createElement = createElement;
+  ctx.confirm = () => true;
+  let submitted;
+  ctx.api = async (url, method, data) => {
+    if (method) { submitted = data; return { ok: true }; }
+    return { versao: 'versao-1', salvo: false, itens: [
+      { id: 7, codigo: 'L', descricao: 'Limpeza', valor: '100.00', desconto: '0.00' },
+    ] };
+  };
+  vm.runInContext("_fatDetalheId=42; _fatDetalheSeq=1; _fatDetalheSnapshot='{}'; fatDetalheDados=()=>({}); fatDetalheOperacao=fn=>fn();", ctx);
+  await ctx.fatRateioCarregar();
+  const input = nodes['fat-rateio-lista'].children[0].children[0].children[0];
+  input.value = '5.00';
+  assert.equal(ctx.fatDetalheTemAlteracoes(), true);
+  vm.runInContext("fatDetalheDados=()=>({valor:1})", ctx);
+  await ctx.fatRateioSalvar();
+  assert.equal(submitted, undefined);
+  assert.match(alerts[0], /Salve primeiro/);
+  vm.runInContext("fatDetalheDados=()=>({})", ctx);
+  await ctx.fatRateioSalvar();
+  assert.deepEqual(JSON.parse(JSON.stringify(submitted)), {
+    versao: 'versao-1', descontos: [{ id: 7, valor: '5.00' }],
+  });
+  assert.equal(ctx.fatDetalheTemAlteracoes(), false);
+});
+
 test('system alerts display safely for five seconds and queue distinct messages', () => {
   const html = fs.readFileSync(path.join(__dirname, '../templates/app.html'), 'utf8');
   const script = html.slice(html.indexOf('let _rmAvisoTimer='), html.indexOf('function _rmConfirm('));
@@ -288,7 +330,7 @@ test('billing detail shows the scheduled popup but keeps errors visible', async 
   ctx.fatEnvioCarregar = async () => {};
   ctx.fatDetalheStatus = msg => statuses.push(msg);
   ctx.fatMostrarAgendamento = msg => popups.push(msg);
-  vm.runInContext('let _fatDetalheId=1;', ctx);
+  vm.runInContext('let _fatDetalheId=1, _fatRateioSnapshot=null;', ctx);
   vm.runInContext(script, ctx);
   ctx.fatEnviarProcesso = async () => ({ processando_inter: true, mensagem: 'Agendado' });
   await ctx.fatDetalheEnviar();

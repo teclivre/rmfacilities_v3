@@ -15,7 +15,7 @@ function setup(api) {
       append(...items) { this.children.push(...items); },
       addEventListener(name, fn) { this['on'+name] = fn; },
       replaceChildren() { this.children = []; },
-      querySelectorAll() { return this.children.flatMap(label => label.children.filter(c => c.type === 'checkbox' && c.checked)); },
+      querySelectorAll() { return this.children.flatMap(row => row.children.flatMap(label => label.children.filter(c => c.type === 'checkbox' && c.checked))); },
     };
   }
   const getNode = id => {
@@ -39,21 +39,25 @@ test('new contract lists and saves multiple services from selected client', asyn
   const { ctx, getNode } = setup(async (url, method, data) => {
     if (method) { saved = { url, data }; return { id: 10 }; }
     return { empresa_configurada: true, servicos: [
-      { id: 7, codigo: 'LIMP', descricao: 'Limpeza', ativo: true },
-      { id: 8, codigo: 'JARD', descricao: 'Jardinagem', ativo: true },
+      { id: 7, codigo: 'LIMP', descricao: 'Limpeza', ativo: true, valor_unitario: '90.00' },
+      { id: 8, codigo: 'JARD', descricao: 'Jardinagem', ativo: true, valor_unitario: '10.00' },
     ] };
   });
   ctx.openModalContrato(1);
   await tick();
   const labels = getNode('mc-servicos-fiscais').children;
   assert.equal(labels.length, 2);
-  assert.equal(labels[0].children[1].textContent, 'LIMP — Limpeza');
-  labels.forEach(label => label.children[0].checked = true);
-  labels[0].children[0].onchange();
+  assert.equal(labels[0].children[0].children[1].textContent, 'LIMP — Limpeza');
+  labels.forEach(row => row.children[0].children[0].checked = true);
+  labels[0].children[0].children[0].onchange();
+  labels[0].children[1].children[0].value = '100.25';
   assert.equal(ctx._modalDirty.contrato, true);
   await ctx.salvarContratoCliente();
   assert.equal(saved.url, '/api/clientes/1/contratos');
   assert.deepEqual(Array.from(saved.data.servicos_fiscais_ids), [7, 8]);
+  assert.deepEqual(JSON.parse(JSON.stringify(saved.data.servicos_fiscais_valores)), [
+    { id: 7, valor: '100.25' }, { id: 8, valor: '10.00' },
+  ]);
 });
 
 test('failed reload retains selections and blocks save until recovered', async () => {
@@ -66,7 +70,8 @@ test('failed reload retains selections and blocks save until recovered', async (
   });
   ctx.openModalContrato(1);
   await tick();
-  getNode('mc-servicos-fiscais').children[0].children[0].checked = true;
+  getNode('mc-servicos-fiscais').children[0].children[0].children[0].checked = true;
+  getNode('mc-servicos-fiscais').children[0].children[1].children[0].value = '123.45';
   ctx.contratoRecarregarServicos();
   await tick();
   assert.equal(getNode('btn-salvar-contrato').disabled, true);
@@ -75,7 +80,8 @@ test('failed reload retains selections and blocks save until recovered', async (
   assert.match(avisos[0], /Erro de conexão/);
   ctx.contratoRecarregarServicos();
   await tick();
-  assert.equal(getNode('mc-servicos-fiscais').children[0].children[0].checked, true);
+  assert.equal(getNode('mc-servicos-fiscais').children[0].children[0].children[0].checked, true);
+  assert.equal(getNode('mc-servicos-fiscais').children[0].children[1].children[0].value, '123.45');
   assert.equal(getNode('btn-salvar-contrato').disabled, false);
 });
 
@@ -91,7 +97,7 @@ test('stale client response cannot overwrite the latest service list', async () 
   await tick();
   firstResolve({ empresa_configurada: true, servicos: [{ id: 7, codigo: 'A', descricao: 'Serviço A', ativo: true }] });
   await tick();
-  assert.equal(getNode('mc-servicos-fiscais').children[0].children[1].textContent, 'B — Serviço B');
+  assert.equal(getNode('mc-servicos-fiscais').children[0].children[0].children[1].textContent, 'B — Serviço B');
 });
 
 test('editing retains inactive linked services and prevents changing client', async () => {
@@ -103,6 +109,6 @@ test('editing retains inactive linked services and prevents changing client', as
   await tick();
   assert.equal(getNode('mc-cli-sel').disabled, true);
   const label = getNode('mc-servicos-fiscais').children[0];
-  assert.equal(label.children[0].checked, true);
-  assert.match(label.children[1].textContent, /inativo/);
+  assert.equal(label.children[0].children[0].checked, true);
+  assert.match(label.children[0].children[1].textContent, /inativo/);
 });

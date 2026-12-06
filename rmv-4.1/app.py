@@ -3535,6 +3535,106 @@ def api_cobranca_faturamento_detalhe(id):
     return jsonify({"ok": True, "item": payload})
 
 
+def _faturamento_itens_fiscais(item):
+    from decimal import Decimal, InvalidOperation
+
+    contrato = db.session.get(Contrato, item.contrato_id) if item.contrato_id else None
+    cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
+    if not contrato or not cliente or contrato.cliente_id != cliente.id:
+        raise ValueError("Este faturamento não possui contrato e cliente compatíveis.")
+    if not cliente.empresa_id or (item.empresa_id and item.empresa_id != cliente.empresa_id):
+        raise ValueError("A empresa do faturamento deve ser a mesma empresa responsável pelo cliente.")
+    if not contrato.servicos_fiscais:
+        raise ValueError("Cadastre os serviços fiscais no contrato antes de distribuir os descontos.")
+    itens = []
+    for vinculo in sorted(contrato.servicos_fiscais, key=lambda v: v.servico_id):
+        if vinculo.servico.empresa_id != cliente.empresa_id:
+            raise ValueError("Um serviço fiscal não pertence à empresa responsável pelo cliente.")
+        fiscal = json.loads(vinculo.dados)
+        try:
+            valor = Decimal(str(fiscal.get("valor_contrato", fiscal.get("valor_unitario", ""))))
+            if not valor.is_finite() or valor < 0 or valor > Decimal("999999999.99") or valor != valor.quantize(Decimal("0.01")):
+                raise ValueError
+        except (InvalidOperation, ValueError):
+            raise ValueError("Defina um valor mensal válido com até duas casas decimais no contrato para cada serviço fiscal.")
+        itens.append({
+            "id": vinculo.servico_id, "vinculo_id": vinculo.id,
+            "codigo": fiscal.get("codigo", ""), "descricao": fiscal.get("descricao", ""),
+            "valor": f"{valor:.2f}", "fiscal": fiscal,
+        })
+    return itens
+
+
+@app.route("/api/cobranca/faturamento/<int:id>/rateio-fiscal", methods=["GET", "PUT"])
+@lr
+def api_faturamento_rateio_fiscal(id):
+    from decimal import Decimal, InvalidOperation
+
+    item = db.get_or_404(FaturamentoEnvio, id)
+    try:
+        itens = _faturamento_itens_fiscais(item)
+    except ValueError as ex:
+        return jsonify({"erro": str(ex)}), 409
+    registro = db.session.get(FaturamentoRateioFiscal, id)
+    anterior = json.loads(registro.dados) if registro else None
+    versao = hashlib.sha256(json.dumps(
+        {"itens": itens, "valor": item.valor, "desconto": item.desconto,
+         "empresa_id": item.empresa_id, "cliente_id": item.cliente_id},
+        sort_keys=True, ensure_ascii=False,
+    ).encode("utf-8")).hexdigest()
+    if request.method == "GET":
+        descontos = {v["id"]: v["desconto"] for v in anterior["itens"]} if anterior else {}
+        desatualizado = bool(anterior and (
+            anterior["valor"] != str(item.valor) or anterior["desconto"] != str(item.desconto)
+            or [{k: v for k, v in i.items() if k != "desconto"} for i in anterior["itens"]] != itens
+        ))
+        return jsonify({
+            "itens": [{k: v for k, v in i.items() if k not in ("fiscal", "vinculo_id")} | {
+                "desconto": descontos.get(i["id"], "0.00")
+            } for i in itens],
+            "salvo": bool(anterior), "desatualizado": desatualizado, "versao": versao,
+        })
+    if item.status in ("enviado", "processando") or item.inter_retry_at or (
+        item.inter_retry_lock_until and item.inter_retry_lock_until > utcnow()
+    ):
+        return jsonify({"erro": "Não é possível alterar os descontos durante ou após o envio do faturamento."}), 409
+    dados = request.get_json(silent=True)
+    descontos = dados.get("descontos") if isinstance(dados, dict) else None
+    if not isinstance(dados, dict) or dados.get("versao") != versao:
+        return jsonify({"erro": "O contrato ou o faturamento mudou. Recarregue e confira os serviços antes de salvar."}), 409
+    if not isinstance(descontos, list) or not all(isinstance(d, dict) for d in descontos):
+        return jsonify({"erro": "Informe os descontos de todos os serviços."}), 400
+    valores = {}
+    for desconto in descontos:
+        sid, valor = desconto.get("id"), desconto.get("valor")
+        if isinstance(sid, bool) or not isinstance(sid, int) or sid in valores or not isinstance(valor, str) or not re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,2})?", valor):
+            return jsonify({"erro": "Informe um desconto válido com até duas casas decimais para cada serviço."}), 400
+        valores[sid] = Decimal(valor)
+    if set(valores) != {i["id"] for i in itens}:
+        return jsonify({"erro": "Informe o desconto de cada serviço do contrato, sem repetições."}), 400
+    try:
+        bruto, desconto_total = Decimal(str(item.valor)), Decimal(str(item.desconto))
+        if not bruto.is_finite() or not desconto_total.is_finite():
+            raise ValueError
+    except (InvalidOperation, ValueError):
+        return jsonify({"erro": "O valor ou desconto do faturamento é inválido."}), 409
+    if sum(Decimal(i["valor"]) for i in itens) != bruto:
+        return jsonify({"erro": "A soma dos valores dos serviços não corresponde ao valor bruto do faturamento. Ajuste o contrato ou o faturamento."}), 409
+    if sum(valores.values()) != desconto_total:
+        return jsonify({"erro": "A soma dos descontos dos serviços não corresponde ao desconto do faturamento."}), 409
+    if any(valores[i["id"]] > Decimal(i["valor"]) for i in itens):
+        return jsonify({"erro": "O desconto de um serviço não pode superar seu valor."}), 409
+    for i in itens:
+        i["desconto"] = f'{valores[i["id"]]:.2f}'
+    snapshot = {"valor": str(item.valor), "desconto": str(item.desconto), "itens": itens}
+    if registro:
+        registro.dados = json.dumps(snapshot, ensure_ascii=False)
+    else:
+        db.session.add(FaturamentoRateioFiscal(faturamento_id=id, dados=json.dumps(snapshot, ensure_ascii=False)))
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
 def _faturamento_cancelar_boleto_inter(item, motivo):
     medicao = db.session.get(Medicao, item.medicao_id) if item.medicao_id else None
     cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
@@ -5744,6 +5844,15 @@ class FaturamentoEnvio(db.Model):
         d["nf_anexada"] = bool(self.nf_caminho)
         d["boleto_anexado"] = bool(self.boleto_caminho)
         return d
+
+
+class FaturamentoRateioFiscal(db.Model):
+    faturamento_id = db.Column(db.Integer, db.ForeignKey("faturamento_envio.id"), primary_key=True)
+    dados = db.Column(db.Text, nullable=False)
+    atualizado_em = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
+    faturamento = db.relationship("FaturamentoEnvio", backref=db.backref(
+        "rateio_fiscal", uselist=False, cascade="all, delete-orphan"
+    ))
 
 
 class AppLog(db.Model):
@@ -15089,16 +15198,45 @@ def _contrato_validar_servicos_fiscais(cliente, ids, contrato=None):
     return existentes, servicos
 
 
-def _contrato_atualizar_servicos_fiscais(contrato, existentes, servicos):
+def _contrato_validar_valores_fiscais(dados, ids):
+    from decimal import Decimal
+
+    if "servicos_fiscais_valores" not in dados:
+        return None
+    valores = dados["servicos_fiscais_valores"]
+    if not isinstance(valores, list) or not all(isinstance(item, dict) for item in valores):
+        raise ValueError("Valores dos serviços fiscais inválidos.")
+    resultado = {}
+    for item in valores:
+        servico_id = item.get("id")
+        valor = item.get("valor")
+        if isinstance(servico_id, bool) or not isinstance(servico_id, int) or servico_id in resultado:
+            raise ValueError("Serviço fiscal repetido ou inválido nos valores.")
+        if not isinstance(valor, str) or not re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,2})?", valor):
+            raise ValueError("Informe um valor válido com até duas casas decimais para cada serviço fiscal.")
+        resultado[servico_id] = f"{Decimal(valor):.2f}"
+    if set(resultado) != set(ids):
+        raise ValueError("Informe um valor para cada serviço fiscal selecionado.")
+    return resultado
+
+
+def _contrato_atualizar_servicos_fiscais(contrato, existentes, servicos, valores=None):
     selecionados = {servico.id for servico in servicos}
     for servico_id, item in existentes.items():
         if servico_id not in selecionados:
             db.session.delete(item)
     for servico in servicos:
         if servico.id not in existentes:
-            contrato.servicos_fiscais.append(ContratoServicoFiscal(
+            item = ContratoServicoFiscal(
                 servico_id=servico.id, dados=json.dumps(servico.to_dict(), ensure_ascii=False)
-            ))
+            )
+            contrato.servicos_fiscais.append(item)
+        else:
+            item = existentes[servico.id]
+        if valores is not None:
+            dados = json.loads(item.dados)
+            dados["valor_contrato"] = valores[servico.id]
+            item.dados = json.dumps(dados, ensure_ascii=False)
 
 
 @app.route("/api/clientes/<int:cid>/servicos-fiscais", methods=["GET"])
@@ -15114,7 +15252,8 @@ def api_cliente_servicos_fiscais(cid):
     servicos = query.filter(db.or_(ServicoFiscal.ativo.is_(True), ServicoFiscal.id.in_(incluidos))).order_by(ServicoFiscal.codigo).all() if cliente.empresa_id else []
     return jsonify({
         "empresa_configurada": bool(cliente.empresa_id),
-        "servicos": [{"id": s.id, "codigo": s.codigo, "descricao": s.descricao, "ativo": s.ativo} for s in servicos],
+        "servicos": [{"id": s.id, "codigo": s.codigo, "descricao": s.descricao, "ativo": s.ativo,
+                      "valor_unitario": json.loads(s.dados).get("valor_unitario", "0")} for s in servicos],
     })
 
 
@@ -15141,6 +15280,7 @@ def api_criar_contrato(cid):
         return jsonify({"erro": "A opção de WhatsApp no faturamento deve ser verdadeira ou falsa."}), 400
     try:
         existentes, servicos = _contrato_validar_servicos_fiscais(cliente, d.get("servicos_fiscais_ids", []))
+        valores = _contrato_validar_valores_fiscais(d, d.get("servicos_fiscais_ids", []))
     except ValueError as ex:
         return jsonify({"erro": str(ex)}), 400
     skip = ["id", "criado_em"]
@@ -15149,7 +15289,7 @@ def api_criar_contrato(cid):
     kw["cliente_id"] = cid
     ct = Contrato(**kw)
     db.session.add(ct)
-    _contrato_atualizar_servicos_fiscais(ct, existentes, servicos)
+    _contrato_atualizar_servicos_fiscais(ct, existentes, servicos, valores)
     db.session.commit()
     return jsonify(ct.to_dict()), 201
 
@@ -15160,6 +15300,12 @@ def api_get_contrato(id):
     contrato = db.get_or_404(Contrato, id)
     dados = contrato.to_dict()
     dados["servicos_fiscais_ids"] = [item.servico_id for item in contrato.servicos_fiscais]
+    dados["servicos_fiscais_valores"] = []
+    for item in contrato.servicos_fiscais:
+        fiscal = json.loads(item.dados)
+        dados["servicos_fiscais_valores"].append({
+            "id": item.servico_id, "valor": fiscal.get("valor_contrato", fiscal.get("valor_unitario", "0"))
+        })
     return jsonify(dados)
 
 
@@ -15175,9 +15321,12 @@ def api_atualizar_contrato(id):
             existentes, servicos = _contrato_validar_servicos_fiscais(
                 db.get_or_404(Cliente, ct.cliente_id), d["servicos_fiscais_ids"], ct
             )
+            valores = _contrato_validar_valores_fiscais(d, d["servicos_fiscais_ids"])
         except ValueError as ex:
             return jsonify({"erro": str(ex)}), 400
-        _contrato_atualizar_servicos_fiscais(ct, existentes, servicos)
+        _contrato_atualizar_servicos_fiscais(ct, existentes, servicos, valores)
+    elif "servicos_fiscais_valores" in d:
+        return jsonify({"erro": "Informe os serviços fiscais selecionados junto com seus valores."}), 400
     skip = {"id", "cliente_id", "criado_em"}
     cols = {col.name for col in Contrato.__table__.columns}
     for k, v in d.items():
