@@ -7,6 +7,7 @@ from unittest.mock import patch
 from lxml import etree
 import xmlsec
 
+import nfse_dps
 import nfse_eventos
 import nfse_sefin
 import test_nfse_dps
@@ -85,6 +86,47 @@ class PedidoCancelamentoTests(unittest.TestCase):
         requisicao = abrir.return_value.open.call_args.args[0]
         self.assertEqual(requisicao.get_method(), "GET")
         self.assertTrue(requisicao.full_url.endswith("/nfse/" + chave + "/eventos/101101/1"))
+
+    def evento(self, pedido):
+        ns = "{http://www.sped.fazenda.gov.br/nfse}"
+        chave = "1" * 50
+        raiz = etree.Element(ns + "evento", nsmap={None: ns[1:-1]}, versao="1.01")
+        info = etree.SubElement(raiz, ns + "infEvento", Id="EVT" + chave + "101101001")
+        nfse_dps._adicionar(info, {
+            "verAplic": "SEFIN", "ambGer": "2", "nSeqEvento": "001",
+            "dhProc": "2026-12-06T15:00:10-03:00", "nDFSe": "1",
+        })
+        info.append(etree.fromstring(pedido))
+        return nfse_dps._assinar_documento(
+            raiz, info, self.pfx, "senha", nfse_eventos._esquema_evento().assertValid, "evento de teste"
+        )
+
+    def test_confere_evento_assinado_e_pedido_original(self):
+        pedido = nfse_eventos.assinar_pedido_cancelamento(self.gerar(), self.pfx, "senha")
+        xml = self.evento(pedido)
+        resposta = {"eventoXmlGZipB64": base64.b64encode(gzip.compress(xml)).decode()}
+        self.assertEqual(nfse_eventos.conferir_evento_cancelamento(resposta, "producao", "1" * 50, pedido, self.cert), xml)
+        outro_pedido = nfse_eventos.assinar_pedido_cancelamento(
+            self.gerar(motivo="Outro motivo para cancelar"), self.pfx, "senha"
+        )
+        with self.assertRaisesRegex(nfse_sefin.SefinResultadoIncerto, "diferente"):
+            nfse_eventos.conferir_evento_cancelamento(resposta, "producao", "1" * 50, outro_pedido, self.cert)
+        with self.assertRaises(nfse_sefin.SefinResultadoIncerto):
+            nfse_eventos.conferir_evento_cancelamento(resposta, "homologacao", "1" * 50, pedido, self.cert)
+        with self.assertRaises(nfse_sefin.SefinResultadoIncerto):
+            nfse_eventos.conferir_evento_cancelamento(resposta, "producao", "1" * 50, self.gerar(), self.cert)
+        test_nfse_dps.GeracaoDpsTests.setUpClass()
+        outro_certificado = test_nfse_dps.GeracaoDpsTests.cert
+        with self.assertRaisesRegex(nfse_sefin.SefinResultadoIncerto, "assinatura"):
+            nfse_eventos.conferir_evento_cancelamento(resposta, "producao", "1" * 50, pedido, outro_certificado)
+        modificado = xml.replace(b"<nDFSe>1</nDFSe>", b"<nDFSe>2</nDFSe>")
+        self.assertNotEqual(modificado, xml)
+        resposta["eventoXmlGZipB64"] = base64.b64encode(gzip.compress(modificado)).decode()
+        with self.assertRaisesRegex(nfse_sefin.SefinResultadoIncerto, "assinatura"):
+            nfse_eventos.conferir_evento_cancelamento(resposta, "producao", "1" * 50, pedido, self.cert)
+        resposta["eventoXmlGZipB64"] = "não é gzip"
+        with self.assertRaises(nfse_sefin.SefinResultadoIncerto):
+            nfse_eventos.conferir_evento_cancelamento(resposta, "producao", "1" * 50, pedido, self.cert)
 
 
 if __name__ == "__main__":

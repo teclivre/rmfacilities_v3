@@ -143,3 +143,22 @@ def _assinar_documento(raiz, info, certificado, senha, validar, nome):
     except xmlsec.Error as exc:
         raise ValueError(f"A assinatura gerada para {nome} não pôde ser verificada.") from exc
     return resultado
+
+
+def _verificar_documento(raiz, info, certificado_confiavel):
+    """Verifica assinatura com certificado cujo vínculo de confiança foi validado externamente."""
+    assinaturas = raiz.findall(f"{{{_DS}}}Signature")
+    referencias = raiz.findall(f"{{{_DS}}}Signature/{{{_DS}}}SignedInfo/{{{_DS}}}Reference")
+    if len(assinaturas) != 1 or len(referencias) != 1 or referencias[0].get("URI") != f"#{info.get('Id')}":
+        raise ValueError("A assinatura não referencia as informações do documento.")
+    contexto = xmlsec.SignatureContext()
+    contexto.register_id(info, "Id")
+    for transformacao in (xmlsec.Transform.ENVELOPED, xmlsec.Transform.C14N, xmlsec.Transform.SHA1, xmlsec.Transform.SHA256):
+        contexto.enable_reference_transform(transformacao)
+    for transformacao in (xmlsec.Transform.C14N, xmlsec.Transform.RSA_SHA1, xmlsec.Transform.RSA_SHA256):
+        contexto.enable_signature_transform(transformacao)
+    try:
+        contexto.key = xmlsec.Key.from_memory(certificado_confiavel, xmlsec.KeyFormat.CERT_PEM, None)
+        contexto.verify(assinaturas[0])
+    except (xmlsec.Error, ValueError) as exc:
+        raise ValueError("Não foi possível verificar a assinatura com o certificado confiável.") from exc

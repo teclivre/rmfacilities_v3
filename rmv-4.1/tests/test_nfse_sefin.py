@@ -12,8 +12,11 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import NameOID
+from lxml import etree
 
+import nfse_dps
 import nfse_sefin
+import test_nfse_dps
 
 
 class ConsultaSefinTests(unittest.TestCase):
@@ -114,10 +117,16 @@ class ConsultaSefinTests(unittest.TestCase):
         with self.assertRaises(nfse_sefin.SefinRejeicao) as rejeicao:
             nfse_sefin.enviar_dps_assinada("homologacao", self.xml_dps(), self.pfx, "senha")
         self.assertEqual(rejeicao.exception.erros, erros)
+        cliente.open.side_effect = urllib.error.HTTPError(
+            "url", 400, "", {}, io.BytesIO(json.dumps({"erro": {"codigo": "E123"}}).encode())
+        )
+        with self.assertRaises(nfse_sefin.SefinRejeicao) as rejeicao:
+            nfse_sefin.enviar_dps_assinada("homologacao", self.xml_dps(), self.pfx, "senha")
+        self.assertEqual(rejeicao.exception.erros, [{"codigo": "E123"}])
         cliente.open.side_effect = urllib.error.URLError("timeout")
         with self.assertRaisesRegex(nfse_sefin.SefinResultadoIncerto, "consulte a DPS"):
             nfse_sefin.enviar_dps_assinada("homologacao", self.xml_dps(), self.pfx, "senha")
-        self.assertEqual(cliente.open.call_count, 2)
+        self.assertEqual(cliente.open.call_count, 3)
 
     @patch("nfse_sefin.urllib.request.build_opener")
     def test_dps_sem_assinatura_e_referencia_correta_nao_e_enviada(self, build_opener):
@@ -132,13 +141,21 @@ class ConsultaSefinTests(unittest.TestCase):
         response = cliente.open.return_value.__enter__.return_value
         response.status = 200
         chave = "1" * 50
-        response.read.return_value = json.dumps({"chaveAcesso": chave}).encode()
+        identificador = nfse_sefin.identificador_dps("3549904", "39416796000101", "1", "42")
+        response.read.return_value = json.dumps({"chaveAcesso": chave, "idDps": identificador, "tipoAmbiente": 2}).encode()
         self.assertEqual(nfse_sefin.obter_chave_dps(
             "homologacao", "3549904", "39416796000101", "1", "42", self.pfx, "senha"
         ), chave)
         self.assertEqual(cliente.open.call_args.args[0].get_method(), "GET")
+        response.read.return_value = json.dumps({"chaveAcesso": chave, "tipoAmbiente": 2}).encode()
         nfse_sefin.obter_nfse("homologacao", chave, self.pfx, "senha")
         self.assertTrue(cliente.open.call_args.args[0].full_url.endswith("/nfse/" + chave))
+        response.read.return_value = json.dumps({"chaveAcesso": chave, "tipoAmbiente": 1}).encode()
+        with self.assertRaises(nfse_sefin.SefinResultadoIncerto):
+            nfse_sefin.obter_nfse("homologacao", chave, self.pfx, "senha")
+        response.read.return_value = json.dumps({"chaveAcesso": chave, "idDps": identificador + "0", "tipoAmbiente": 2}).encode()
+        with self.assertRaises(nfse_sefin.SefinResultadoIncerto):
+            nfse_sefin.obter_chave_dps("homologacao", "3549904", "39416796000101", "1", "42", self.pfx, "senha")
         with self.assertRaises(ValueError):
             nfse_sefin.obter_nfse("homologacao", "../nfse", self.pfx, "senha")
         cliente.open.side_effect = urllib.error.HTTPError("url", 404, "", {}, io.BytesIO(b"{}"))
@@ -164,6 +181,56 @@ class ConsultaSefinTests(unittest.TestCase):
         resposta["nfseXmlGZipB64"] = base64.b64encode(gzip.compress(b"x" * (2 * 1024 * 1024 + 1))).decode()
         with self.assertRaises(nfse_sefin.SefinResultadoIncerto):
             nfse_sefin.extrair_nfse_gerada(resposta, identificador, chave)
+
+    def test_confere_assinatura_e_layout_da_nfse_sem_presumir_confianca_da_cadeia(self):
+        ns = "{http://www.sped.fazenda.gov.br/nfse}"
+        chave = "1" * 50
+        dados_dps = test_nfse_dps.GeracaoDpsTests().dados()
+        dps = nfse_dps.assinar_dps(nfse_dps.gerar_dps(dados_dps), self.pfx, "senha")
+        identificador = nfse_sefin.identificador_dps("3549904", "39416796000101", "30", "42")
+        raiz = etree.Element(ns + "NFSe", nsmap={None: ns[1:-1]}, versao="1.01")
+        info = etree.SubElement(raiz, ns + "infNFSe", Id="NFS" + chave)
+        nfse_dps._adicionar(info, {
+            "xLocEmi": "São José dos Campos", "xLocPrestacao": "São José dos Campos",
+            "nNFSe": "1", "xTribNac": "Serviço de limpeza", "verAplic": "SEFIN",
+            "ambGer": "2", "tpEmis": "1", "cStat": "100",
+            "dhProc": "2026-12-01T12:00:00-03:00", "nDFSe": "1",
+            "emit": {
+                "CNPJ": "39416796000101", "xNome": "Empresa de Teste",
+                "enderNac": {
+                    "xLgr": "Rua de Teste", "nro": "10", "xBairro": "Centro",
+                    "cMun": "3549904", "UF": "SP", "CEP": "12200000",
+                },
+            },
+            "valores": {"vLiq": "95.00"},
+        })
+        info.append(etree.fromstring(dps))
+        xml = nfse_dps._assinar_documento(
+            raiz, info, self.pfx, "senha", nfse_sefin._esquema_nfse().assertValid, "nota de teste"
+        )
+        certificado = nfse_sefin.carregar_certificado(self.pfx, "senha")[1].public_bytes(serialization.Encoding.PEM)
+        resposta = {
+            "tipoAmbiente": 2, "chaveAcesso": chave,
+            "nfseXmlGZipB64": base64.b64encode(gzip.compress(xml)).decode(),
+        }
+        resultado = nfse_sefin.conferir_assinatura_nfse(resposta, "homologacao", identificador, chave, dps, certificado)
+        self.assertEqual(resultado["xml"], xml)
+        with self.assertRaises(nfse_sefin.SefinResultadoIncerto):
+            nfse_sefin.conferir_assinatura_nfse(resposta, "producao", identificador, chave, dps, certificado)
+        test_nfse_dps.GeracaoDpsTests.setUpClass()
+        with self.assertRaisesRegex(nfse_sefin.SefinResultadoIncerto, "assinatura"):
+            nfse_sefin.conferir_assinatura_nfse(
+                resposta, "homologacao", identificador, chave, dps, test_nfse_dps.GeracaoDpsTests.cert
+            )
+        outra_dps = dps.replace(b"100.00", b"101.00")
+        self.assertNotEqual(outra_dps, dps)
+        with self.assertRaisesRegex(nfse_sefin.SefinResultadoIncerto, "dados diferentes"):
+            nfse_sefin.conferir_assinatura_nfse(resposta, "homologacao", identificador, chave, outra_dps, certificado)
+        adulterado = xml.replace(b"<vLiq>95.00</vLiq>", b"<vLiq>96.00</vLiq>")
+        self.assertNotEqual(adulterado, xml)
+        resposta["nfseXmlGZipB64"] = base64.b64encode(gzip.compress(adulterado)).decode()
+        with self.assertRaisesRegex(nfse_sefin.SefinResultadoIncerto, "assinatura"):
+            nfse_sefin.conferir_assinatura_nfse(resposta, "homologacao", identificador, chave, dps, certificado)
 
 
 if __name__ == "__main__":

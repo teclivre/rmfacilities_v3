@@ -12,9 +12,11 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zlib
 from datetime import datetime, timezone
+from functools import lru_cache
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.serialization import pkcs12
+from lxml import etree
 
 
 _BASES = {
@@ -155,6 +157,9 @@ def _requisicao_json(cliente, url, method, dados=None):
     erros = resultado.get("erros")
     if method == "POST" and status in (400, 422) and isinstance(erros, list) and erros:
         raise SefinRejeicao(status, erros)
+    erro = resultado.get("erro")
+    if method == "POST" and status in (400, 422) and isinstance(erro, dict) and erro:
+        raise SefinRejeicao(status, [erro])
     raise SefinResultadoIncerto(f"A SEFIN não confirmou o resultado (HTTP {status}); consulte a DPS.")
 
 
@@ -188,8 +193,10 @@ def obter_chave_dps(ambiente, municipio, cnpj, serie, numero, certificado, senha
         _cliente_mtls(certificado, senha), f"{base}/dps/{identificador}", "GET"
     )
     chave = resposta.get("chaveAcesso")
-    if not isinstance(chave, str) or not re.fullmatch(r"[0-9]{50}", chave):
-        raise SefinResultadoIncerto("A consulta da DPS não retornou uma chave válida.")
+    if (not isinstance(chave, str) or not re.fullmatch(r"[0-9]{50}", chave)
+            or resposta.get("idDps") != identificador
+            or resposta.get("tipoAmbiente") != (1 if ambiente == "producao" else 2)):
+        raise SefinResultadoIncerto("A consulta da DPS não retornou identificação, ambiente e chave válidos.")
     return chave
 
 
@@ -197,9 +204,13 @@ def obter_nfse(ambiente, chave, certificado, senha):
     base = _base(ambiente)
     if not isinstance(chave, str) or not re.fullmatch(r"[0-9]{50}", chave):
         raise ValueError("A chave de acesso da NFS-e deve ter 50 dígitos.")
-    return _requisicao_json(
+    resposta = _requisicao_json(
         _cliente_mtls(certificado, senha), f"{base}/nfse/{chave}", "GET"
     )
+    if (resposta.get("chaveAcesso") != chave
+            or resposta.get("tipoAmbiente") != (1 if ambiente == "producao" else 2)):
+        raise SefinResultadoIncerto("A consulta retornou chave ou ambiente diferente da NFS-e solicitada.")
+    return resposta
 
 
 def enviar_pedido_cancelamento(ambiente, chave, xml, certificado, senha):
@@ -280,3 +291,45 @@ def extrair_nfse_gerada(resposta, identificador, chave, dps_assinada=None):
         if original is None or estrutura(original) != estrutura(dps[0]):
             raise SefinResultadoIncerto("A NFS-e encontrada tem dados diferentes da DPS enviada; solicite conferência.")
     return {"xml": xml, "situacao": "gerada_sem_verificacao_de_eventos", "codigo": status[0].text}
+
+
+@lru_cache(maxsize=1)
+def _esquema_nfse():
+    caminho = os.path.join(os.path.dirname(__file__), "nfse_schemas", "1.01", "NFSe_v1.01.xsd")
+    return etree.XMLSchema(etree.parse(caminho, etree.XMLParser(resolve_entities=False, no_network=True)))
+
+
+def conferir_assinatura_nfse(resposta, ambiente, identificador, chave, dps_assinada, certificado_confiavel):
+    """Confere estrutura e assinatura com certificado já validado externamente.
+
+    Não verifica cadeia ICP-Brasil, revogação nem eventos da NFS-e.
+    """
+    from nfse_dps import _verificar_documento
+
+    if ambiente not in ("homologacao", "producao"):
+        raise ValueError("Ambiente NFS-e inválido.")
+    if not isinstance(dps_assinada, bytes) or not dps_assinada:
+        raise ValueError("Informe a DPS assinada enviada.")
+    if not isinstance(certificado_confiavel, bytes) or not certificado_confiavel:
+        raise ValueError("Informe o certificado confiável do assinante da NFS-e.")
+    if (not isinstance(resposta, dict) or resposta.get("chaveAcesso") != chave
+            or resposta.get("tipoAmbiente") != (1 if ambiente == "producao" else 2)):
+        raise SefinResultadoIncerto("A consulta retornou chave ou ambiente diferente da NFS-e solicitada.")
+    resultado = extrair_nfse_gerada(resposta, identificador, chave, dps_assinada)
+    try:
+        raiz = etree.fromstring(resultado["xml"], etree.XMLParser(resolve_entities=False, no_network=True))
+        if raiz.getroottree().docinfo.doctype:
+            raise ValueError
+        _esquema_nfse().assertValid(raiz)
+    except (ValueError, etree.XMLSyntaxError, etree.DocumentInvalid) as exc:
+        raise SefinResultadoIncerto("A NFS-e retornada não atende ao leiaute nacional.") from exc
+    ns = "{http://www.sped.fazenda.gov.br/nfse}"
+    info = raiz.find(f"{ns}infNFSe")
+    if (info.findtext(f"{ns}ambGer") != "2"
+            or info.findtext(f"{ns}DPS/{ns}infDPS/{ns}tpAmb") != ("1" if ambiente == "producao" else "2")):
+        raise SefinResultadoIncerto("A NFS-e retornada não corresponde ao ambiente ou ao emissor esperado.")
+    try:
+        _verificar_documento(raiz, info, certificado_confiavel)
+    except ValueError as exc:
+        raise SefinResultadoIncerto("Não foi possível verificar a assinatura da NFS-e com o certificado confiável.") from exc
+    return resultado
