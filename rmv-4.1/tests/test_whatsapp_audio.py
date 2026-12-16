@@ -1,6 +1,22 @@
 import base64
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
+import sys
+
+# Carregamento seguro para testes em ambientes sem dependências compiladas em C
+for _mod in [
+    "cryptography", "cryptography.fernet", "cryptography.hazmat",
+    "cryptography.hazmat.primitives", "cryptography.hazmat.primitives.ciphers",
+    "cryptography.hazmat.primitives.ciphers.aead", "cryptography.x509",
+    "xmlsec", "pyHanko", "pyhanko", "pyhanko.pdf_utils",
+    "pyhanko.pdf_utils.incremental_writer", "pyhanko.sign", "pyhanko.sign.fields",
+    "brotli", "brotlicffi", "zstandard", "lxml", "lxml.etree", "pandas", "PIL",
+]:
+    if _mod not in sys.modules:
+        try:
+            __import__(_mod)
+        except Exception:
+            sys.modules[_mod] = MagicMock()
 
 import app as app_module
 

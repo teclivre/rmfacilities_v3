@@ -9105,6 +9105,18 @@ def _audio_ext_from_mime(mime):
     }.get(m, "ogg")
 
 
+def _clean_base64(raw):
+    """Retorna Base64 limpo sem cabeçalhos data:...;base64, ou quebras de linha."""
+    if not raw:
+        return ""
+    if isinstance(raw, bytes):
+        return base64.b64encode(raw).decode("ascii")
+    s = str(raw or "").strip()
+    if "," in s and ";base64" in s[:80].lower():
+        s = s.split(",", 1)[1]
+    return re.sub(r"\s+", "", s)
+
+
 def _maybe_b64decode(raw):
     s = str(raw or "").strip()
     if not s:
@@ -9158,30 +9170,53 @@ def _wa_audio_is_present(msg_data, msg_obj):
     )
 
 
-def _extract_audio_blob(msg_data):
+def _wa_image_is_present(msg_data, msg_obj):
+    message_type = str(msg_data.get("messageType") or "").strip().lower()
+    return "imageMessage" in msg_obj or message_type in (
+        "image",
+        "imagemessage",
+    )
+
+
+def _wa_document_is_present(msg_data, msg_obj):
+    message_type = str(msg_data.get("messageType") or "").strip().lower()
+    return (
+        "documentMessage" in msg_obj
+        or "documentWithCaptionMessage" in msg_obj
+        or message_type in (
+            "document",
+            "documentmessage",
+            "documentwithcaptionmessage",
+        )
+    )
+
+
+def _extract_media_blob_generic(msg_data, media_type_key, default_mime, default_filename):
+    """Extrai blob de mídia (áudio, imagem ou documento) do payload do WhatsApp ou da Evolution API."""
     msg_obj = _wa_unwrap_message(msg_data)
-    audio_obj = (
-        msg_obj.get("audioMessage", {})
-        if isinstance(msg_obj.get("audioMessage", {}), dict)
+    media_obj = (
+        msg_obj.get(media_type_key, {})
+        if isinstance(msg_obj.get(media_type_key, {}), dict)
         else {}
     )
     mime = (
-        audio_obj.get("mimetype")
-        or audio_obj.get("mimeType")
+        media_obj.get("mimetype")
+        or media_obj.get("mimeType")
         or msg_data.get("mimetype")
         or msg_data.get("mimeType")
-        or "audio/ogg"
+        or default_mime
     )
     filename = (
-        audio_obj.get("fileName")
+        media_obj.get("fileName")
+        or media_obj.get("title")
         or msg_data.get("fileName")
-        or f"audio.{_audio_ext_from_mime(mime)}"
+        or default_filename
     )
     for candidate in (
-        audio_obj.get("base64"),
-        audio_obj.get("media"),
-        audio_obj.get("data"),
-        audio_obj.get("fileBase64"),
+        media_obj.get("base64"),
+        media_obj.get("media"),
+        media_obj.get("data"),
+        media_obj.get("fileBase64"),
         msg_data.get("base64"),
         msg_data.get("media"),
         msg_data.get("data"),
@@ -9229,9 +9264,9 @@ def _extract_audio_blob(msg_data):
                 blob = _maybe_b64decode(media.get("base64") or media.get("data"))
                 if blob:
                     mime = media.get("mimetype") or media.get("mimeType") or mime
-                    filename = media.get("fileName") or filename
+                    filename = media.get("fileName") or media.get("title") or filename
                     return blob, mime, filename
-            media_error = "Evolution API nao retornou o audio em base64."
+            media_error = f"Evolution API nao retornou {media_type_key} em base64."
         except (ValueError, urllib.error.URLError, TimeoutError) as exc:
             media_error = str(exc)
 
@@ -9240,9 +9275,9 @@ def _extract_audio_blob(msg_data):
         headers["apikey"] = cfg["token"]
         headers["Authorization"] = f"Bearer {cfg['token']}"
     for media_url in (
-        audio_obj.get("url"),
-        audio_obj.get("mediaUrl"),
-        audio_obj.get("directPath"),
+        media_obj.get("url"),
+        media_obj.get("mediaUrl"),
+        media_obj.get("directPath"),
         msg_data.get("mediaUrl"),
         msg_data.get("url"),
     ):
@@ -9256,33 +9291,217 @@ def _extract_audio_blob(msg_data):
         except Exception:
             continue
     if media_error:
-        raise ValueError(f"Falha ao baixar audio do WhatsApp: {media_error}")
+        app.logger.warning("[wa-media] %s: %s", media_type_key, media_error)
     return b"", mime, filename
 
 
-def wa_transcribe_audio(msg_data):
-    audio_bytes, mime, filename = _extract_audio_blob(msg_data)
+def _extract_audio_blob(msg_data):
+    msg_obj = _wa_unwrap_message(msg_data)
+    audio_obj = (
+        msg_obj.get("audioMessage", {})
+        if isinstance(msg_obj.get("audioMessage", {}), dict)
+        else {}
+    )
+    mime = (
+        audio_obj.get("mimetype")
+        or audio_obj.get("mimeType")
+        or msg_data.get("mimetype")
+        or msg_data.get("mimeType")
+        or "audio/ogg"
+    )
+    filename = (
+        audio_obj.get("fileName")
+        or msg_data.get("fileName")
+        or f"audio.{_audio_ext_from_mime(mime)}"
+    )
+    blob, m, f = _extract_media_blob_generic(
+        msg_data, "audioMessage", mime, filename
+    )
+    return blob, (m or mime), (f or filename)
+
+
+def _extract_image_blob(msg_data):
+    msg_obj = _wa_unwrap_message(msg_data)
+    img_obj = (
+        msg_obj.get("imageMessage", {})
+        if isinstance(msg_obj.get("imageMessage", {}), dict)
+        else {}
+    )
+    mime = (
+        img_obj.get("mimetype")
+        or img_obj.get("mimeType")
+        or msg_data.get("mimetype")
+        or msg_data.get("mimeType")
+        or "image/jpeg"
+    )
+    filename = (
+        img_obj.get("fileName")
+        or msg_data.get("fileName")
+        or "imagem.jpg"
+    )
+    blob, m, f = _extract_media_blob_generic(
+        msg_data, "imageMessage", mime, filename
+    )
+    return blob, (m or mime), (f or filename)
+
+
+def _extract_document_blob(msg_data):
+    msg_obj = _wa_unwrap_message(msg_data)
+    doc_obj = (
+        msg_obj.get("documentMessage", {})
+        if isinstance(msg_obj.get("documentMessage", {}), dict)
+        else {}
+    )
+    mime = (
+        doc_obj.get("mimetype")
+        or doc_obj.get("mimeType")
+        or msg_data.get("mimetype")
+        or msg_data.get("mimeType")
+        or "application/pdf"
+    )
+    filename = (
+        doc_obj.get("fileName")
+        or doc_obj.get("title")
+        or msg_data.get("fileName")
+        or "documento.pdf"
+    )
+    blob, m, f = _extract_media_blob_generic(
+        msg_data, "documentMessage", mime, filename
+    )
+    return blob, (m or mime), (f or filename)
+
+
+def _extrair_texto_pdf(pdf_bytes, max_paginas=15, max_chars=15000):
+    """Extrai texto de um PDF em bytes usando pypdf, PyPDF2 ou fitz.
+    Retorna texto estruturado das páginas ou string vazia se for escaneado/sem texto legível.
+    """
+    if not pdf_bytes:
+        return ""
+    import io
+
+    # 1. Tenta pypdf (pacote instalado no requirements.txt)
+    try:
+        from pypdf import PdfReader
+        reader = PdfReader(io.BytesIO(pdf_bytes))
+        paginas_texto = []
+        for i, page in enumerate(reader.pages[:max_paginas]):
+            txt = (page.extract_text() or "").strip()
+            if txt:
+                paginas_texto.append(f"--- Página {i + 1} ---\n{txt}")
+        if paginas_texto:
+            res = "\n\n".join(paginas_texto).strip()
+            if len(res) > max_chars:
+                res = res[:max_chars] + "\n\n[... texto truncado para o limite de análise ...]"
+            return res
+    except ImportError:
+        pass
+    except Exception as e:
+        app.logger.warning("[wa-pdf] Falha ao extrair texto com pypdf: %s", e)
+
+    # 2. Tenta PyPDF2 como fallback
+    try:
+        from PyPDF2 import PdfReader
+        reader = PdfReader(io.BytesIO(pdf_bytes))
+        paginas_texto = []
+        for i, page in enumerate(reader.pages[:max_paginas]):
+            txt = (page.extract_text() or "").strip()
+            if txt:
+                paginas_texto.append(f"--- Página {i + 1} ---\n{txt}")
+        if paginas_texto:
+            res = "\n\n".join(paginas_texto).strip()
+            if len(res) > max_chars:
+                res = res[:max_chars] + "\n\n[... texto truncado para o limite de análise ...]"
+            return res
+    except ImportError:
+        pass
+    except Exception as e:
+        app.logger.warning("[wa-pdf] Falha ao extrair texto com PyPDF2: %s", e)
+
+    # 3. Tenta fitz (PyMuPDF) como fallback
+    try:
+        import fitz
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        paginas_texto = []
+        for i in range(min(len(doc), max_paginas)):
+            page = doc[i]
+            txt = (page.get_text() or "").strip()
+            if txt:
+                paginas_texto.append(f"--- Página {i + 1} ---\n{txt}")
+        if paginas_texto:
+            res = "\n\n".join(paginas_texto).strip()
+            if len(res) > max_chars:
+                res = res[:max_chars] + "\n\n[... texto truncado para o limite de análise ...]"
+            return res
+    except ImportError:
+        pass
+    except Exception as e:
+        app.logger.warning("[wa-pdf] Falha ao extrair texto com fitz: %s", e)
+
+    return ""
+
+
+def _transcribe_audio_local(audio_bytes, filename=None):
+    """Tenta transcrever áudio localmente usando faster-whisper ou whisper, se disponíveis."""
     if not audio_bytes:
         return ""
-    cfg = ai_wa_cfg()
-    provider = ai_provider_norm(cfg.get("provider") or "gemini")
-    if provider == "ollama":
-        # Ollama / VPS CPU não possui endpoint padrão de transcrição de áudio Whisper.
-        # Fallback seguro: retorna vazio para que o fluxo salve o áudio e peça texto ao usuário sem erro 500.
-        app.logger.info(
-            "[wa-ai] Transcrição de áudio não suportada diretamente no Ollama/VPS. Solicitando texto."
-        )
-        return ""
-    key = (cfg.get("api_key") or "").strip()
-    if not key:
-        return ""
-    if key.startswith("AIza"):
-        provider = "gemini"
-    elif key.startswith("sk-"):
-        provider = "openai"
+    import tempfile, os
+    ext = filename.split(".")[-1] if filename and "." in filename else "ogg"
 
+    # 1. Tenta faster-whisper
+    try:
+        from faster_whisper import WhisperModel
+        with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as tmp:
+            tmp.write(audio_bytes)
+            tmp_path = tmp.name
+        try:
+            model = WhisperModel("tiny", device="cpu", compute_type="int8")
+            segments, _ = model.transcribe(tmp_path, language="pt")
+            text = " ".join((seg.text or "").strip() for seg in segments if (seg.text or "").strip()).strip()
+            if text:
+                return text
+        finally:
+            if os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except Exception:
+                    pass
+    except ImportError:
+        pass
+    except Exception as e:
+        app.logger.warning("[wa-audio] Falha na transcrição local faster-whisper: %s", e)
+
+    # 2. Tenta whisper (OpenAI Whisper)
+    try:
+        import whisper
+        with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as tmp:
+            tmp.write(audio_bytes)
+            tmp_path = tmp.name
+        try:
+            model = whisper.load_model("tiny")
+            result = model.transcribe(tmp_path, language="pt")
+            text = str(result.get("text") or "").strip()
+            if text:
+                return text
+        finally:
+            if os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except Exception:
+                    pass
+    except ImportError:
+        pass
+    except Exception as e:
+        app.logger.warning("[wa-audio] Falha na transcrição local whisper: %s", e)
+
+    return ""
+
+
+def _transcribe_audio_remote(audio_bytes, mime, filename, key, provider_remote):
+    """Transcreve áudio remotamente usando OpenAI Whisper API ou Gemini generateContent."""
+    if not audio_bytes or not key:
+        return ""
     mime_base = (mime or "audio/ogg").split(";")[0].strip().lower() or "audio/ogg"
-    if provider == "openai":
+    if provider_remote == "openai":
         url = (
             gc("ia_openai_audio_url", "")
             or "https://api.openai.com/v1/audio/transcriptions"
@@ -9307,37 +9526,100 @@ def wa_transcribe_audio(msg_data):
         )
         return str(out.get("text") or out.get("transcript") or "").strip()
 
-    model = ai_model_norm("gemini", cfg.get("model") or "")
-    base = (gc("ia_gemini_url", "") or "").strip()
-    url = (
-        base
-        or f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
-    )
-    payload = {
-        "contents": [
-            {
-                "role": "user",
-                "parts": [
-                    {
-                        "text": "Transcreva este audio em portugues do Brasil. Responda apenas com a transcricao, sem observacoes adicionais."
-                    },
-                    {
-                        "inline_data": {
-                            "mime_type": mime_base,
-                            "data": base64.b64encode(audio_bytes).decode(),
-                        }
-                    },
-                ],
-            }
-        ],
-        "generationConfig": {"temperature": 0.1, "maxOutputTokens": 700},
-    }
-    out = _post_json(url, payload, timeout=90)
-    cand = (out.get("candidates") or [{}])[0]
-    parts = (cand.get("content") or {}).get("parts") or []
-    return "\n".join(
-        (p.get("text") or "").strip() for p in parts if (p.get("text") or "").strip()
-    ).strip()
+    if provider_remote == "gemini":
+        model = ai_model_norm("gemini", gc("ia_wa_model", "") or "")
+        base = (gc("ia_gemini_url", "") or "").strip()
+        url = (
+            base
+            or f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+        )
+        payload = {
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [
+                        {
+                            "text": "Transcreva este audio em portugues do Brasil. Responda apenas com a transcricao, sem observacoes adicionais."
+                        },
+                        {
+                            "inline_data": {
+                                "mime_type": mime_base,
+                                "data": base64.b64encode(audio_bytes).decode(),
+                            }
+                        },
+                    ],
+                }
+            ],
+            "generationConfig": {"temperature": 0.1, "maxOutputTokens": 700},
+        }
+        out = _post_json(url, payload, timeout=90)
+        cand = (out.get("candidates") or [{}])[0]
+        parts = (cand.get("content") or {}).get("parts") or []
+        return "\n".join(
+            (p.get("text") or "").strip() for p in parts if (p.get("text") or "").strip()
+        ).strip()
+    return ""
+
+
+def wa_transcribe_audio(msg_data):
+    audio_bytes, mime, filename = _extract_audio_blob(msg_data)
+    if not audio_bytes:
+        return ""
+    cfg = ai_wa_cfg()
+    provider = ai_provider_norm(cfg.get("provider") or "gemini")
+    if provider == "ollama":
+        # 1. Tenta transcrição local (faster-whisper ou whisper)
+        local_text = _transcribe_audio_local(audio_bytes, filename)
+        if local_text:
+            app.logger.info("[wa-ai] Áudio transcrito com sucesso via whisper local.")
+            return local_text
+
+        # 2. Tenta chave de fallback de Gemini ou OpenAI
+        fb_key = (
+            (cfg.get("api_key") or "").strip()
+            or (os.environ.get("GEMINI_API_KEY") or "").strip()
+            or (os.environ.get("OPENAI_API_KEY") or "").strip()
+            or (gc("ia_gemini_api_key", "") or "").strip()
+            or (gc("ia_openai_api_key", "") or "").strip()
+        )
+        if fb_key:
+            fb_provider = "openai" if fb_key.startswith("sk-") else "gemini"
+            try:
+                remote_text = _transcribe_audio_remote(
+                    audio_bytes, mime, filename, fb_key, fb_provider
+                )
+                if remote_text:
+                    app.logger.info(
+                        "[wa-ai] Áudio transcrito com sucesso via fallback %s.",
+                        fb_provider,
+                    )
+                    return remote_text
+            except Exception as e:
+                app.logger.warning(
+                    "[wa-ai] Falha na transcrição remota de fallback (%s): %s",
+                    fb_provider,
+                    e,
+                )
+
+        # 3. Nenhuma ferramenta ou chave de transcrição disponível
+        app.logger.info(
+            "[wa-ai] Transcrição de áudio não disponível no Ollama/VPS sem whisper local ou chave de fallback. Solicitando texto."
+        )
+        return ""
+
+    key = (cfg.get("api_key") or "").strip()
+    if not key:
+        return ""
+    if key.startswith("AIza"):
+        provider = "gemini"
+    elif key.startswith("sk-"):
+        provider = "openai"
+
+    try:
+        return _transcribe_audio_remote(audio_bytes, mime, filename, key, provider)
+    except Exception as e:
+        app.logger.warning("[wa-ai] Falha na transcrição de áudio (%s): %s", provider, e)
+        return ""
 
 
 def _build_turns(hist, in_role, out_role):
@@ -10116,10 +10398,23 @@ def _processa_dialogo_holerite(conversa_id, numero, texto):
     return None
 
 
-def ai_wa_reply(numero, texto, historico=None):
+def ai_wa_reply(
+    numero,
+    texto,
+    historico=None,
+    imagem_bytes=None,
+    imagem_mime=None,
+    pdf_bytes=None,
+    pdf_nome=None,
+):
     txt = (texto or "").strip()
-    if not txt:
+    if not txt and not imagem_bytes and not pdf_bytes:
         return ""
+    if not txt:
+        if imagem_bytes:
+            txt = "Por favor, analise a foto enviada pelo usuário."
+        elif pdf_bytes:
+            txt = f"Por favor, analise o documento PDF anexado ({pdf_nome or 'documento.pdf'})."
 
     # Verifica se é um pedido de holerite
     conversa = WhatsAppConversa.query.filter_by(numero=numero).first()
@@ -10173,6 +10468,44 @@ def ai_wa_reply(numero, texto, historico=None):
 
     numero_mask = _mask_phone(numero)
 
+    # Tratamento prévio de documentos PDF
+    if pdf_bytes:
+        if provider in ("ollama", "openai"):
+            texto_pdf = _extrair_texto_pdf(pdf_bytes)
+            if not texto_pdf:
+                # PDF escaneado/imagem sem texto selecionável ou biblioteca ausente
+                return (
+                    f"Recebi seu documento PDF ({pdf_nome or 'documento.pdf'}), mas não foi possível extrair texto legível dele "
+                    "(pode ser um documento digitalizado ou escaneado como imagem). "
+                    "Por favor, tire uma foto legível da página e envie como imagem para que eu possa analisar."
+                )
+            prefixo_pdf = (
+                f"[Documento PDF anexado: {pdf_nome or 'documento.pdf'}]\n"
+                f"--- Conteúdo extraído do documento ---\n"
+                f"{texto_pdf}\n"
+                f"--- Fim do conteúdo extraído ---\n\n"
+            )
+            if txt and not txt.startswith("[Documento"):
+                txt = f"{prefixo_pdf}Mensagem do usuário: {txt}"
+            else:
+                txt = f"{prefixo_pdf}Por favor, analise o documento acima."
+        elif provider == "gemini":
+            texto_pdf = _extrair_texto_pdf(pdf_bytes)
+            if texto_pdf:
+                prefixo_pdf = (
+                    f"[Documento PDF anexado: {pdf_nome or 'documento.pdf'}]\n"
+                    f"--- Conteúdo extraído do documento ---\n"
+                    f"{texto_pdf}\n"
+                    f"--- Fim do conteúdo extraído ---\n\n"
+                )
+                if txt and not txt.startswith("[Documento"):
+                    txt = f"{prefixo_pdf}Mensagem do usuário: {txt}"
+                else:
+                    txt = f"{prefixo_pdf}Por favor, analise o documento acima."
+
+    img_b64 = _clean_base64(imagem_bytes) if imagem_bytes else ""
+    img_mime = (imagem_mime or "image/jpeg").split(";")[0].strip().lower() or "image/jpeg"
+
     def _log_wa_ai_diag(etapa, finish="", resp_len=0, continuacao=False):
         try:
             app.logger.info(
@@ -10195,15 +10528,33 @@ def ai_wa_reply(numero, texto, historico=None):
     if provider == "ollama":
         mdl = model or DEFAULT_OLLAMA_MODEL
         endpoint = _ollama_chat_endpoint(cfg.get("ollama_url"))
+        user_turn_content = f"Número: {numero}\nMensagem: {txt}" if not hist else txt
         if hist:
             turns = _build_turns(hist, "user", "assistant")
             msgs = [{"role": "system", "content": system}] + [
                 {"role": t["role"], "content": t["_text"]} for t in turns
             ]
+            if img_b64:
+                for m in reversed(msgs):
+                    if m.get("role") == "user":
+                        m["images"] = [img_b64]
+                        break
+                else:
+                    msgs.append({
+                        "role": "user",
+                        "content": user_turn_content,
+                        "images": [img_b64],
+                    })
         else:
+            user_msg = {
+                "role": "user",
+                "content": user_turn_content,
+            }
+            if img_b64:
+                user_msg["images"] = [img_b64]
             msgs = [
                 {"role": "system", "content": system},
-                {"role": "user", "content": f"Número: {numero}\nMensagem: {txt}"},
+                user_msg,
             ]
         payload = {
             "model": mdl,
@@ -10264,11 +10615,14 @@ def ai_wa_reply(numero, texto, historico=None):
             if resp_cont:
                 return (resp.rstrip() + "\n" + resp_cont.lstrip()).strip()
             return resp
+        fb_user = {"role": "user", "content": f"Número: {numero}\nMensagem: {txt}"}
+        if img_b64:
+            fb_user["images"] = [img_b64]
         payload_fb = {
             "model": mdl,
             "messages": [
                 {"role": "system", "content": system},
-                {"role": "user", "content": f"Número: {numero}\nMensagem: {txt}"},
+                fb_user,
             ],
             "stream": False,
             "think": False,
@@ -10299,15 +10653,32 @@ def ai_wa_reply(numero, texto, historico=None):
         url = (
             gc("ia_openai_url", "") or "https://api.openai.com/v1/chat/completions"
         ).strip()
+        user_turn_content = f"Número: {numero}\nMensagem: {txt}" if not hist else txt
         if hist:
             turns = _build_turns(hist, "user", "assistant")
             msgs = [{"role": "system", "content": system}] + [
                 {"role": t["role"], "content": t["_text"]} for t in turns
             ]
+            if img_b64:
+                for m in reversed(msgs):
+                    if m.get("role") == "user":
+                        old_c = m.get("content") or ""
+                        m["content"] = [
+                            {"type": "text", "text": old_c},
+                            {"type": "image_url", "image_url": {"url": f"data:{img_mime};base64,{img_b64}"}},
+                        ]
+                        break
         else:
+            if img_b64:
+                user_c = [
+                    {"type": "text", "text": user_turn_content},
+                    {"type": "image_url", "image_url": {"url": f"data:{img_mime};base64,{img_b64}"}},
+                ]
+            else:
+                user_c = user_turn_content
             msgs = [
                 {"role": "system", "content": system},
-                {"role": "user", "content": f"Número: {numero}\nMensagem: {txt}"},
+                {"role": "user", "content": user_c},
             ]
         payload = {
             "model": mdl,
@@ -10385,11 +10756,15 @@ def ai_wa_reply(numero, texto, historico=None):
                 return (resp.rstrip() + "\n" + resp_cont.lstrip()).strip()
             return resp
         # Fallback sem historico quando o provider retorna escolha vazia.
+        fb_c = [
+            {"type": "text", "text": f"Número: {numero}\nMensagem: {txt}"},
+            {"type": "image_url", "image_url": {"url": f"data:{img_mime};base64,{img_b64}"}},
+        ] if img_b64 else f"Número: {numero}\nMensagem: {txt}"
         payload_fb = {
             "model": mdl,
             "messages": [
                 {"role": "system", "content": system},
-                {"role": "user", "content": f"Número: {numero}\nMensagem: {txt}"},
+                {"role": "user", "content": fb_c},
             ],
             "temperature": temp,
             "max_tokens": max_tk,
@@ -10441,11 +10816,30 @@ def ai_wa_reply(numero, texto, historico=None):
                     }
                 ]
             )
+            if img_b64:
+                for c_turn in reversed(contents):
+                    if c_turn.get("role") == "user":
+                        c_turn["parts"].append(
+                            {"inline_data": {"mime_type": img_mime, "data": img_b64}}
+                        )
+                        break
+            if pdf_bytes:
+                for c_turn in reversed(contents):
+                    if c_turn.get("role") == "user":
+                        c_turn["parts"].append(
+                            {"inline_data": {"mime_type": "application/pdf", "data": _clean_base64(pdf_bytes)}}
+                        )
+                        break
         else:
+            user_parts = [{"text": f"Número: {numero}\nMensagem: {txt}"}]
+            if img_b64:
+                user_parts.append({"inline_data": {"mime_type": img_mime, "data": img_b64}})
+            if pdf_bytes:
+                user_parts.append({"inline_data": {"mime_type": "application/pdf", "data": _clean_base64(pdf_bytes)}})
             contents = [
                 {
                     "role": "user",
-                    "parts": [{"text": f"Número: {numero}\nMensagem: {txt}"}],
+                    "parts": user_parts,
                 }
             ]
         payload = {
@@ -10509,12 +10903,17 @@ def ai_wa_reply(numero, texto, historico=None):
                 return (resp.rstrip() + "\n" + resp_cont.lstrip()).strip()
             return resp
         # Fallback sem historico quando Gemini nao devolve parts/texto.
+        fb_parts = [{"text": f"Número: {numero}\nMensagem: {txt}"}]
+        if img_b64:
+            fb_parts.append({"inline_data": {"mime_type": img_mime, "data": img_b64}})
+        if pdf_bytes:
+            fb_parts.append({"inline_data": {"mime_type": "application/pdf", "data": _clean_base64(pdf_bytes)}})
         payload_fb = {
             "system_instruction": {"parts": [{"text": system}]},
             "contents": [
                 {
                     "role": "user",
-                    "parts": [{"text": f"Número: {numero}\nMensagem: {txt}"}],
+                    "parts": fb_parts,
                 }
             ],
             "generationConfig": {"temperature": temp, "maxOutputTokens": max_tk},
@@ -43633,17 +44032,49 @@ def webhook_whatsapp():
                     if isinstance(msg_obj.get("audioMessage", {}), dict)
                     else {}
                 )
+                image_obj = (
+                    msg_obj.get("imageMessage", {})
+                    if isinstance(msg_obj.get("imageMessage", {}), dict)
+                    else {}
+                )
+                doc_obj = (
+                    msg_obj.get("documentMessage", {})
+                    if isinstance(msg_obj.get("documentMessage", {}), dict)
+                    else {}
+                )
                 extended_text = msg_obj.get("extendedTextMessage")
                 if not isinstance(extended_text, dict):
                     extended_text = {}
-                tipo_in = (
-                    "audio" if _wa_audio_is_present(msg_data, msg_obj) else "texto"
-                )
+
+                is_audio = _wa_audio_is_present(msg_data, msg_obj)
+                is_image = _wa_image_is_present(msg_data, msg_obj)
+                is_document = _wa_document_is_present(msg_data, msg_obj)
+
+                if is_audio:
+                    tipo_in = "audio"
+                elif is_image:
+                    tipo_in = "imagem"
+                elif is_document:
+                    tipo_in = "documento"
+                else:
+                    tipo_in = "texto"
+
+                imagem_bytes = None
+                imagem_mime = None
+                imagem_nome = None
+
+                pdf_bytes = None
+                pdf_mime = None
+                pdf_nome = None
+
                 conteudo = (
                     msg_obj.get("conversation")
                     or extended_text.get("text")
                     or msg_data.get("body")
                     or msg_data.get("text")
+                    or msg_data.get("caption")
+                    or image_obj.get("caption")
+                    or doc_obj.get("caption")
                     or msg_data.get("transcription")
                     or msg_data.get("transcript")
                     or audio_obj.get("transcription")
@@ -43661,7 +44092,7 @@ def webhook_whatsapp():
                         conteudo = ""
 
                 if tipo_in == "audio" and not conteudo:
-                    # Audio chegou sem transcricao no payload: salva no historico e pede texto.
+                    # Audio chegou sem transcricao e sem transcricao automatica: salva no historico e envia aviso amigavel.
                     c = WhatsAppConversa.query.filter_by(numero=numero).first()
                     if not c:
                         nome = (
@@ -43691,7 +44122,11 @@ def webhook_whatsapp():
                     )
                     if ai_wa_enabled() and wa_ready and not wa_ai_pause_active(numero):
                         try:
-                            aviso = "Recebi seu audio, mas ainda nao consegui transcrever automaticamente. Pode me enviar em texto?"
+                            aviso = (
+                                "Recebi seu áudio, mas no momento nosso atendimento automático aceita apenas "
+                                "mensagens em texto, fotos ou documentos PDF. Por favor, envie sua dúvida por texto, "
+                                "foto ou PDF para que eu possa te ajudar!"
+                            )
                             wa_send_text(numero, aviso)
                             diag["respostas_enviadas"] += 1
                             c.ultima_msg = utcnow()
@@ -43709,6 +44144,124 @@ def webhook_whatsapp():
                             diag["erros"].append(str(e))
                             db.session.rollback()
                     continue
+
+                if tipo_in == "imagem":
+                    try:
+                        imagem_bytes, imagem_mime, imagem_nome = _extract_image_blob(msg_data)
+                    except Exception as e:
+                        diag["erros"].append(f"Falha ao baixar imagem: {str(e)}")
+                        imagem_bytes = None
+
+                    if not imagem_bytes:
+                        c = WhatsAppConversa.query.filter_by(numero=numero).first()
+                        if not c:
+                            nome = (
+                                msg_data.get("pushName")
+                                or msg_data.get("notifyName")
+                                or numero
+                            )
+                            c = WhatsAppConversa(numero=numero, nome=nome)
+                            db.session.add(c)
+                            db.session.flush()
+                        c.ultima_msg = utcnow()
+                        db.session.add(
+                            WhatsAppMensagem(
+                                conversa_id=c.id,
+                                numero=numero,
+                                direcao="in",
+                                tipo="imagem",
+                                conteudo="[imagem nao carregada]",
+                            )
+                        )
+                        db.session.commit()
+
+                        cfg_wa = wa_cfg()
+                        wa_ready = bool(
+                            (cfg_wa.get("url") or "").strip()
+                            and (cfg_wa.get("instancia") or "").strip()
+                        )
+                        if ai_wa_enabled() and wa_ready and not wa_ai_pause_active(numero):
+                            try:
+                                aviso = "Recebi sua foto, mas não foi possível carregá-la no momento. Pode tentar enviá-la novamente ou descrever em texto?"
+                                wa_send_text(numero, aviso)
+                                diag["respostas_enviadas"] += 1
+                                c.ultima_msg = utcnow()
+                                db.session.add(
+                                    WhatsAppMensagem(
+                                        conversa_id=c.id,
+                                        numero=numero,
+                                        direcao="out",
+                                        tipo="texto",
+                                        conteudo=aviso,
+                                    )
+                                )
+                                db.session.commit()
+                            except Exception as e:
+                                diag["erros"].append(str(e))
+                                db.session.rollback()
+                        continue
+
+                    if not conteudo:
+                        conteudo = "Por favor, analise a foto enviada."
+
+                if tipo_in == "documento":
+                    try:
+                        pdf_bytes, pdf_mime, pdf_nome = _extract_document_blob(msg_data)
+                    except Exception as e:
+                        diag["erros"].append(f"Falha ao baixar documento: {str(e)}")
+                        pdf_bytes = None
+
+                    if not pdf_bytes:
+                        c = WhatsAppConversa.query.filter_by(numero=numero).first()
+                        if not c:
+                            nome = (
+                                msg_data.get("pushName")
+                                or msg_data.get("notifyName")
+                                or numero
+                            )
+                            c = WhatsAppConversa(numero=numero, nome=nome)
+                            db.session.add(c)
+                            db.session.flush()
+                        c.ultima_msg = utcnow()
+                        db.session.add(
+                            WhatsAppMensagem(
+                                conversa_id=c.id,
+                                numero=numero,
+                                direcao="in",
+                                tipo="documento",
+                                conteudo="[documento nao carregado]",
+                            )
+                        )
+                        db.session.commit()
+
+                        cfg_wa = wa_cfg()
+                        wa_ready = bool(
+                            (cfg_wa.get("url") or "").strip()
+                            and (cfg_wa.get("instancia") or "").strip()
+                        )
+                        if ai_wa_enabled() and wa_ready and not wa_ai_pause_active(numero):
+                            try:
+                                aviso = "Recebi seu documento, mas não foi possível carregá-lo no momento. Pode tentar reenviar ou enviar uma foto da página?"
+                                wa_send_text(numero, aviso)
+                                diag["respostas_enviadas"] += 1
+                                c.ultima_msg = utcnow()
+                                db.session.add(
+                                    WhatsAppMensagem(
+                                        conversa_id=c.id,
+                                        numero=numero,
+                                        direcao="out",
+                                        tipo="texto",
+                                        conteudo=aviso,
+                                    )
+                                )
+                                db.session.commit()
+                            except Exception as e:
+                                diag["erros"].append(str(e))
+                                db.session.rollback()
+                        continue
+
+                    if not conteudo:
+                        conteudo = f"Por favor, analise o documento PDF anexado ({pdf_nome or 'documento.pdf'})."
 
                 if not conteudo:
                     continue
@@ -43736,6 +44289,7 @@ def webhook_whatsapp():
                     ctx_reset["_reiniciou_inatividade"] = True
                     c.contexto = json.dumps(ctx_reset, ensure_ascii=False)
                 c.ultima_msg = agora
+                nome_anexo = imagem_nome if tipo_in == "imagem" else (pdf_nome if tipo_in == "documento" else None)
                 db.session.add(
                     WhatsAppMensagem(
                         conversa_id=c.id,
@@ -43743,6 +44297,7 @@ def webhook_whatsapp():
                         direcao="in",
                         tipo=tipo_in,
                         conteudo=conteudo,
+                        nome_arquivo=nome_anexo,
                     )
                 )
                 db.session.commit()
@@ -43835,7 +44390,13 @@ def webhook_whatsapp():
                     else:
                         try:
                             resposta = ai_wa_reply(
-                                numero, conteudo, historico=historico_db
+                                numero,
+                                conteudo,
+                                historico=historico_db,
+                                imagem_bytes=imagem_bytes,
+                                imagem_mime=imagem_mime,
+                                pdf_bytes=pdf_bytes,
+                                pdf_nome=pdf_nome,
                             )
                             if resposta:
                                 wa_send_text(numero, resposta)
