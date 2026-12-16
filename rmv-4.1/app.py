@@ -9111,9 +9111,20 @@ def _wa_is_duplicate_and_record(message_id, numero=None):
 
 
 def _wa_clear_dedup_cache():
-    """Limpa o cache em memória de message_ids (usado em testes)."""
+    """Limpa o cache em memória de message_ids e a tabela temporária (usado em testes)."""
     with _wa_message_id_cache_lock:
         _wa_message_id_cache.clear()
+    try:
+        with app.app_context():
+            _ensure_whatsapp_event_table()
+            db.session.query(WhatsAppWebhookEvent).delete()
+            db.session.commit()
+    except Exception:
+        try:
+            with app.app_context():
+                db.session.rollback()
+        except Exception:
+            pass
 
 
 def _get_chat_lock(numero):
@@ -9940,6 +9951,96 @@ def _build_turns(hist, in_role, out_role):
         else:
             turns.append({"role": role, "_text": txt_m})
     return turns
+
+
+def _montar_mensagens_ollama(system, historico, mensagem_atual_txt, numero=None, img_b64=None):
+    """Monta o array de messages para o Ollama (/api/chat).
+    Garante:
+    - {"role": "system", "content": system} no início.
+    - As últimas 12 mensagens reais em ordem cronológica alternando user e assistant.
+    - Sem duplicar a mensagem atual.
+    - Imagem anexada no turno do usuário, se houver.
+    """
+    txt_atual = (mensagem_atual_txt or "").strip()
+
+    # Se não foi fornecido histórico na chamada, busca as mensagens reais da conversa no banco
+    if historico is None and numero:
+        try:
+            conversa_db = WhatsAppConversa.query.filter_by(numero=numero).first()
+            if conversa_db:
+                historico = (
+                    WhatsAppMensagem.query.filter_by(conversa_id=conversa_db.id)
+                    .filter(WhatsAppMensagem.tipo != "erro")
+                    .order_by(WhatsAppMensagem.criado_em.desc())
+                    .limit(13)
+                    .all()
+                )
+                historico.reverse()
+        except Exception:
+            historico = []
+
+    candidatos = [
+        m for m in (historico or [])
+        if getattr(m, "conteudo", None) and str(m.conteudo).strip() and getattr(m, "tipo", "") != "erro"
+    ]
+
+    # Deduplicação: se a última mensagem do histórico for de entrada e corresponder à mensagem atual
+    # (gravada pelo webhook momentos antes), descarta do histórico para não enviar repetida
+    if candidatos and getattr(candidatos[-1], "direcao", "") == "in":
+        ultimo_conteudo = str(candidatos[-1].conteudo).strip()
+        if (
+            ultimo_conteudo == txt_atual
+            or txt_atual.endswith(ultimo_conteudo)
+            or ultimo_conteudo.endswith(txt_atual)
+        ):
+            candidatos = candidatos[:-1]
+
+    # Limita rigorosamente às últimas 12 mensagens reais daquela conversa
+    candidatos = candidatos[-12:]
+
+    # Constrói turnos alternados
+    turns = []
+    for m in candidatos:
+        role = "user" if getattr(m, "direcao", "in") == "in" else "assistant"
+        conteudo_m = str(m.conteudo).strip()
+        if not conteudo_m:
+            continue
+        if not turns:
+            # Garante que o chat inicie com 'user' após o 'system'
+            if role == "assistant":
+                continue
+            turns.append({"role": role, "content": conteudo_m})
+        else:
+            if role == turns[-1]["role"]:
+                turns[-1]["content"] += "\n" + conteudo_m
+            else:
+                turns.append({"role": role, "content": conteudo_m})
+
+    # Conteúdo da mensagem atual a ser respondida
+    conteudo_atual = (
+        f"Número: {numero}\nMensagem: {txt_atual}"
+        if (numero and not turns and not candidatos and txt_atual and not txt_atual.startswith("[") and not txt_atual.startswith("Número:"))
+        else txt_atual
+    )
+    if not conteudo_atual:
+        conteudo_atual = "Olá"
+
+    # Insere a mensagem atual mantendo a alternância
+    if turns and turns[-1]["role"] == "user":
+        # Se o último turno do histórico também foi user, concatena sem duplicar
+        if txt_atual and txt_atual not in turns[-1]["content"]:
+            turns[-1]["content"] += "\n" + txt_atual
+    else:
+        turns.append({"role": "user", "content": conteudo_atual})
+
+    # Imagem vinculada ao último turno de usuário
+    if img_b64:
+        for t in reversed(turns):
+            if t["role"] == "user":
+                t["images"] = [img_b64]
+                break
+
+    return [{"role": "system", "content": system}] + turns
 
 
 def _detecta_pedido_holerite(texto):
@@ -10797,17 +10898,24 @@ def ai_wa_reply(
                     "(pode ser um documento digitalizado, protegido ou em formato binário não suportado). "
                     "Por favor, envie o arquivo em formato .docx, .pdf ou tire uma foto legível da folha para que eu possa analisar."
                 )
-            rotulo_header = "Documento Word" if is_word else ("Documento PDF" if is_pdf else "Documento")
-            prefixo_doc = (
-                f"[{rotulo_header} anexado: {documento_nome}]\n"
-                f"--- Conteúdo extraído do documento ---\n"
-                f"{texto_doc}\n"
-                f"--- Fim do conteúdo extraído ---\n\n"
-            )
-            if txt and not txt.startswith("[Documento"):
-                txt = f"{prefixo_doc}Mensagem do usuário: {txt}"
+            if is_word:
+                prefixo_doc = f"[Conteúdo do documento anexo: {texto_doc}]\n\n"
+                if txt and not txt.startswith("[Conteúdo") and not txt.startswith("Por favor, analise o documento Word"):
+                    txt = f"{prefixo_doc}Mensagem do usuário: {txt}"
+                else:
+                    txt = f"{prefixo_doc}Por favor, analise as informações do documento acima."
             else:
-                txt = f"{prefixo_doc}Por favor, analise o documento acima."
+                rotulo_header = "Documento PDF" if is_pdf else "Documento"
+                prefixo_doc = (
+                    f"[{rotulo_header} anexado: {documento_nome}]\n"
+                    f"--- Conteúdo extraído do documento ---\n"
+                    f"{texto_doc}\n"
+                    f"--- Fim do conteúdo extraído ---\n\n"
+                )
+                if txt and not txt.startswith("[Documento"):
+                    txt = f"{prefixo_doc}Mensagem do usuário: {txt}"
+                else:
+                    txt = f"{prefixo_doc}Por favor, analise o documento acima."
         elif provider == "gemini" and is_pdf:
             texto_doc = _extrair_texto_documento(documento_bytes, filename=documento_nome, mimetype=documento_mime)
             if texto_doc:
@@ -10847,41 +10955,21 @@ def ai_wa_reply(
     if provider == "ollama":
         mdl = model or DEFAULT_OLLAMA_MODEL
         endpoint = _ollama_chat_endpoint(cfg.get("ollama_url"))
-        user_turn_content = f"Número: {numero}\nMensagem: {txt}" if not hist else txt
-        if hist:
-            turns = _build_turns(hist, "user", "assistant")
-            msgs = [{"role": "system", "content": system}] + [
-                {"role": t["role"], "content": t["_text"]} for t in turns
-            ]
-            if img_b64:
-                for m in reversed(msgs):
-                    if m.get("role") == "user":
-                        m["images"] = [img_b64]
-                        break
-                else:
-                    msgs.append({
-                        "role": "user",
-                        "content": user_turn_content,
-                        "images": [img_b64],
-                    })
-        else:
-            user_msg = {
-                "role": "user",
-                "content": user_turn_content,
-            }
-            if img_b64:
-                user_msg["images"] = [img_b64]
-            msgs = [
-                {"role": "system", "content": system},
-                user_msg,
-            ]
+        msgs = _montar_mensagens_ollama(
+            system,
+            hist,
+            txt,
+            numero=numero,
+            img_b64=img_b64,
+        )
         payload = {
             "model": mdl,
             "messages": msgs,
             "stream": False,
             "think": False,
             "options": {
-                "temperature": temp,
+                "num_ctx": 8192,
+                "temperature": 0.3,
                 "num_predict": max_tk,
             },
         }
@@ -10915,7 +11003,8 @@ def ai_wa_reply(
                 "stream": False,
                 "think": False,
                 "options": {
-                    "temperature": temp,
+                    "num_ctx": 8192,
+                    "temperature": 0.3,
                     "num_predict": max_tk,
                 },
             }
@@ -10946,7 +11035,8 @@ def ai_wa_reply(
             "stream": False,
             "think": False,
             "options": {
-                "temperature": temp,
+                "num_ctx": 8192,
+                "temperature": 0.3,
                 "num_predict": max_tk,
             },
         }
@@ -11293,7 +11383,8 @@ def _ia_gerar_texto(instrucao, system_prompt=None, max_tokens=4000):
             "stream": False,
             "think": False,
             "options": {
-                "temperature": temp,
+                "num_ctx": 8192,
+                "temperature": 0.3,
                 "num_predict": limit_tokens,
             },
         }
@@ -44207,6 +44298,111 @@ def api_wa_send_colaboradores():
     )
 
 
+def _process_wa_ai_turn(
+    app_obj,
+    numero,
+    conteudo,
+    c_id,
+    imagem_bytes=None,
+    imagem_mime=None,
+    pdf_bytes=None,
+    pdf_nome=None,
+    doc_bytes=None,
+    doc_nome=None,
+    doc_mime=None,
+):
+    """Executa o processamento e resposta da IA em background com lock por número/chat."""
+    with _get_chat_lock(numero):
+        with app_obj.app_context():
+            try:
+                c = WhatsAppConversa.query.filter_by(id=c_id).first() if c_id else None
+                if not c:
+                    c = WhatsAppConversa.query.filter_by(numero=numero).first()
+
+                if wa_ai_pause_active(numero):
+                    app.logger.info("[wa-ai] Conversa com %s pausada para operador humano.", numero)
+                    return
+
+                if _ai_upstream_block_active():
+                    app.logger.warning("[wa-ai] Auto-reply em pausa temporária (upstream block) para %s", numero)
+                    return
+
+                historico_db = []
+                if c:
+                    historico_db = (
+                        WhatsAppMensagem.query.filter_by(conversa_id=c.id)
+                        .filter(WhatsAppMensagem.tipo != "erro")
+                        .order_by(WhatsAppMensagem.criado_em.desc())
+                        .limit(13)
+                        .all()
+                    )
+                    historico_db.reverse()
+
+                resposta = ai_wa_reply(
+                    numero,
+                    conteudo,
+                    historico=historico_db,
+                    imagem_bytes=imagem_bytes,
+                    imagem_mime=imagem_mime,
+                    pdf_bytes=pdf_bytes,
+                    pdf_nome=pdf_nome,
+                    doc_bytes=doc_bytes,
+                    doc_nome=doc_nome,
+                    doc_mime=doc_mime,
+                )
+                if resposta:
+                    wa_send_text(numero, resposta)
+                    if c:
+                        c.ultima_msg = utcnow()
+                    db.session.add(
+                        WhatsAppMensagem(
+                            conversa_id=c.id if c else None,
+                            numero=numero,
+                            direcao="out",
+                            tipo="texto",
+                            conteudo=resposta,
+                        )
+                    )
+                    db.session.commit()
+                else:
+                    db.session.add(
+                        WhatsAppMensagem(
+                            conversa_id=c.id if c else None,
+                            numero=numero,
+                            direcao="out",
+                            tipo="erro",
+                            conteudo="IA nao retornou resposta.",
+                        )
+                    )
+                    db.session.commit()
+            except Exception as e:
+                err_str = str(e)
+                db.session.rollback()
+                try:
+                    if _ai_error_is_upstream_block(err_str):
+                        _ai_upstream_block_set(err_str, minutes=30)
+                        app.logger.warning(
+                            "Auto-reply WhatsApp upstream bloqueado (%s) - pausando 30min: %s",
+                            numero,
+                            err_str[:300],
+                        )
+                    else:
+                        app.logger.exception("Falha no auto-reply WhatsApp para %s", numero)
+                    if c:
+                        db.session.add(
+                            WhatsAppMensagem(
+                                conversa_id=c.id,
+                                numero=numero,
+                                direcao="out",
+                                tipo="erro",
+                                conteudo=("Falha auto-reply: " + err_str)[:700],
+                            )
+                        )
+                        db.session.commit()
+                except Exception:
+                    db.session.rollback()
+
+
 @app.route("/webhook/whatsapp", methods=["GET", "POST"])
 def webhook_whatsapp():
     if request.method == "GET":
@@ -44281,6 +44477,16 @@ def webhook_whatsapp():
                 key_obj = msg_data.get("key", {})
                 if not isinstance(key_obj, dict):
                     key_obj = {}
+
+                # 1. Deduplicação imediata por message_id (evita reprocessamento de retries)
+                message_id = _wa_extract_message_id(msg_data)
+                if message_id and _wa_is_duplicate_and_record(message_id):
+                    app.logger.info(
+                        "[wa-webhook] Mensagem duplicada ignorada (message_id=%s)",
+                        message_id,
+                    )
+                    continue
+
                 if bool(key_obj.get("fromMe")) or bool(
                     msg_data.get("fromMe")
                 ):
@@ -44523,14 +44729,20 @@ def webhook_whatsapp():
                     if not conteudo:
                         conteudo = "Por favor, analise a foto enviada."
 
+                is_docx = False
                 if tipo_in == "documento":
                     try:
-                        pdf_bytes, pdf_mime, pdf_nome = _extract_document_blob(msg_data)
+                        doc_bytes, doc_mime, doc_nome = _extract_document_blob(msg_data)
                     except Exception as e:
                         diag["erros"].append(f"Falha ao baixar documento: {str(e)}")
-                        pdf_bytes = None
+                        doc_bytes = None
 
-                    if not pdf_bytes:
+                    is_docx = _is_docx_document(doc_nome, doc_mime)
+                    pdf_bytes = doc_bytes
+                    pdf_mime = doc_mime
+                    pdf_nome = doc_nome
+
+                    if not doc_bytes:
                         c = WhatsAppConversa.query.filter_by(numero=numero).first()
                         if not c:
                             nome = (
@@ -44580,8 +44792,8 @@ def webhook_whatsapp():
                         continue
 
                     if not conteudo:
-                        rotulo = "Word" if (pdf_nome and pdf_nome.lower().endswith((".docx", ".doc"))) else "PDF"
-                        conteudo = f"Por favor, analise o documento {rotulo} anexado ({pdf_nome or 'documento'})."
+                        rotulo = "Word" if is_docx else "PDF"
+                        conteudo = f"Por favor, analise o documento {rotulo} anexado ({doc_nome or 'documento'})."
 
                 if not conteudo:
                     continue
@@ -44609,7 +44821,7 @@ def webhook_whatsapp():
                     ctx_reset["_reiniciou_inatividade"] = True
                     c.contexto = json.dumps(ctx_reset, ensure_ascii=False)
                 c.ultima_msg = agora
-                nome_anexo = imagem_nome if tipo_in == "imagem" else (pdf_nome if tipo_in == "documento" else None)
+                nome_anexo = imagem_nome if tipo_in == "imagem" else (doc_nome if tipo_in == "documento" else None)
                 db.session.add(
                     WhatsAppMensagem(
                         conversa_id=c.id,
@@ -44659,16 +44871,7 @@ def webhook_whatsapp():
                         diag["erros"].append(f"Falha ao enviar link de ponto: {str(exc)}")
                         db.session.rollback()
                     continue
-                # A IA considera apenas as mensagens das últimas 2 horas.
-                corte_hist = agora - timedelta(hours=2)
-                historico_db = (
-                    WhatsAppMensagem.query.filter_by(conversa_id=c.id)
-                    .filter(WhatsAppMensagem.criado_em >= corte_hist)
-                    .order_by(WhatsAppMensagem.criado_em.desc())
-                    .limit(20)
-                    .all()
-                )
-                historico_db.reverse()
+
                 cfg_wa = wa_cfg()
                 wa_ready = bool(
                     (cfg_wa.get("url") or "").strip()
@@ -44708,75 +44911,21 @@ def webhook_whatsapp():
                         if msg_bl not in diag["erros"]:
                             diag["erros"].append(msg_bl)
                     else:
-                        try:
-                            resposta = ai_wa_reply(
-                                numero,
-                                conteudo,
-                                historico=historico_db,
-                                imagem_bytes=imagem_bytes,
-                                imagem_mime=imagem_mime,
-                                pdf_bytes=pdf_bytes,
-                                pdf_nome=pdf_nome,
-                                doc_bytes=pdf_bytes,
-                                doc_nome=pdf_nome,
-                                doc_mime=pdf_mime,
-                            )
-                            if resposta:
-                                wa_send_text(numero, resposta)
-                                diag["respostas_enviadas"] += 1
-                                c.ultima_msg = utcnow()
-                                db.session.add(
-                                    WhatsAppMensagem(
-                                        conversa_id=c.id,
-                                        numero=numero,
-                                        direcao="out",
-                                        tipo="texto",
-                                        conteudo=resposta,
-                                    )
-                                )
-                                db.session.commit()
-                            else:
-                                diag["erros"].append("IA nao retornou resposta")
-                                db.session.add(
-                                    WhatsAppMensagem(
-                                        conversa_id=c.id,
-                                        numero=numero,
-                                        direcao="out",
-                                        tipo="erro",
-                                        conteudo="IA nao retornou resposta.",
-                                    )
-                                )
-                                db.session.commit()
-                        except Exception as e:
-                            err_str = str(e)
-                            diag["erros"].append(err_str)
-                            db.session.rollback()
-                            try:
-                                if _ai_error_is_upstream_block(err_str):
-                                    _ai_upstream_block_set(err_str, minutes=30)
-                                    app.logger.warning(
-                                        "Auto-reply WhatsApp upstream bloqueado (%s) - pausando 30min: %s",
-                                        numero,
-                                        err_str[:300],
-                                    )
-                                else:
-                                    app.logger.exception(
-                                        "Falha no auto-reply WhatsApp para %s", numero
-                                    )
-                                    db.session.add(
-                                        WhatsAppMensagem(
-                                            conversa_id=c.id,
-                                            numero=numero,
-                                            direcao="out",
-                                            tipo="erro",
-                                            conteudo=("Falha auto-reply: " + err_str)[
-                                                :700
-                                            ],
-                                        )
-                                    )
-                                    db.session.commit()
-                            except Exception:
-                                db.session.rollback()
+                        diag["respostas_enviadas"] += 1
+                        _dispatch_wa_ai_task(
+                            _process_wa_ai_turn,
+                            app,
+                            numero,
+                            conteudo,
+                            c.id,
+                            imagem_bytes=imagem_bytes,
+                            imagem_mime=imagem_mime,
+                            pdf_bytes=pdf_bytes if not is_docx else None,
+                            pdf_nome=pdf_nome if not is_docx else None,
+                            doc_bytes=pdf_bytes,
+                            doc_nome=pdf_nome,
+                            doc_mime=pdf_mime,
+                        )
         elif debug:
             diag["erros"].append(f"Evento ignorado: {evento or 'sem_evento'}")
     except Exception:

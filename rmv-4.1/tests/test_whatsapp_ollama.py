@@ -498,8 +498,109 @@ class WhatsAppOllamaTests(unittest.TestCase):
                 payload = args[1]
                 user_msg = next((m for m in payload["messages"] if m.get("role") == "user"), None)
                 self.assertIsNotNone(user_msg)
-                self.assertIn("[Documento Word anexado: politica.docx]", user_msg["content"])
+                self.assertIn("[Conteúdo do documento anexo: Conteúdo do arquivo DOCX sobre políticas internas.]", user_msg["content"])
                 self.assertIn("Conteúdo do arquivo DOCX sobre políticas internas.", user_msg["content"])
+                self.assertEqual(payload["options"]["num_ctx"], 8192)
+                self.assertEqual(payload["options"]["temperature"], 0.3)
+
+    def test_ollama_options_num_ctx_8192_and_history(self):
+        fake_response = {
+            "model": "gemma4:e4b",
+            "message": {"role": "assistant", "content": "Entendido, orçamento para Campinas."},
+            "done": True,
+            "done_reason": "stop",
+        }
+        with app_module.app.app_context():
+            # Cria mensagens simulando histórico real de mais de 12 mensagens
+            msgs_hist = []
+            for i in range(15):
+                m = MagicMock()
+                m.conteudo = f"Mensagem hist {i}"
+                m.direcao = "in" if i % 2 == 0 else "out"
+                m.tipo = "texto"
+                msgs_hist.append(m)
+
+            with patch.object(
+                app_module,
+                "ai_wa_cfg",
+                return_value={
+                    "enabled": "1",
+                    "provider": "ollama",
+                    "api_key": "",
+                    "ollama_url": "https://maos-ollama.w4w5jj.easypanel.host",
+                    "model": "gemma4:e4b",
+                    "prompt": "Você é o assistente virtual da RM Facilities.",
+                },
+            ), patch.object(
+                app_module.WhatsAppConversa.query,
+                "filter_by",
+                return_value=MagicMock(first=lambda: None),
+            ), patch.object(
+                app_module,
+                "_funcionario_por_whatsapp",
+                return_value=None,
+            ), patch.object(
+                app_module,
+                "_post_ollama_json",
+                return_value=fake_response,
+            ) as mock_post:
+                res = app_module.ai_wa_reply(
+                    "5511999999999",
+                    "Mensagem atual do cliente",
+                    historico=msgs_hist,
+                )
+                self.assertEqual(res, "Entendido, orçamento para Campinas.")
+                self.assertTrue(mock_post.called)
+                args, _ = mock_post.call_args
+                payload = args[1]
+
+                # 1. num_ctx 8192 e temperature 0.3 obrigatórios
+                self.assertEqual(payload["options"]["num_ctx"], 8192)
+                self.assertEqual(payload["options"]["temperature"], 0.3)
+
+                messages = payload["messages"]
+                # 2. Primeira mensagem deve ser system
+                self.assertEqual(messages[0]["role"], "system")
+                self.assertIn("Você é o assistente", messages[0]["content"])
+
+                # 3. As mensagens seguintes devem alternar user e assistant
+                chat_turns = messages[1:]
+                for idx, turn in enumerate(chat_turns):
+                    expected_role = "user" if idx % 2 == 0 else "assistant"
+                    self.assertEqual(turn["role"], expected_role)
+
+                # 4. Último turno deve ser user e conter a mensagem atual sem duplicar
+                self.assertEqual(chat_turns[-1]["role"], "user")
+                self.assertIn("Mensagem atual do cliente", chat_turns[-1]["content"])
+
+    def test_extrair_texto_docx_nativo_paragrafos_e_tabelas(self):
+        import io, zipfile
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+                <w:body>
+                    <w:p><w:r><w:t>Escopo de Servicos de Portaria</w:t></w:r></w:p>
+                    <w:tbl>
+                        <w:tr>
+                            <w:tc><w:p><w:r><w:t>Posto</w:t></w:r></w:p></w:tc>
+                            <w:tc><w:p><w:r><w:t>Escala</w:t></w:r></w:p></w:tc>
+                        </w:tr>
+                        <w:tr>
+                            <w:tc><w:p><w:r><w:t>Portaria Principal</w:t></w:r></w:p></w:tc>
+                            <w:tc><w:p><w:r><w:t>12x36</w:t></w:r></w:p></w:tc>
+                        </w:tr>
+                    </w:tbl>
+                    <w:p><w:r><w:t>Cidade: Campinas/SP</w:t></w:r></w:p>
+                </w:body>
+            </w:document>"""
+            z.writestr("word/document.xml", xml)
+
+        texto_extraido = app_module._extrair_texto_docx(buf.getvalue())
+        self.assertIn("Escopo de Servicos de Portaria", texto_extraido)
+        self.assertIn("Posto | Escala", texto_extraido)
+        self.assertIn("Portaria Principal | 12x36", texto_extraido)
+        self.assertIn("Cidade: Campinas/SP", texto_extraido)
 
     def test_ia_gerar_texto_ollama(self):
         fake_response = {
