@@ -3717,14 +3717,15 @@ document.addEventListener('DOMContentLoaded',()=>{
           <p style="font-size:12px;color:var(--text-muted);margin-top:8px">Configure o webhook em sua instância Evolution API para: <code>POST /webhook/whatsapp</code></p>
         </div>
         <div class="card" style="margin-top:10px">
-          <div class="card-header"><span class="card-title">Agente IA no WhatsApp (Gemini/OpenAI)</span></div>
+          <div class="card-header"><span class="card-title">Agente IA no WhatsApp (Gemini / OpenAI / Ollama)</span></div>
           <div class="g3">
             <div class="f"><label>Ativar resposta automática</label><select id="iawa-enabled"><option value="0">Não</option><option value="1">Sim</option></select></div>
-            <div class="f"><label>Provedor</label><select id="iawa-provider"><option value="gemini">Google Gemini</option><option value="openai">OpenAI (ChatGPT)</option></select></div>
-            <div class="f"><label>Modelo</label><input id="iawa-model" placeholder="gemini-1.5-flash ou gpt-4o-mini"></div>
+            <div class="f"><label>Provedor</label><select id="iawa-provider" onchange="iawaProviderChanged()"><option value="gemini">Google Gemini</option><option value="openai">OpenAI (ChatGPT)</option><option value="ollama">Gemma 4 E4B (VPS / Ollama)</option></select></div>
+            <div class="f"><label>Modelo</label><input id="iawa-model" placeholder="gemini-1.5-flash, gpt-4o-mini ou gemma4:e4b"></div>
           </div>
-          <div class="g2">
-            <div class="f"><label>API Key da IA</label><input id="iawa-api-key" type="password" placeholder="••••••••••••"></div>
+          <div class="g2" id="iawa-cred-row">
+            <div class="f" id="iawa-api-key-box"><label>API Key da IA</label><input id="iawa-api-key" type="password" placeholder="••••••••••••"></div>
+            <div class="f" id="iawa-ollama-url-box" style="display:none"><label>URL do Servidor Ollama (VPS)</label><input id="iawa-ollama-url" placeholder="https://maos-ollama.w4w5jj.easypanel.host"></div>
             <div class="f"><label>Temperatura (0.0 a 1.0)</label><input id="iawa-temperature" type="number" min="0" max="1" step="0.1" placeholder="0.3"></div>
           </div>
           <div class="g2">
@@ -18898,15 +18899,53 @@ async function restaurarWABackup(){
   }
 }
 
+function iawaProviderChanged(){
+  const prov=(document.getElementById('iawa-provider').value||'gemini').toLowerCase();
+  const boxOllama=document.getElementById('iawa-ollama-url-box');
+  const boxKey=document.getElementById('iawa-api-key-box');
+  const modelInp=document.getElementById('iawa-model');
+  const ollamaUrlInp=document.getElementById('iawa-ollama-url');
+
+  if(prov==='ollama'){
+    if(boxOllama) boxOllama.style.display='';
+    if(boxKey) boxKey.style.display='none';
+    if(modelInp){
+      modelInp.placeholder='gemma4:e4b';
+      if(!modelInp.value || modelInp.value.startsWith('gemini') || modelInp.value.startsWith('gpt')){
+        modelInp.value='gemma4:e4b';
+      }
+    }
+    if(ollamaUrlInp && !ollamaUrlInp.value){
+      ollamaUrlInp.value='https://maos-ollama.w4w5jj.easypanel.host';
+    }
+  } else {
+    if(boxOllama) boxOllama.style.display='none';
+    if(boxKey) boxKey.style.display='';
+    if(modelInp){
+      if(prov==='openai'){
+        modelInp.placeholder='gpt-4o-mini';
+        if(modelInp.value==='gemma4:e4b') modelInp.value='gpt-4o-mini';
+      } else {
+        modelInp.placeholder='gemini-1.5-flash ou gemini-2.0-flash';
+        if(modelInp.value==='gemma4:e4b') modelInp.value='gemini-1.5-flash';
+      }
+    }
+  }
+}
+
 async function loadIAWAConfig(){
   const d=await api('/api/config/ia-whatsapp');
   document.getElementById('iawa-enabled').value=(d.enabled||'0').toString();
   document.getElementById('iawa-provider').value=d.provider||'gemini';
   document.getElementById('iawa-api-key').value=d.api_key||'';
+  if(document.getElementById('iawa-ollama-url')){
+    document.getElementById('iawa-ollama-url').value=d.ollama_url||'https://maos-ollama.w4w5jj.easypanel.host';
+  }
   document.getElementById('iawa-model').value=d.model||'';
   document.getElementById('iawa-prompt').value=d.prompt||'';
   document.getElementById('iawa-temperature').value=d.temperature||'0.3';
   document.getElementById('iawa-max-tokens').value=d.max_tokens||'350';
+  iawaProviderChanged();
 }
 
 async function salvarIAWAConfig(){
@@ -18914,6 +18953,7 @@ async function salvarIAWAConfig(){
     enabled:document.getElementById('iawa-enabled').value,
     provider:document.getElementById('iawa-provider').value,
     api_key:document.getElementById('iawa-api-key').value,
+    ollama_url:document.getElementById('iawa-ollama-url') ? document.getElementById('iawa-ollama-url').value : '',
     model:document.getElementById('iawa-model').value,
     prompt:document.getElementById('iawa-prompt').value,
     temperature:document.getElementById('iawa-temperature').value,
@@ -18923,8 +18963,10 @@ async function salvarIAWAConfig(){
   if(!r.erro){
     if(r.provider) document.getElementById('iawa-provider').value=r.provider;
     if(r.model) document.getElementById('iawa-model').value=r.model;
+    if(r.ollama_url && document.getElementById('iawa-ollama-url')) document.getElementById('iawa-ollama-url').value=r.ollama_url;
     if(r.temperature!==undefined) document.getElementById('iawa-temperature').value=r.temperature;
     if(r.max_tokens!==undefined) document.getElementById('iawa-max-tokens').value=r.max_tokens;
+    iawaProviderChanged();
   }
   showSt('iawa-st',r.erro||r.warning||'Configuração da IA salva!',!!r.erro);
 }

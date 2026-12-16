@@ -8823,11 +8823,16 @@ def wa_send_pdf(numero, caminho_abs, nome_arquivo, caption="", tipo="principal")
         )
 
 
+DEFAULT_OLLAMA_URL = "https://maos-ollama.w4w5jj.easypanel.host"
+DEFAULT_OLLAMA_MODEL = "gemma4:e4b"
+
+
 def ai_wa_cfg():
     return {
         "enabled": gc("ia_wa_enabled", "0"),
         "provider": (gc("ia_wa_provider", "gemini") or "gemini").strip().lower(),
         "api_key": gc("ia_wa_api_key", ""),
+        "ollama_url": (gc("ia_wa_ollama_url", "") or DEFAULT_OLLAMA_URL).strip(),
         "model": gc("ia_wa_model", ""),
         "prompt": gc("ia_wa_prompt", ""),
         "temperature": gc("ia_wa_temperature", "0.3"),
@@ -8839,6 +8844,8 @@ def ai_provider_norm(v):
     p = (v or "gemini").strip().lower()
     if p in ("openai", "chatgpt", "gpt"):
         return "openai"
+    if p in ("ollama", "gemma", "gemma4", "gemma-4", "vps"):
+        return "ollama"
     return "gemini"
 
 
@@ -8846,7 +8853,13 @@ def ai_model_norm(provider, raw_model):
     p = ai_provider_norm(provider)
     s = (raw_model or "").strip()
     if not s:
+        if p == "ollama":
+            return DEFAULT_OLLAMA_MODEL
         return "gpt-4o-mini" if p == "openai" else "gemini-1.5-flash"
+    if p == "ollama":
+        tok = re.split(r'[\s<>{}\[\]"\'\#?&]+', s)[0]
+        tok = re.sub(r"[^A-Za-z0-9._\-:]", "", tok)
+        return tok or DEFAULT_OLLAMA_MODEL
     low = s.lower()
     if p == "gemini":
         m = re.search(r"models/([a-z0-9._-]+)", low)
@@ -9002,6 +9015,40 @@ def _post_json(url, payload, headers=None, timeout=30):
     except urllib.error.HTTPError as e:
         detalhe = e.read().decode(errors="ignore")
         raise ValueError(f"IA API {e.code}: {detalhe or e.reason}")
+
+
+def _ollama_chat_endpoint(base_url):
+    raw = (base_url or "").strip() or DEFAULT_OLLAMA_URL
+    u = raw.rstrip("/")
+    if u.endswith("/api/chat") or u.endswith("/v1/chat/completions"):
+        return u
+    return f"{u}/api/chat"
+
+
+def _post_ollama_json(url, payload, timeout=90):
+    import socket
+    h = {"Content-Type": "application/json"}
+    req = urllib.request.Request(
+        url, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"), headers=h
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read().decode("utf-8", errors="ignore")
+            return json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as e:
+        detalhe = e.read().decode(errors="ignore")
+        raise ValueError(f"Servidor Ollama erro HTTP {e.code}: {detalhe or e.reason}")
+    except (urllib.error.URLError, TimeoutError, socket.timeout) as e:
+        reason = getattr(e, "reason", None) or str(e)
+        if "timed out" in str(reason).lower() or isinstance(e, (TimeoutError, socket.timeout)):
+            raise ValueError(
+                f"Servidor Ollama (VPS) demorou mais de {timeout}s para responder (Timeout). "
+                "Como o modelo roda na CPU da VPS, tente diminuir o 'Máx. tokens' ou aguarde a VPS desocupar."
+            )
+        raise ValueError(
+            f"Não foi possível conectar ao servidor Ollama na VPS ({url}): {reason}. "
+            "Verifique se o servidor Ollama está online e acessível."
+        )
 
 
 def _post_multipart(url, fields=None, files=None, headers=None, timeout=60):
@@ -9218,10 +9265,17 @@ def wa_transcribe_audio(msg_data):
     if not audio_bytes:
         return ""
     cfg = ai_wa_cfg()
+    provider = ai_provider_norm(cfg.get("provider") or "gemini")
+    if provider == "ollama":
+        # Ollama / VPS CPU não possui endpoint padrão de transcrição de áudio Whisper.
+        # Fallback seguro: retorna vazio para que o fluxo salve o áudio e peça texto ao usuário sem erro 500.
+        app.logger.info(
+            "[wa-ai] Transcrição de áudio não suportada diretamente no Ollama/VPS. Solicitando texto."
+        )
+        return ""
     key = (cfg.get("api_key") or "").strip()
     if not key:
         return ""
-    provider = ai_provider_norm(cfg.get("provider") or "gemini")
     if key.startswith("AIza"):
         provider = "gemini"
     elif key.startswith("sk-"):
@@ -10085,10 +10139,10 @@ def ai_wa_reply(numero, texto, historico=None):
             pass
 
     cfg = ai_wa_cfg()
-    key = (cfg.get("api_key") or "").strip()
-    if not key:
-        raise ValueError("API Key da IA nao configurada")
     provider = ai_provider_norm(cfg.get("provider") or "gemini")
+    key = (cfg.get("api_key") or "").strip()
+    if provider in ("gemini", "openai") and not key:
+        raise ValueError("API Key da IA nao configurada")
     model = ai_model_norm(provider, cfg.get("model") or "")
     system = (cfg.get("prompt") or "").strip() or DEFAULT_IA_WA_PROMPT
     # Verifica reinício por inatividade para personalizar saudação na resposta da IA.
@@ -10138,6 +10192,104 @@ def ai_wa_reply(numero, texto, historico=None):
     hist = [
         m for m in (historico or []) if (m.conteudo or "").strip() and m.tipo != "erro"
     ]
+    if provider == "ollama":
+        mdl = model or DEFAULT_OLLAMA_MODEL
+        endpoint = _ollama_chat_endpoint(cfg.get("ollama_url"))
+        if hist:
+            turns = _build_turns(hist, "user", "assistant")
+            msgs = [{"role": "system", "content": system}] + [
+                {"role": t["role"], "content": t["_text"]} for t in turns
+            ]
+        else:
+            msgs = [
+                {"role": "system", "content": system},
+                {"role": "user", "content": f"Número: {numero}\nMensagem: {txt}"},
+            ]
+        payload = {
+            "model": mdl,
+            "messages": msgs,
+            "stream": False,
+            "think": False,
+            "options": {
+                "temperature": temp,
+                "num_predict": max_tk,
+            },
+        }
+        out = _post_ollama_json(endpoint, payload, timeout=90)
+        msg = out.get("message") or {}
+        finish = (out.get("done_reason") or "").strip().lower()
+        resp = str(msg.get("content") or "").strip()
+        if not resp and msg.get("thinking"):
+            resp = str(msg.get("thinking") or "").strip()
+        _log_wa_ai_diag(
+            "ollama-primeira", finish=finish, resp_len=len(resp), continuacao=False
+        )
+        if resp and finish != "length":
+            return resp
+        if resp and finish == "length":
+            app.logger.warning(
+                "[wa-ai-diag] truncamento_detectado numero=%s provider=ollama finish=%s",
+                numero_mask,
+                finish,
+            )
+            payload_cont = {
+                "model": mdl,
+                "messages": msgs
+                + [
+                    {"role": "assistant", "content": resp},
+                    {
+                        "role": "user",
+                        "content": "Continue exatamente de onde parou, sem repetir o texto anterior e sem reiniciar.",
+                    },
+                ],
+                "stream": False,
+                "think": False,
+                "options": {
+                    "temperature": temp,
+                    "num_predict": max_tk,
+                },
+            }
+            out_cont = _post_ollama_json(endpoint, payload_cont, timeout=90)
+            msg_cont = out_cont.get("message") or {}
+            finish_cont = (out_cont.get("done_reason") or "").strip().lower()
+            resp_cont = str(msg_cont.get("content") or "").strip()
+            if not resp_cont and msg_cont.get("thinking"):
+                resp_cont = str(msg_cont.get("thinking") or "").strip()
+            _log_wa_ai_diag(
+                "ollama-continuacao",
+                finish=finish_cont,
+                resp_len=len(resp_cont),
+                continuacao=True,
+            )
+            if resp_cont:
+                return (resp.rstrip() + "\n" + resp_cont.lstrip()).strip()
+            return resp
+        payload_fb = {
+            "model": mdl,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": f"Número: {numero}\nMensagem: {txt}"},
+            ],
+            "stream": False,
+            "think": False,
+            "options": {
+                "temperature": temp,
+                "num_predict": max_tk,
+            },
+        }
+        out_fb = _post_ollama_json(endpoint, payload_fb, timeout=90)
+        msg_fb = out_fb.get("message") or {}
+        resp_fb = str(msg_fb.get("content") or "").strip()
+        if not resp_fb and msg_fb.get("thinking"):
+            resp_fb = str(msg_fb.get("thinking") or "").strip()
+        _log_wa_ai_diag(
+            "ollama-fallback", finish="", resp_len=len(resp_fb), continuacao=False
+        )
+        if resp_fb:
+            return resp_fb
+        raise ValueError(
+            "IA retornou resposta vazia (Ollama/VPS). Verifique se o modelo está carregado."
+        )
     if provider == "openai":
         if key.startswith("AIza"):
             raise ValueError(
@@ -10389,18 +10541,18 @@ def ai_wa_reply(numero, texto, historico=None):
         raise ValueError(
             "IA retornou resposta vazia (Gemini). Verifique modelo/chave e tente novamente."
         )
-    raise ValueError("Provedor de IA inválido. Use gemini ou openai.")
+    raise ValueError("Provedor de IA inválido. Use gemini, openai ou ollama.")
 
 
 def _ia_gerar_texto(instrucao, system_prompt=None, max_tokens=4000):
-    """Gera texto livre usando a IA configurada (Gemini ou OpenAI). Sem contexto de WhatsApp."""
+    """Gera texto livre usando a IA configurada (Gemini, OpenAI ou Ollama). Sem contexto de WhatsApp."""
     cfg = ai_wa_cfg()
+    provider = ai_provider_norm(cfg.get("provider") or "gemini")
     key = (cfg.get("api_key") or "").strip()
-    if not key:
+    if provider in ("gemini", "openai") and not key:
         raise ValueError(
             "API Key da IA não configurada. Acesse Comunicação → IA WhatsApp."
         )
-    provider = ai_provider_norm(cfg.get("provider") or "gemini")
     model = ai_model_norm(provider, cfg.get("model") or "")
     sp = (
         (system_prompt or "").strip()
@@ -10410,6 +10562,33 @@ def _ia_gerar_texto(instrucao, system_prompt=None, max_tokens=4000):
         temp = float(cfg.get("temperature") or 0.3)
     except Exception:
         temp = 0.3
+    if provider == "ollama":
+        endpoint = _ollama_chat_endpoint(cfg.get("ollama_url"))
+        mdl = model or DEFAULT_OLLAMA_MODEL
+        limit_tokens = max(100, min(max_tokens, 2000))
+        payload = {
+            "model": mdl,
+            "messages": [
+                {"role": "system", "content": sp},
+                {"role": "user", "content": instrucao},
+            ],
+            "stream": False,
+            "think": False,
+            "options": {
+                "temperature": temp,
+                "num_predict": limit_tokens,
+            },
+        }
+        out = _post_ollama_json(endpoint, payload, timeout=90)
+        msg = out.get("message") or {}
+        resp = str(msg.get("content") or "").strip()
+        if not resp and msg.get("thinking"):
+            resp = str(msg.get("thinking") or "").strip()
+        if not resp:
+            raise ValueError(
+                "IA retornou resposta vazia (Ollama/VPS). Verifique se o modelo está carregado."
+            )
+        return resp
     if provider == "openai":
         url = (
             gc("ia_openai_url", "") or "https://api.openai.com/v1/chat/completions"
@@ -42918,6 +43097,7 @@ def api_ia_wa_cfg_get():
             "provider": d["provider"],
             "api_key": "",
             "has_api_key": bool((d.get("api_key") or "").strip()),
+            "ollama_url": d.get("ollama_url", DEFAULT_OLLAMA_URL),
             "model": d["model"],
             "prompt": (d["prompt"] or DEFAULT_IA_WA_PROMPT),
             "temperature": d["temperature"],
@@ -42936,6 +43116,7 @@ def api_ia_wa_cfg_save():
         else "0"
     )
     provider = ai_provider_norm(d.get("provider", "gemini"))
+    ollama_url = str(d.get("ollama_url", "") or "").strip() or DEFAULT_OLLAMA_URL
     raw_model = str(d.get("model", "") or "").strip()
     model = (
         ai_model_norm(provider, raw_model)
@@ -42947,11 +43128,12 @@ def api_ia_wa_cfg_save():
     except Exception:
         temp = 0.3
     try:
-        max_tokens = max(800, min(2000, int(float(d.get("max_tokens", 800)))))
+        max_tokens = max(50, min(2000, int(float(d.get("max_tokens", 800)))))
     except Exception:
         max_tokens = 800
     sc_cfg("ia_wa_enabled", enabled)
     sc_cfg("ia_wa_provider", provider)
+    sc_cfg("ia_wa_ollama_url", ollama_url)
     if str(d.get("api_key_clear", "0")).strip().lower() in ("1", "true", "yes", "on"):
         sc_cfg("ia_wa_api_key", "")
     elif "api_key" in d and str(d.get("api_key", "")).strip():
@@ -42967,6 +43149,7 @@ def api_ia_wa_cfg_save():
         {
             "ok": True,
             "provider": provider,
+            "ollama_url": ollama_url,
             "model": model,
             "temperature": temp,
             "max_tokens": max_tokens,
