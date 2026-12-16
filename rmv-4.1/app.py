@@ -6441,6 +6441,22 @@ class WhatsAppMensagem(db.Model):
         return d
 
 
+class WhatsAppWebhookEvent(db.Model):
+    __tablename__ = "whatsapp_webhook_event"
+    id = db.Column(db.Integer, primary_key=True)
+    message_id = db.Column(db.String(120), unique=True, nullable=False, index=True)
+    numero = db.Column(db.String(30), nullable=True, index=True)
+    criado_em = db.Column(db.DateTime, default=utcnow)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "message_id": self.message_id,
+            "numero": self.numero,
+            "criado_em": self.criado_em.isoformat() if self.criado_em else "",
+        }
+
+
 class ShortLink(db.Model):
     __tablename__ = "short_link"
     id = db.Column(db.Integer, primary_key=True)
@@ -9001,6 +9017,131 @@ def _ai_error_is_upstream_block(msg):
     return any(k in s for k in keys)
 
 
+# ---------------------------------------------------------------------------
+# Deduplicação e Locks de Mensagens do WhatsApp Webhook
+# ---------------------------------------------------------------------------
+_wa_message_id_cache = {}
+_wa_message_id_cache_lock = threading.Lock()
+_WA_MSG_CACHE_MAX_SIZE = 10000
+_WA_MSG_CACHE_TTL = 86400  # 24 horas
+
+_wa_chat_locks = {}
+_wa_chat_locks_guard = threading.Lock()
+
+
+def _ensure_whatsapp_event_table():
+    """Garante a existência da tabela whatsapp_webhook_event tanto em SQLite quanto Postgres."""
+    try:
+        WhatsAppWebhookEvent.__table__.create(bind=db.engine, checkfirst=True)
+    except Exception:
+        pass
+
+
+def _wa_extract_message_id(msg_data):
+    """Extrai o ID único da mensagem do WhatsApp (message_id / key.id)."""
+    if not isinstance(msg_data, dict):
+        return ""
+    key_obj = msg_data.get("key")
+    if isinstance(key_obj, dict) and key_obj.get("id"):
+        return str(key_obj["id"]).strip()
+    if msg_data.get("id"):
+        return str(msg_data["id"]).strip()
+    if msg_data.get("message_id"):
+        return str(msg_data["message_id"]).strip()
+    # Tenta extrair de message.key.id caso encapsulado
+    outer = msg_data.get("message")
+    if isinstance(outer, dict):
+        c_key = outer.get("key")
+        if isinstance(c_key, dict) and c_key.get("id"):
+            return str(c_key["id"]).strip()
+    return ""
+
+
+def _wa_is_duplicate_and_record(message_id, numero=None):
+    """Verifica se o message_id já foi recebido/processado.
+    Retorna True se for duplicado (ignorar), False se for novo (marca como recebido).
+    Utiliza cache em memória + lock thread-safe + tabela persistente WhatsAppWebhookEvent.
+    """
+    if not message_id:
+        return False
+    msg_id = str(message_id).strip()
+    if not msg_id:
+        return False
+
+    now_ts = time.time()
+
+    # 1. Checagem rápida no cache em memória
+    with _wa_message_id_cache_lock:
+        cached_ts = _wa_message_id_cache.get(msg_id)
+        if cached_ts and (now_ts - cached_ts) < _WA_MSG_CACHE_TTL:
+            return True
+
+    # 2. Checagem e registro persistente no banco de dados
+    try:
+        _ensure_whatsapp_event_table()
+        existing = WhatsAppWebhookEvent.query.filter_by(message_id=msg_id).first()
+        if existing:
+            with _wa_message_id_cache_lock:
+                _wa_message_id_cache[msg_id] = now_ts
+            return True
+
+        novo_evento = WhatsAppWebhookEvent(message_id=msg_id, numero=numero)
+        db.session.add(novo_evento)
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        # Se ocorreu erro de integridade (outra thread gravou simultaneamente), é duplicado
+        try:
+            existing = WhatsAppWebhookEvent.query.filter_by(message_id=msg_id).first()
+            if existing:
+                with _wa_message_id_cache_lock:
+                    _wa_message_id_cache[msg_id] = now_ts
+                return True
+        except Exception:
+            pass
+        app.logger.warning("[wa-dedup] Falha ao persistir message_id %s: %s", msg_id, exc)
+
+    # 3. Armazena no cache em memória
+    with _wa_message_id_cache_lock:
+        if len(_wa_message_id_cache) > _WA_MSG_CACHE_MAX_SIZE:
+            _wa_message_id_cache.clear()
+        _wa_message_id_cache[msg_id] = now_ts
+
+    return False
+
+
+def _wa_clear_dedup_cache():
+    """Limpa o cache em memória de message_ids (usado em testes)."""
+    with _wa_message_id_cache_lock:
+        _wa_message_id_cache.clear()
+
+
+def _get_chat_lock(numero):
+    """Retorna lock exclusivo para o chat/número de telefone para evitar respostas atropeladas."""
+    chave = str(numero or "global").strip()
+    with _wa_chat_locks_guard:
+        lock = _wa_chat_locks.get(chave)
+        if lock is None:
+            lock = threading.Lock()
+            _wa_chat_locks[chave] = lock
+        return lock
+
+
+def _dispatch_wa_ai_task(task_func, *args, **kwargs):
+    """Despacha tarefa de IA para thread em background em produção, ou roda síncrono em modo de teste."""
+    if app.config.get("TESTING"):
+        task_func(*args, **kwargs)
+    else:
+        t = threading.Thread(
+            target=task_func,
+            args=args,
+            kwargs=kwargs,
+            daemon=True,
+            name=f"wa-ai-{args[1] if len(args) > 1 else 'worker'}",
+        )
+        t.start()
+
+
 def _post_json(url, payload, headers=None, timeout=30):
     h = {"Content-Type": "application/json"}
     if headers:
@@ -9440,13 +9581,75 @@ def _extrair_texto_pdf(pdf_bytes, max_paginas=15, max_chars=15000):
     return ""
 
 
+def _is_docx_document(filename, mime=""):
+    """Identifica se o documento é um arquivo Word (.docx)."""
+    fn = (filename or "").lower().strip()
+    mi = (mime or "").lower().strip()
+    return (
+        fn.endswith(".docx")
+        or "wordprocessingml" in mi
+        or "officedocument" in mi
+        or "msword" in mi
+    )
+
+
 def _extrair_texto_docx(docx_bytes, max_chars=15000):
-    """Extrai texto de um documento DOCX usando python-docx ou parsing nativo de Office Open XML (zipfile/ET)."""
+    """Extrai texto dos parágrafos e tabelas de um documento .docx usando zipfile e xml.etree.ElementTree (100% nativo)."""
     if not docx_bytes:
         return ""
     import io, zipfile
+    import xml.etree.ElementTree as ET
 
-    # 1. Tenta biblioteca python-docx se instalada
+    # 1. Extração nativa com zipfile e ElementTree (Office Open XML padrão: word/document.xml)
+    try:
+        with zipfile.ZipFile(io.BytesIO(docx_bytes)) as z:
+            if "word/document.xml" not in z.namelist():
+                app.logger.warning("[wa-docx] Arquivo .docx inválido: word/document.xml não encontrado.")
+                return ""
+            xml_content = z.read("word/document.xml")
+
+        tree = ET.fromstring(xml_content)
+        ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+        body = tree.find("w:body", ns)
+        if body is None:
+            body = tree
+
+        blocos = []
+
+        def _processar_elemento(elem):
+            for child in elem:
+                tag = child.tag.split("}")[-1] if "}" in child.tag else child.tag
+                if tag == "p":
+                    texts = [t.text for t in child.findall(".//w:t", ns) if t.text]
+                    p_txt = "".join(texts).strip()
+                    if p_txt:
+                        blocos.append(p_txt)
+                elif tag == "tbl":
+                    linhas_tbl = []
+                    for row in child.findall(".//w:tr", ns):
+                        celulas = []
+                        for cell in row.findall(".//w:tc", ns):
+                            c_texts = [t.text for t in cell.findall(".//w:t", ns) if t.text]
+                            c_txt = " ".join("".join(c_texts).split()).strip()
+                            celulas.append(c_txt)
+                        if any(celulas):
+                            linhas_tbl.append(" | ".join(celulas))
+                    if linhas_tbl:
+                        blocos.append("\n".join(linhas_tbl))
+                elif tag in ("sdt", "sdtContent", "customXml"):
+                    _processar_elemento(child)
+
+        _processar_elemento(body)
+
+        if blocos:
+            res = "\n\n".join(blocos).strip()
+            if len(res) > max_chars:
+                res = res[:max_chars] + "\n\n[... texto truncado para o limite de análise ...]"
+            return res
+    except Exception as e:
+        app.logger.warning("[wa-docx] Falha ao extrair DOCX nativo com zipfile/ElementTree: %s", e)
+
+    # 2. Fallback com python-docx se disponível
     try:
         from docx import Document
         doc = Document(io.BytesIO(docx_bytes))
@@ -9464,29 +9667,7 @@ def _extrair_texto_docx(docx_bytes, max_chars=15000):
     except ImportError:
         pass
     except Exception as e:
-        app.logger.warning("[wa-doc] Falha ao extrair DOCX com python-docx: %s", e)
-
-    # 2. Extração nativa com zipfile e ElementTree (Office Open XML padrão)
-    try:
-        import xml.etree.ElementTree as ET
-        with zipfile.ZipFile(io.BytesIO(docx_bytes)) as z:
-            xml_content = z.read("word/document.xml")
-        tree = ET.fromstring(xml_content)
-        ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
-        paragraphs = []
-        for p in tree.iterfind(".//w:p", ns):
-            texts = [node.text for node in p.iterfind(".//w:t", ns) if node.text]
-            if texts:
-                t = "".join(texts).strip()
-                if t:
-                    paragraphs.append(t)
-        if paragraphs:
-            res = "\n\n".join(paragraphs).strip()
-            if len(res) > max_chars:
-                res = res[:max_chars] + "\n\n[... texto truncado para o limite de análise ...]"
-            return res
-    except Exception as e:
-        app.logger.warning("[wa-doc] Falha ao extrair DOCX nativo: %s", e)
+        app.logger.warning("[wa-docx] Falha ao extrair DOCX com python-docx: %s", e)
 
     return ""
 
