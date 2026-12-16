@@ -317,8 +317,8 @@ class WhatsAppOllamaTests(unittest.TestCase):
                     pdf_bytes=b"%PDF-1.4 scanned",
                     pdf_nome="digitalizado.pdf",
                 )
-                self.assertIn("não foi possível extrair texto legível", res)
-                self.assertIn("digitalizado ou escaneado", res)
+                self.assertIn("não foi possível extrair o texto legível", res)
+                self.assertIn("digitalizado", res)
                 self.assertFalse(mock_post.called)  # Não chamou o servidor para gastar processamento
 
     def test_ai_wa_reply_gemini_multimodal(self):
@@ -416,6 +416,90 @@ class WhatsAppOllamaTests(unittest.TestCase):
                 self.assertIsInstance(user_msg["content"], list)
                 has_img_url = any(isinstance(c, dict) and c.get("type") == "image_url" for c in user_msg["content"])
                 self.assertTrue(has_img_url)
+
+    def test_extrair_texto_docx_nativo(self):
+        import zipfile, io
+        # Cria um arquivo DOCX simulado em memória (formato ZIP com word/document.xml)
+        xml_content = (
+            b'<?xml version="1.0" encoding="UTF-8"?>'
+            b'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            b'<w:body>'
+            b'<w:p><w:r><w:t>Primeiro par\xc3\xa1grafo do contrato de trabalho.</w:t></w:r></w:p>'
+            b'<w:p><w:r><w:t>Segundo par\xc3\xa1grafo com cl\xc3\xa1usulas e termos.</w:t></w:r></w:p>'
+            b'</w:body>'
+            b'</w:document>'
+        )
+        bio = io.BytesIO()
+        with zipfile.ZipFile(bio, "w") as z:
+            z.writestr("word/document.xml", xml_content)
+        docx_bytes = bio.getvalue()
+
+        texto = app_module._extrair_texto_docx(docx_bytes)
+        self.assertIn("Primeiro parágrafo do contrato de trabalho.", texto)
+        self.assertIn("Segundo parágrafo com cláusulas e termos.", texto)
+
+    def test_extrair_texto_doc_binario(self):
+        # Simula bytes com sequências UTF-16LE legíveis de um arquivo .doc antigo
+        sample_text = "Cláusula de rescisão contratual".encode("utf-16le")
+        doc_bytes = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 30 + sample_text + b"\x00" * 30
+        texto = app_module._extrair_texto_doc_binario(doc_bytes)
+        self.assertIn("Cláusula de rescisão contratual", texto)
+
+    def test_extrair_texto_documento_routing(self):
+        # Roteamento por extensão
+        self.assertEqual(app_module._extrair_texto_documento(b"Hello text", filename="notas.txt"), "Hello text")
+
+    def test_ai_wa_reply_ollama_with_docx(self):
+        fake_response = {
+            "model": "gemma4:e4b",
+            "message": {"role": "assistant", "content": "Analisei o documento Word e está tudo correto."},
+            "done": True,
+            "done_reason": "stop",
+        }
+        with app_module.app.app_context():
+            with patch.object(
+                app_module,
+                "ai_wa_cfg",
+                return_value={
+                    "enabled": "1",
+                    "provider": "ollama",
+                    "api_key": "",
+                    "ollama_url": "https://maos-ollama.w4w5jj.easypanel.host",
+                    "model": "gemma4:e4b",
+                    "prompt": "Você é o assistente virtual da RM Facilities.",
+                },
+            ), patch.object(
+                app_module.WhatsAppConversa.query,
+                "filter_by",
+                return_value=MagicMock(first=lambda: None),
+            ), patch.object(
+                app_module,
+                "_funcionario_por_whatsapp",
+                return_value=None,
+            ), patch.object(
+                app_module,
+                "_extrair_texto_documento",
+                return_value="Conteúdo do arquivo DOCX sobre políticas internas.",
+            ), patch.object(
+                app_module,
+                "_post_ollama_json",
+                return_value=fake_response,
+            ) as mock_post:
+                res = app_module.ai_wa_reply(
+                    "5511999999999",
+                    "Verifique este docx",
+                    doc_bytes=b"fake-docx-bytes",
+                    doc_nome="politica.docx",
+                    doc_mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                )
+                self.assertEqual(res, "Analisei o documento Word e está tudo correto.")
+                self.assertTrue(mock_post.called)
+                args, _ = mock_post.call_args
+                payload = args[1]
+                user_msg = next((m for m in payload["messages"] if m.get("role") == "user"), None)
+                self.assertIsNotNone(user_msg)
+                self.assertIn("[Documento Word anexado: politica.docx]", user_msg["content"])
+                self.assertIn("Conteúdo do arquivo DOCX sobre políticas internas.", user_msg["content"])
 
     def test_ia_gerar_texto_ollama(self):
         fake_response = {

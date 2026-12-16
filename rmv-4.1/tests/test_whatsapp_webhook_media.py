@@ -95,6 +95,41 @@ class WhatsAppWebhookMediaTests(unittest.TestCase):
             self.assertEqual(kwargs.get("pdf_nome"), "contrato.pdf")
             self.assertTrue(mock_send.called)
 
+    def test_webhook_receives_docx_document_message(self):
+        payload = {
+            "event": "messages.upsert",
+            "data": {
+                "key": {"remoteJid": "5511999998888@s.whatsapp.net", "fromMe": False, "id": "msg-doc-2"},
+                "messageType": "documentMessage",
+                "message": {
+                    "documentMessage": {
+                        "mimetype": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        "fileName": "politica_interna.docx",
+                        "caption": "Segue o documento word",
+                        "base64": base64.b64encode(b"PK\x03\x04fake-docx").decode("ascii"),
+                    }
+                },
+            },
+        }
+        with (
+            patch.object(app_module, "wa_webhook_authorized", return_value=True),
+            patch.object(app_module, "ai_wa_enabled", return_value=True),
+            patch.object(app_module, "wa_cfg", return_value={"url": "https://api.test", "instancia": "rm", "token": "tok"}),
+            patch.object(app_module, "wa_ai_pause_active", return_value=False),
+            patch.object(app_module, "ai_wa_reply", return_value="Documento Word analisado.") as mock_reply,
+            patch.object(app_module, "wa_send_text") as mock_send,
+        ):
+            resp = self.client.post("/webhook/whatsapp", json=payload)
+            self.assertEqual(resp.status_code, 200)
+            data = resp.get_json()
+            self.assertEqual(data.get("ok"), True)
+            self.assertTrue(mock_reply.called)
+            _, kwargs = mock_reply.call_args
+            self.assertEqual(kwargs.get("doc_bytes"), b"PK\x03\x04fake-docx")
+            self.assertEqual(kwargs.get("doc_nome"), "politica_interna.docx")
+            self.assertTrue(mock_send.called)
+            self.assertEqual(mock_send.call_args.args[1], "Documento Word analisado.")
+
     def test_webhook_audio_without_transcription_sends_friendly_notice(self):
         payload = {
             "event": "messages.upsert",

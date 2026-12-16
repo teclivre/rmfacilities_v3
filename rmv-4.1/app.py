@@ -9440,6 +9440,130 @@ def _extrair_texto_pdf(pdf_bytes, max_paginas=15, max_chars=15000):
     return ""
 
 
+def _extrair_texto_docx(docx_bytes, max_chars=15000):
+    """Extrai texto de um documento DOCX usando python-docx ou parsing nativo de Office Open XML (zipfile/ET)."""
+    if not docx_bytes:
+        return ""
+    import io, zipfile
+
+    # 1. Tenta biblioteca python-docx se instalada
+    try:
+        from docx import Document
+        doc = Document(io.BytesIO(docx_bytes))
+        paragrafos = [p.text.strip() for p in doc.paragraphs if p.text and p.text.strip()]
+        for t in doc.tables:
+            for row in t.rows:
+                linha = " | ".join(c.text.strip() for c in row.cells if c.text and c.text.strip())
+                if linha:
+                    paragrafos.append(linha)
+        if paragrafos:
+            res = "\n\n".join(paragrafos).strip()
+            if len(res) > max_chars:
+                res = res[:max_chars] + "\n\n[... texto truncado para o limite de análise ...]"
+            return res
+    except ImportError:
+        pass
+    except Exception as e:
+        app.logger.warning("[wa-doc] Falha ao extrair DOCX com python-docx: %s", e)
+
+    # 2. Extração nativa com zipfile e ElementTree (Office Open XML padrão)
+    try:
+        import xml.etree.ElementTree as ET
+        with zipfile.ZipFile(io.BytesIO(docx_bytes)) as z:
+            xml_content = z.read("word/document.xml")
+        tree = ET.fromstring(xml_content)
+        ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+        paragraphs = []
+        for p in tree.iterfind(".//w:p", ns):
+            texts = [node.text for node in p.iterfind(".//w:t", ns) if node.text]
+            if texts:
+                t = "".join(texts).strip()
+                if t:
+                    paragraphs.append(t)
+        if paragraphs:
+            res = "\n\n".join(paragraphs).strip()
+            if len(res) > max_chars:
+                res = res[:max_chars] + "\n\n[... texto truncado para o limite de análise ...]"
+            return res
+    except Exception as e:
+        app.logger.warning("[wa-doc] Falha ao extrair DOCX nativo: %s", e)
+
+    return ""
+
+
+def _extrair_texto_doc_binario(doc_bytes, max_chars=15000):
+    """Extrai texto legível de arquivo binário antigo .doc (Word 97-2003 OLE)."""
+    if not doc_bytes:
+        return ""
+    import re
+    chunks = []
+    try:
+        # Busca sequências de caracteres legíveis em UTF-16LE comuns no fluxo OLE
+        pattern_u16 = re.compile(rb'(?:[\x20-\x7e\xa0-\xff]\x00){4,}')
+        for m in pattern_u16.findall(doc_bytes):
+            try:
+                dec = m.decode("utf-16le", errors="ignore").strip()
+                if len(dec) >= 4 and not all(c in " \t\r\n" for c in dec):
+                    chunks.append(dec)
+            except Exception:
+                continue
+
+        # Busca sequências ASCII / Latin1 de pelo menos 6 caracteres
+        pattern_ascii = re.compile(rb'[\x20-\x7e\xa0-\xff]{6,}')
+        for m in pattern_ascii.findall(doc_bytes):
+            try:
+                dec = m.decode("latin1", errors="ignore").strip()
+                if len(dec) >= 6 and not all(c in " \t\r\n" for c in dec):
+                    if dec not in chunks:
+                        chunks.append(dec)
+            except Exception:
+                continue
+
+        if chunks:
+            res = "\n".join(chunks).strip()
+            if len(res) > 20:
+                if len(res) > max_chars:
+                    res = res[:max_chars] + "\n\n[... texto truncado para o limite de análise ...]"
+                return res
+    except Exception as e:
+        app.logger.warning("[wa-doc] Falha ao extrair texto de .doc binário: %s", e)
+
+    return ""
+
+
+def _extrair_texto_documento(doc_bytes, filename=None, mimetype=None, max_chars=15000):
+    """Extrai texto estruturado de documentos (PDF, DOCX, DOC ou arquivos de texto)."""
+    if not doc_bytes:
+        return ""
+    fn = (filename or "").lower()
+    mime = (mimetype or "").lower()
+
+    # 1. Documentos PDF
+    if fn.endswith(".pdf") or "pdf" in mime or doc_bytes.startswith(b"%PDF"):
+        return _extrair_texto_pdf(doc_bytes, max_chars=max_chars)
+
+    # 2. Documentos Word modernos (.docx)
+    if fn.endswith(".docx") or "wordprocessingml" in mime or doc_bytes.startswith(b"PK\x03\x04"):
+        txt_docx = _extrair_texto_docx(doc_bytes, max_chars=max_chars)
+        if txt_docx:
+            return txt_docx
+
+    # 3. Documentos Word antigos (.doc)
+    if fn.endswith(".doc") or "msword" in mime or doc_bytes.startswith(b"\xd0\xcf\x11\xe0"):
+        txt_doc = _extrair_texto_doc_binario(doc_bytes, max_chars=max_chars)
+        if txt_doc:
+            return txt_doc
+
+    # 4. Arquivos de texto puro / CSV / TXT
+    if fn.endswith((".txt", ".csv", ".json", ".xml", ".log", ".md")) or "text/" in mime:
+        try:
+            return doc_bytes.decode("utf-8", errors="replace")[:max_chars].strip()
+        except Exception:
+            pass
+
+    return ""
+
+
 def _transcribe_audio_local(audio_bytes, filename=None):
     """Tenta transcrever áudio localmente usando faster-whisper ou whisper, se disponíveis."""
     if not audio_bytes:
@@ -10406,15 +10530,23 @@ def ai_wa_reply(
     imagem_mime=None,
     pdf_bytes=None,
     pdf_nome=None,
+    doc_bytes=None,
+    doc_nome=None,
+    doc_mime=None,
 ):
+    documento_bytes = doc_bytes or pdf_bytes
+    documento_nome = doc_nome or pdf_nome or "documento"
+    documento_mime = doc_mime or "application/pdf"
+
     txt = (texto or "").strip()
-    if not txt and not imagem_bytes and not pdf_bytes:
+    if not txt and not imagem_bytes and not documento_bytes:
         return ""
     if not txt:
         if imagem_bytes:
             txt = "Por favor, analise a foto enviada pelo usuário."
-        elif pdf_bytes:
-            txt = f"Por favor, analise o documento PDF anexado ({pdf_nome or 'documento.pdf'})."
+        elif documento_bytes:
+            rotulo = "Word" if (documento_nome and documento_nome.lower().endswith((".docx", ".doc"))) else "PDF"
+            txt = f"Por favor, analise o documento {rotulo} anexado ({documento_nome})."
 
     # Verifica se é um pedido de holerite
     conversa = WhatsAppConversa.query.filter_by(numero=numero).first()
@@ -10468,40 +10600,46 @@ def ai_wa_reply(
 
     numero_mask = _mask_phone(numero)
 
-    # Tratamento prévio de documentos PDF
-    if pdf_bytes:
-        if provider in ("ollama", "openai"):
-            texto_pdf = _extrair_texto_pdf(pdf_bytes)
-            if not texto_pdf:
-                # PDF escaneado/imagem sem texto selecionável ou biblioteca ausente
+    # Tratamento prévio de documentos (PDF, DOCX, DOC, TXT)
+    is_pdf = False
+    if documento_bytes:
+        ext_lower = (documento_nome or "").lower()
+        is_pdf = ext_lower.endswith(".pdf") or (documento_mime and "pdf" in documento_mime.lower()) or documento_bytes.startswith(b"%PDF")
+        is_word = ext_lower.endswith((".docx", ".doc")) or (documento_mime and ("word" in documento_mime.lower() or "officedocument" in documento_mime.lower()))
+
+        if provider in ("ollama", "openai") or (provider == "gemini" and not is_pdf):
+            texto_doc = _extrair_texto_documento(documento_bytes, filename=documento_nome, mimetype=documento_mime)
+            if not texto_doc:
+                rotulo = "Word (.docx/.doc)" if is_word else ("PDF" if is_pdf else "documento")
                 return (
-                    f"Recebi seu documento PDF ({pdf_nome or 'documento.pdf'}), mas não foi possível extrair texto legível dele "
-                    "(pode ser um documento digitalizado ou escaneado como imagem). "
-                    "Por favor, tire uma foto legível da página e envie como imagem para que eu possa analisar."
+                    f"Recebi seu documento {rotulo} ({documento_nome}), mas não foi possível extrair o texto legível dele "
+                    "(pode ser um documento digitalizado, protegido ou em formato binário não suportado). "
+                    "Por favor, envie o arquivo em formato .docx, .pdf ou tire uma foto legível da folha para que eu possa analisar."
                 )
-            prefixo_pdf = (
-                f"[Documento PDF anexado: {pdf_nome or 'documento.pdf'}]\n"
+            rotulo_header = "Documento Word" if is_word else ("Documento PDF" if is_pdf else "Documento")
+            prefixo_doc = (
+                f"[{rotulo_header} anexado: {documento_nome}]\n"
                 f"--- Conteúdo extraído do documento ---\n"
-                f"{texto_pdf}\n"
+                f"{texto_doc}\n"
                 f"--- Fim do conteúdo extraído ---\n\n"
             )
             if txt and not txt.startswith("[Documento"):
-                txt = f"{prefixo_pdf}Mensagem do usuário: {txt}"
+                txt = f"{prefixo_doc}Mensagem do usuário: {txt}"
             else:
-                txt = f"{prefixo_pdf}Por favor, analise o documento acima."
-        elif provider == "gemini":
-            texto_pdf = _extrair_texto_pdf(pdf_bytes)
-            if texto_pdf:
-                prefixo_pdf = (
-                    f"[Documento PDF anexado: {pdf_nome or 'documento.pdf'}]\n"
+                txt = f"{prefixo_doc}Por favor, analise o documento acima."
+        elif provider == "gemini" and is_pdf:
+            texto_doc = _extrair_texto_documento(documento_bytes, filename=documento_nome, mimetype=documento_mime)
+            if texto_doc:
+                prefixo_doc = (
+                    f"[Documento PDF anexado: {documento_nome}]\n"
                     f"--- Conteúdo extraído do documento ---\n"
-                    f"{texto_pdf}\n"
+                    f"{texto_doc}\n"
                     f"--- Fim do conteúdo extraído ---\n\n"
                 )
                 if txt and not txt.startswith("[Documento"):
-                    txt = f"{prefixo_pdf}Mensagem do usuário: {txt}"
+                    txt = f"{prefixo_doc}Mensagem do usuário: {txt}"
                 else:
-                    txt = f"{prefixo_pdf}Por favor, analise o documento acima."
+                    txt = f"{prefixo_doc}Por favor, analise o documento acima."
 
     img_b64 = _clean_base64(imagem_bytes) if imagem_bytes else ""
     img_mime = (imagem_mime or "image/jpeg").split(";")[0].strip().lower() or "image/jpeg"
@@ -10823,19 +10961,19 @@ def ai_wa_reply(
                             {"inline_data": {"mime_type": img_mime, "data": img_b64}}
                         )
                         break
-            if pdf_bytes:
+            if is_pdf and documento_bytes:
                 for c_turn in reversed(contents):
                     if c_turn.get("role") == "user":
                         c_turn["parts"].append(
-                            {"inline_data": {"mime_type": "application/pdf", "data": _clean_base64(pdf_bytes)}}
+                            {"inline_data": {"mime_type": "application/pdf", "data": _clean_base64(documento_bytes)}}
                         )
                         break
         else:
             user_parts = [{"text": f"Número: {numero}\nMensagem: {txt}"}]
             if img_b64:
                 user_parts.append({"inline_data": {"mime_type": img_mime, "data": img_b64}})
-            if pdf_bytes:
-                user_parts.append({"inline_data": {"mime_type": "application/pdf", "data": _clean_base64(pdf_bytes)}})
+            if is_pdf and documento_bytes:
+                user_parts.append({"inline_data": {"mime_type": "application/pdf", "data": _clean_base64(documento_bytes)}})
             contents = [
                 {
                     "role": "user",
@@ -10906,8 +11044,8 @@ def ai_wa_reply(
         fb_parts = [{"text": f"Número: {numero}\nMensagem: {txt}"}]
         if img_b64:
             fb_parts.append({"inline_data": {"mime_type": img_mime, "data": img_b64}})
-        if pdf_bytes:
-            fb_parts.append({"inline_data": {"mime_type": "application/pdf", "data": _clean_base64(pdf_bytes)}})
+        if is_pdf and documento_bytes:
+            fb_parts.append({"inline_data": {"mime_type": "application/pdf", "data": _clean_base64(documento_bytes)}})
         payload_fb = {
             "system_instruction": {"parts": [{"text": system}]},
             "contents": [
@@ -44261,7 +44399,8 @@ def webhook_whatsapp():
                         continue
 
                     if not conteudo:
-                        conteudo = f"Por favor, analise o documento PDF anexado ({pdf_nome or 'documento.pdf'})."
+                        rotulo = "Word" if (pdf_nome and pdf_nome.lower().endswith((".docx", ".doc"))) else "PDF"
+                        conteudo = f"Por favor, analise o documento {rotulo} anexado ({pdf_nome or 'documento'})."
 
                 if not conteudo:
                     continue
@@ -44397,6 +44536,9 @@ def webhook_whatsapp():
                                 imagem_mime=imagem_mime,
                                 pdf_bytes=pdf_bytes,
                                 pdf_nome=pdf_nome,
+                                doc_bytes=pdf_bytes,
+                                doc_nome=pdf_nome,
+                                doc_mime=pdf_mime,
                             )
                             if resposta:
                                 wa_send_text(numero, resposta)
