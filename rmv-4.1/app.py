@@ -9884,6 +9884,102 @@ def _transcribe_audio_local(audio_bytes, filename=None):
     """
     if not audio_bytes:
         return ""
+    try:
+        cfg_ia = ai_wa_cfg() if callable(globals().get("ai_wa_cfg")) else {}
+        ollama_url = str((cfg_ia or {}).get("ollama_url") or "").strip().rstrip("/")
+        ollama_model = str((cfg_ia or {}).get("model") or "gemma4:e4b").strip() or "gemma4:e4b"
+        if ollama_url:
+            import json as _json
+            import os as _os
+            import shutil as _shutil
+            import subprocess as _subprocess
+            import tempfile as _tempfile
+            import urllib.request as _urlreq
+            import uuid as _uuid
+
+            ext = (
+                filename.rsplit(".", 1)[-1].strip().lower()
+                if filename and "." in filename
+                else "ogg"
+            ) or "ogg"
+            with _tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as tmp_in:
+                tmp_in.write(audio_bytes)
+                in_path = tmp_in.name
+
+            wav_path = in_path + ".16k.wav"
+            send_path = in_path
+            send_name = f"audio.{ext}"
+            send_mime = f"audio/{ext}"
+            try:
+                ffmpeg_bin = (
+                    "/usr/bin/ffmpeg"
+                    if _os.path.exists("/usr/bin/ffmpeg")
+                    else _shutil.which("ffmpeg")
+                )
+                if ffmpeg_bin:
+                    proc = _subprocess.run(
+                        [
+                            ffmpeg_bin,
+                            "-y",
+                            "-i",
+                            in_path,
+                            "-ar",
+                            "16000",
+                            "-ac",
+                            "1",
+                            "-c:a",
+                            "pcm_s16le",
+                            wav_path,
+                        ],
+                        capture_output=True,
+                        timeout=30,
+                    )
+                    if proc.returncode == 0 and _os.path.exists(wav_path) and _os.path.getsize(wav_path) > 0:
+                        send_path = wav_path
+                        send_name = "audio.wav"
+                        send_mime = "audio/wav"
+
+                with open(send_path, "rb") as f_audio:
+                    audio_payload = f_audio.read()
+
+                boundary = f"----WebKitFormBoundary{_uuid.uuid4().hex}"
+                crlf = "\r\n"
+                body = (
+                    f"--{boundary}{crlf}"
+                    f"Content-Disposition: form-data; name=\"model\"{crlf}{crlf}"
+                    f"{ollama_model}{crlf}"
+                    f"--{boundary}{crlf}"
+                    f"Content-Disposition: form-data; name=\"file\"; filename=\"{send_name}\"{crlf}"
+                    f"Content-Type: {send_mime}{crlf}{crlf}"
+                ).encode("utf-8") + audio_payload + f"{crlf}--{boundary}--{crlf}".encode("utf-8")
+
+                req = _urlreq.Request(
+                    f"{ollama_url}/v1/audio/transcriptions",
+                    data=body,
+                    headers={
+                        "Authorization": "Bearer ollama",
+                        "Content-Type": f"multipart/form-data; boundary={boundary}",
+                    },
+                    method="POST",
+                )
+                with _urlreq.urlopen(req, timeout=60) as resp:
+                    raw_resp = resp.read().decode("utf-8", errors="replace")
+                parsed = _json.loads(raw_resp)
+                txt = str((parsed or {}).get("text") or "").strip()
+                if txt:
+                    app.logger.info("[wa-audio] Transcrito via Ollama (%s): %d chars", ollama_model, len(txt))
+                    return txt
+            except Exception as e:
+                app.logger.warning("[wa-audio] Falha na transcrição via Ollama (%s): %s", ollama_url, e)
+            finally:
+                for p in (in_path, wav_path):
+                    try:
+                        if p and _os.path.exists(p):
+                            _os.remove(p)
+                    except Exception:
+                        pass
+    except Exception:
+        pass
     import os
     import shutil
     import subprocess
