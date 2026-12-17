@@ -9879,377 +9879,162 @@ def _get_faster_whisper_model(model_size):
 
 
 def _transcribe_audio_local(audio_bytes, filename=None):
-    """Tenta transcrever áudio localmente usando faster-whisper ou whisper, se disponíveis.
-    Se ffmpeg estiver presente (/usr/bin/ffmpeg ou PATH), converte o áudio para WAV 16kHz mono.
+    """Transcreve áudio localmente com faster-whisper (convertendo via ffmpeg para WAV 16kHz mono
+    e lendo via wave/numpy para evitar erro de metadata_errors) e usa apenas o Ollama para refinar.
     """
     if not audio_bytes:
         return ""
-    try:
-        cfg_ia = ai_wa_cfg() if callable(globals().get("ai_wa_cfg")) else {}
-        provider = (
-            ai_provider_norm((cfg_ia or {}).get("provider") or "gemini")
-            if callable(globals().get("ai_provider_norm"))
-            else ((cfg_ia or {}).get("provider") or "gemini").strip().lower()
-        )
-        if provider == "ollama":
-            ollama_url = str(
-                (cfg_ia or {}).get("ollama_url") or DEFAULT_OLLAMA_URL
-            ).strip().rstrip("/")
-            raw_model = str((cfg_ia or {}).get("model") or "").strip()
-            ollama_model = (
-                ai_model_norm("ollama", raw_model)
-                if callable(globals().get("ai_model_norm"))
-                else (raw_model or DEFAULT_OLLAMA_MODEL)
-            )
-            if not ollama_model:
-                ollama_model = DEFAULT_OLLAMA_MODEL
-            if not ollama_url:
-                ollama_url = DEFAULT_OLLAMA_URL
 
-            import base64 as _base64
-            import json as _json
-            import os as _os
-            import shutil as _shutil
-            import subprocess as _subprocess
-            import tempfile as _tempfile
-            import urllib.error as _urlerr
-            import urllib.request as _urlreq
-            import uuid as _uuid
-
-            ext = (
-                filename.rsplit(".", 1)[-1].strip().lower()
-                if filename and "." in filename
-                else "ogg"
-            ) or "ogg"
-            with _tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as tmp_in:
-                tmp_in.write(audio_bytes)
-                in_path = tmp_in.name
-
-            wav_path = in_path + ".16k.wav"
-            send_path = in_path
-            send_name = f"audio.{ext}"
-            send_mime = f"audio/{ext}"
-            try:
-                ffmpeg_bin = (
-                    "/usr/bin/ffmpeg"
-                    if _os.path.exists("/usr/bin/ffmpeg")
-                    else _shutil.which("ffmpeg")
-                )
-                if ffmpeg_bin:
-                    proc = _subprocess.run(
-                        [
-                            ffmpeg_bin,
-                            "-y",
-                            "-i",
-                            in_path,
-                            "-vn",
-                            "-ar",
-                            "16000",
-                            "-ac",
-                            "1",
-                            "-c:a",
-                            "pcm_s16le",
-                            wav_path,
-                        ],
-                        capture_output=True,
-                        timeout=30,
-                    )
-                    if (
-                        proc.returncode == 0
-                        and _os.path.exists(wav_path)
-                        and _os.path.getsize(wav_path) > 0
-                    ):
-                        send_path = wav_path
-                        send_name = "audio.wav"
-                        send_mime = "audio/wav"
-
-                with open(send_path, "rb") as f_audio:
-                    audio_payload = f_audio.read()
-
-                # 1. Tenta /v1/audio/transcriptions
-                need_chat_fallback = False
-                boundary = f"----WebKitFormBoundary{_uuid.uuid4().hex}"
-                crlf = "\r\n"
-                body = (
-                    f"--{boundary}{crlf}"
-                    f"Content-Disposition: form-data; name=\"model\"{crlf}{crlf}"
-                    f"{ollama_model}{crlf}"
-                    f"--{boundary}{crlf}"
-                    f"Content-Disposition: form-data; name=\"file\"; filename=\"{send_name}\"{crlf}"
-                    f"Content-Type: {send_mime}{crlf}{crlf}"
-                ).encode("utf-8") + audio_payload + f"{crlf}--{boundary}--{crlf}".encode("utf-8")
-
-                req = _urlreq.Request(
-                    f"{ollama_url}/v1/audio/transcriptions",
-                    data=body,
-                    headers={
-                        "Authorization": "Bearer ollama",
-                        "Content-Type": f"multipart/form-data; boundary={boundary}",
-                    },
-                    method="POST",
-                )
-                try:
-                    with _urlreq.urlopen(req, timeout=60) as resp:
-                        raw_resp = resp.read().decode("utf-8", errors="replace")
-                    parsed = _json.loads(raw_resp) if raw_resp else {}
-                    txt = str(
-                        (parsed or {}).get("text")
-                        or (parsed or {}).get("transcript")
-                        or ""
-                    ).strip()
-                    if txt:
-                        app.logger.info(
-                            "[wa-audio] Transcrito via Ollama /v1/audio/transcriptions (%s): %d chars",
-                            ollama_model,
-                            len(txt),
-                        )
-                        return txt
-                except _urlerr.HTTPError as he:
-                    if he.code == 404:
-                        app.logger.info(
-                            "[wa-audio] Ollama /v1/audio/transcriptions retornou 404. Usando /api/chat..."
-                        )
-                        need_chat_fallback = True
-                    else:
-                        raise
-
-                # 2. Se retornou 404, usa /api/chat pedindo só a transcrição literal em PT-BR
-                if need_chat_fallback:
-                    audio_b64 = _base64.b64encode(audio_payload).decode("ascii")
-                    chat_payload = {
-                        "model": ollama_model,
-                        "messages": [
-                            {
-                                "role": "user",
-                                "content": (
-                                    "Transcreva este áudio literalmente em português do Brasil. "
-                                    "Responda apenas com a transcrição literal, sem comentários ou explicações adicionais."
-                                ),
-                                "audio": [audio_b64],
-                            }
-                        ],
-                        "stream": False,
-                        "options": {
-                            "temperature": 0.1,
-                        },
-                    }
-                    chat_req = _urlreq.Request(
-                        f"{ollama_url}/api/chat",
-                        data=_json.dumps(chat_payload).encode("utf-8"),
-                        headers={
-                            "Content-Type": "application/json",
-                            "Authorization": "Bearer ollama",
-                        },
-                        method="POST",
-                    )
-                    with _urlreq.urlopen(chat_req, timeout=90) as c_resp:
-                        raw_chat = c_resp.read().decode("utf-8", errors="replace")
-                    chat_parsed = _json.loads(raw_chat) if raw_chat else {}
-                    msg_obj = (chat_parsed or {}).get("message") or {}
-                    txt = str(msg_obj.get("content") or "").strip()
-                    if not txt and msg_obj.get("thinking"):
-                        txt = str(msg_obj.get("thinking") or "").strip()
-                    if txt:
-                        app.logger.info(
-                            "[wa-audio] Transcrito via Ollama /api/chat (%s): %d chars",
-                            ollama_model,
-                            len(txt),
-                        )
-                        return txt
-            except Exception as e:
-                app.logger.warning(
-                    "[wa-audio] Falha na transcrição via Ollama (%s): %s", ollama_url, e
-                )
-            finally:
-                for p in (in_path, wav_path):
-                    try:
-                        if p and _os.path.exists(p):
-                            _os.remove(p)
-                    except Exception:
-                        pass
-    except Exception:
-        pass
+    import json as _json
     import os
     import shutil
     import subprocess
     import tempfile
+    import urllib.request as _urlreq
+    import wave
+    import numpy as np
 
     ext = (
         filename.rsplit(".", 1)[-1].strip().lower()
         if filename and "." in filename
         else "ogg"
     ) or "ogg"
-    model_size = (os.environ.get("WHISPER_MODEL") or "base").strip() or "base"
 
-    # 1. Tenta faster-whisper
+    with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as tmp:
+        tmp.write(audio_bytes)
+        tmp_path = tmp.name
+
+    wav_path = None
     try:
-        from faster_whisper import WhisperModel  # Verifica importabilidade
+        ffmpeg_bin = (
+            "/usr/bin/ffmpeg"
+            if os.path.exists("/usr/bin/ffmpeg")
+            else shutil.which("ffmpeg")
+        )
+        if not ffmpeg_bin:
+            app.logger.warning("[wa-audio] ffmpeg não encontrado para converter áudio.")
+            return ""
 
-        with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as tmp:
-            tmp.write(audio_bytes)
-            tmp_path = tmp.name
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as wtmp:
+            wav_path = wtmp.name
 
-        wav_path = None
-        target_path = tmp_path
+        cmd = [
+            ffmpeg_bin,
+            "-y",
+            "-i",
+            tmp_path,
+            "-vn",
+            "-ar",
+            "16000",
+            "-ac",
+            "1",
+            "-c:a",
+            "pcm_s16le",
+            wav_path,
+        ]
+        res = subprocess.run(
+            cmd,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=30,
+        )
+        if (
+            res.returncode != 0
+            or not os.path.exists(wav_path)
+            or os.path.getsize(wav_path) <= 44
+        ):
+            app.logger.warning("[wa-audio] Falha ao converter áudio para WAV com ffmpeg.")
+            return ""
+
+        texto_bruto = ""
         try:
-            # Conversão para WAV 16kHz mono via ffmpeg se disponível
-            ffmpeg_bin = (
-                "/usr/bin/ffmpeg"
-                if os.path.exists("/usr/bin/ffmpeg")
-                else shutil.which("ffmpeg")
-            )
-            if ffmpeg_bin:
-                try:
-                    with tempfile.NamedTemporaryFile(
-                        suffix=".wav", delete=False
-                    ) as wtmp:
-                        wav_path = wtmp.name
-                    cmd = [
-                        ffmpeg_bin,
-                        "-y",
-                        "-i",
-                        tmp_path,
-                        "-vn",
-                        "-ar",
-                        "16000",
-                        "-ac",
-                        "1",
-                        "-c:a",
-                        "pcm_s16le",
-                        wav_path,
-                    ]
-                    res = subprocess.run(
-                        cmd,
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                        timeout=25,
-                    )
-                    if (
-                        res.returncode == 0
-                        and os.path.exists(wav_path)
-                        and os.path.getsize(wav_path) > 0
-                    ):
-                        target_path = wav_path
-                        app.logger.info(
-                            "[wa-audio] Áudio convertido para WAV 16kHz mono via ffmpeg (%s).",
-                            ffmpeg_bin,
-                        )
-                except Exception as conv_err:
-                    app.logger.warning(
-                        "[wa-audio] Conversão ffmpeg falhou (usando arquivo original): %s",
-                        conv_err,
-                    )
+            from faster_whisper import WhisperModel
 
-            app.logger.info(
-                "[wa-audio] Transcrevendo via faster-whisper (modelo=%s, arq=%s)",
-                model_size,
-                os.path.basename(target_path),
-            )
-            model = _get_faster_whisper_model(model_size)
-            try:
-                segments, _ = model.transcribe(target_path, language="pt")
-            except TypeError as te:
-                if "metadata_errors" not in str(te):
-                    raise
-                import wave
-                import numpy as np
+            model_size = (os.environ.get("WHISPER_MODEL") or "small").strip() or "small"
+            device = (os.environ.get("WHISPER_DEVICE") or "cpu").strip() or "cpu"
+            compute_type = (
+                os.environ.get("WHISPER_COMPUTE_TYPE") or "int8"
+            ).strip() or "int8"
 
-                pcm_path = None
-                try:
-                    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as ptmp:
-                        pcm_path = ptmp.name
-                    if ffmpeg_bin:
-                        r_pcm = subprocess.run(
-                            [
-                                ffmpeg_bin,
-                                "-y",
-                                "-i",
-                                target_path,
-                                "-vn",
-                                "-ar",
-                                "16000",
-                                "-ac",
-                                "1",
-                                "-c:a",
-                                "pcm_s16le",
-                                pcm_path,
-                            ],
-                            stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL,
-                            timeout=25,
-                        )
-                    else:
-                        r_pcm = None
-                    src_wav = pcm_path if (r_pcm and r_pcm.returncode == 0 and os.path.exists(pcm_path) and os.path.getsize(pcm_path) > 44) else target_path
-                    with wave.open(src_wav, "rb") as wf:
-                        frames = wf.readframes(wf.getnframes())
-                    audio_np = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
-                    segments, _ = model.transcribe(audio_np, language="pt")
-                finally:
-                    if pcm_path and os.path.exists(pcm_path):
-                        try:
-                            os.remove(pcm_path)
-                        except Exception:
-                            pass
-            text = " ".join(
-                (seg.text or "").strip()
-                for seg in segments
-                if (seg.text or "").strip()
+            with wave.open(wav_path, "rb") as wf:
+                frames = wf.readframes(wf.getnframes())
+            audio_np = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+
+            w_model = WhisperModel(model_size, device=device, compute_type=compute_type)
+            segments, _ = w_model.transcribe(audio_np, language="pt")
+            texto_bruto = " ".join(
+                (seg.text or "").strip() for seg in segments if (seg.text or "").strip()
             ).strip()
-            if text:
-                app.logger.info(
-                    "[wa-audio] faster-whisper concluiu transcrição (%d caracteres).",
-                    len(text),
-                )
-                return text
-            app.logger.warning("[wa-audio] faster-whisper retornou transcrição vazia.")
-        finally:
-            for p in (tmp_path, wav_path):
-                if p and os.path.exists(p):
-                    try:
-                        os.remove(p)
-                    except Exception:
-                        pass
-    except ImportError:
-        app.logger.info("[wa-audio] faster-whisper não instalado no ambiente.")
-    except Exception as e:
-        app.logger.warning("[wa-audio] Falha na transcrição local faster-whisper: %s", e)
-
-    # 2. Tenta whisper (OpenAI Whisper)
-    try:
-        import whisper
-
-        with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as tmp:
-            tmp.write(audio_bytes)
-            tmp_path = tmp.name
-        try:
-            app.logger.info(
-                "[wa-audio] Transcrevendo via whisper (modelo=%s, arq=%s)",
-                model_size,
-                os.path.basename(tmp_path),
+        except ImportError:
+            app.logger.warning(
+                "[wa-audio] faster-whisper não está instalado no ambiente (pip install faster-whisper)."
             )
-            model = whisper.load_model(model_size)
-            result = model.transcribe(tmp_path, language="pt")
-            text = str(result.get("text") or "").strip()
-            if text:
-                app.logger.info(
-                    "[wa-audio] whisper concluiu transcrição (%d caracteres).",
-                    len(text),
-                )
-                return text
-            app.logger.warning("[wa-audio] whisper retornou transcrição vazia.")
-        finally:
-            if os.path.exists(tmp_path):
-                try:
-                    os.remove(tmp_path)
-                except Exception:
-                    pass
-    except ImportError:
-        app.logger.info("[wa-audio] whisper não instalado no ambiente.")
-    except Exception as e:
-        app.logger.warning("[wa-audio] Falha na transcrição local whisper: %s", e)
+            return ""
+        except Exception as w_err:
+            app.logger.warning("[wa-audio] Erro no faster-whisper: %s", w_err)
+            return ""
 
-    return ""
+        if not texto_bruto:
+            return ""
+
+        # Refinamento opcional apenas via Ollama (sem chaves externas)
+        try:
+            cfg_ia = ai_wa_cfg() if callable(globals().get("ai_wa_cfg")) else {}
+            ollama_url = str(
+                (cfg_ia or {}).get("ollama_url")
+                or globals().get("DEFAULT_OLLAMA_URL")
+                or "http://127.0.0.1:11434"
+            ).strip().rstrip("/")
+            raw_model = str((cfg_ia or {}).get("model") or "").strip()
+            ollama_model = (
+                ai_model_norm("ollama", raw_model)
+                if callable(globals().get("ai_model_norm"))
+                else (raw_model or globals().get("DEFAULT_OLLAMA_MODEL") or "")
+            )
+            if ollama_url and ollama_model:
+                payload = {
+                    "model": ollama_model,
+                    "messages": [
+                        {
+                            "role": "system",
+                            "content": (
+                                "Você corrige apenas pontuação, acentuação e erros óbvios de transcrição "
+                                "em português do Brasil. Não resuma, não responda ao conteúdo e não "
+                                "adicione nada além do texto corrigido."
+                            ),
+                        },
+                        {"role": "user", "content": texto_bruto},
+                    ],
+                    "stream": False,
+                    "options": {"temperature": 0.0},
+                }
+                req = _urlreq.Request(
+                    f"{ollama_url}/api/chat",
+                    data=_json.dumps(payload).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with _urlreq.urlopen(req, timeout=30) as resp:
+                    data = _json.loads(resp.read().decode("utf-8", errors="replace"))
+                refinado = str(
+                    ((data or {}).get("message") or {}).get("content") or ""
+                ).strip()
+                if refinado:
+                    return refinado
+        except Exception as o_err:
+            app.logger.info(
+                "[wa-audio] Refinamento via Ollama ignorado (%s); usando transcrição direta.",
+                o_err,
+            )
+
+        return texto_bruto
+    finally:
+        for p in (tmp_path, wav_path):
+            try:
+                if p and os.path.exists(p):
+                    os.remove(p)
+            except Exception:
+                pass
 
 
 def _transcribe_audio_remote(audio_bytes, mime, filename, key, provider_remote):
