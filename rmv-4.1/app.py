@@ -9760,21 +9760,39 @@ def _transcribe_audio_local(audio_bytes, filename=None):
     """Tenta transcrever áudio localmente usando faster-whisper ou whisper, se disponíveis."""
     if not audio_bytes:
         return ""
-    import tempfile, os
-    ext = filename.split(".")[-1] if filename and "." in filename else "ogg"
+    import os
+    import tempfile
+
+    ext = (
+        filename.rsplit(".", 1)[-1].strip().lower()
+        if filename and "." in filename
+        else "ogg"
+    ) or "ogg"
+    model_size = (os.environ.get("WHISPER_MODEL") or "base").strip() or "base"
 
     # 1. Tenta faster-whisper
     try:
         from faster_whisper import WhisperModel
+
         with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as tmp:
             tmp.write(audio_bytes)
             tmp_path = tmp.name
         try:
-            model = WhisperModel("tiny", device="cpu", compute_type="int8")
+            app.logger.info(
+                "[wa-audio] Transcrevendo via faster-whisper (modelo=%s, arq=%s)",
+                model_size,
+                os.path.basename(tmp_path),
+            )
+            model = WhisperModel(model_size, device="cpu", compute_type="int8")
             segments, _ = model.transcribe(tmp_path, language="pt")
-            text = " ".join((seg.text or "").strip() for seg in segments if (seg.text or "").strip()).strip()
+            text = " ".join(
+                (seg.text or "").strip()
+                for seg in segments
+                if (seg.text or "").strip()
+            ).strip()
             if text:
                 return text
+            app.logger.warning("[wa-audio] faster-whisper retornou transcrição vazia.")
         finally:
             if os.path.exists(tmp_path):
                 try:
@@ -9782,22 +9800,29 @@ def _transcribe_audio_local(audio_bytes, filename=None):
                 except Exception:
                     pass
     except ImportError:
-        pass
+        app.logger.info("[wa-audio] faster-whisper não instalado no ambiente.")
     except Exception as e:
         app.logger.warning("[wa-audio] Falha na transcrição local faster-whisper: %s", e)
 
     # 2. Tenta whisper (OpenAI Whisper)
     try:
         import whisper
+
         with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as tmp:
             tmp.write(audio_bytes)
             tmp_path = tmp.name
         try:
-            model = whisper.load_model("tiny")
+            app.logger.info(
+                "[wa-audio] Transcrevendo via whisper (modelo=%s, arq=%s)",
+                model_size,
+                os.path.basename(tmp_path),
+            )
+            model = whisper.load_model(model_size)
             result = model.transcribe(tmp_path, language="pt")
             text = str(result.get("text") or "").strip()
             if text:
                 return text
+            app.logger.warning("[wa-audio] whisper retornou transcrição vazia.")
         finally:
             if os.path.exists(tmp_path):
                 try:
@@ -9805,7 +9830,7 @@ def _transcribe_audio_local(audio_bytes, filename=None):
                 except Exception:
                     pass
     except ImportError:
-        pass
+        app.logger.info("[wa-audio] whisper não instalado no ambiente.")
     except Exception as e:
         app.logger.warning("[wa-audio] Falha na transcrição local whisper: %s", e)
 
@@ -9884,13 +9909,11 @@ def wa_transcribe_audio(msg_data):
     cfg = ai_wa_cfg()
     provider = ai_provider_norm(cfg.get("provider") or "gemini")
     if provider == "ollama":
-        # 1. Tenta transcrição local (faster-whisper ou whisper)
         local_text = _transcribe_audio_local(audio_bytes, filename)
         if local_text:
             app.logger.info("[wa-ai] Áudio transcrito com sucesso via whisper local.")
             return local_text
 
-        # 2. Tenta chave de fallback de Gemini ou OpenAI
         fb_key = (
             (cfg.get("api_key") or "").strip()
             or (os.environ.get("GEMINI_API_KEY") or "").strip()
@@ -9917,9 +9940,8 @@ def wa_transcribe_audio(msg_data):
                     e,
                 )
 
-        # 3. Nenhuma ferramenta ou chave de transcrição disponível
-        app.logger.info(
-            "[wa-ai] Transcrição de áudio não disponível no Ollama/VPS sem whisper local ou chave de fallback. Solicitando texto."
+        app.logger.warning(
+            "[wa-ai] Nenhuma transcrição disponível para o áudio (local ou fallback)."
         )
         return ""
 
@@ -13792,11 +13814,11 @@ def _candidato_gerar_pdf(candidato, dados):
 
     pasta = os.path.join(UPLOAD_ROOT, "candidatos")
     os.makedirs(pasta, exist_ok=True)
-    
+
     nome_cand = _clean_file_part(_candidato_texto(dados, "nome", 100) or candidato.nome or "", 80, "Candidato")
     cargo_cand = _clean_file_part(_candidato_texto(dados, "cargo_desejado", 80), 60, "Candidato")
     data_str = localnow().strftime("%d-%m-%Y")
-    
+
     nome_arquivo = f"FICHA DE CADASTRO_{nome_cand}_{cargo_cand}_{data_str}.pdf"
     caminho = os.path.join(pasta, nome_arquivo)
     estilos = getSampleStyleSheet()
@@ -21708,7 +21730,7 @@ def _gerar_aviso_previo_pdf(
                 f"<b>rescisão antecipada de meu contrato de trabalho</b>, em acordo mútuo com a empresa, "
                 f"conforme art. 484-A da CLT (rescisão consensual)."
             )
-        
+
         if demissao_aviso == "nao_cumprira":
             texto_prazo = (
                 f"Declaro que <b>não cumprirei</b> o aviso prévio de <b>{total_dias} dias</b> previsto no "
@@ -23872,7 +23894,7 @@ def api_app_versao():
     """Retorna versão mínima e atual do app (Config > App ou variáveis de ambiente)."""
     pol = _app_version_policy()
     dl_url = pol["download_url"]
-    
+
     # Se a URL for da Google Play, forçamos um campo 'tipo' para o app saber como tratar
     return jsonify(
         {
@@ -23904,7 +23926,7 @@ def _get_min_version_from_file():
 
 def _app_version_policy():
     versao_gerada = _get_min_version_from_file()
-    
+
     min_cfg = gc("app_version_minima", str(versao_gerada))
     cur_cfg = gc("app_version_atual", "")
     dl_cfg = (gc("app_download_url", "") or "").strip()
@@ -29633,7 +29655,7 @@ def api_escala_vincular_funcionarios(id):
                 "erro": f"Funcionário {f.nome} já está vinculado a esta escala em período sobreposto. Encerre o vínculo existente antes de criar outro.",
                 "conflito_funcionario_id": fid,
             }), 409
-        
+
         # Se substituir_escala_atual=true e há conflito na mesma escala, atualizar em vez de criar novo
         if conflito_mesmo and substituir_escala_atual:
             if conflito_mesmo.data_inicio == data_ini:
@@ -30547,18 +30569,18 @@ def api_rh_mensagens_chat(fid):
     f = db.get_or_404(Funcionario, fid)
     if _status_norm(f.status) in ("demitido", "inativo") or not bool(getattr(f, "app_ativo", True)):
         return jsonify({"erro": "Funcionario sem acesso ao aplicativo."}), 404
-    
+
     # Paginação opcional: limite de 500 mensagens por vez
     limit = request.args.get("limit", 500, type=int)
     limit = min(limit, 1000)  # Máximo 1000
-    
+
     msgs = (
         MensagemApp.query.filter_by(funcionario_id=fid)
         .order_by(MensagemApp.enviado_em.asc())
         .limit(limit)
         .all()
     )
-    
+
     # Marcar mensagens do funcionário (não-RH) como lidas em BATCH usando UPDATE
     if msgs:
         unread_ids = [m.id for m in msgs if not m.de_rh and not m.lida]
@@ -30568,7 +30590,7 @@ def api_rh_mensagens_chat(fid):
                 MensagemApp.id.in_(unread_ids)
             ).update({MensagemApp.lida: True}, synchronize_session=False)
             db.session.commit()
-    
+
     audit_event(
         "mensagens_app_visualizar",
         "usuario",
