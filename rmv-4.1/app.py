@@ -9450,25 +9450,42 @@ def _extract_media_blob_generic(msg_data, media_type_key, default_mime, default_
 def _extract_audio_blob(msg_data):
     msg_obj = _wa_unwrap_message(msg_data)
     audio_obj = (
-        msg_obj.get("audioMessage", {})
-        if isinstance(msg_obj.get("audioMessage", {}), dict)
-        else {}
+        msg_obj.get("audioMessage")
+        or msg_obj.get("audio")
+        or (msg_data.get("audioMessage") if isinstance(msg_data, dict) else None)
+        or (msg_data.get("audio") if isinstance(msg_data, dict) else None)
+        or {}
     )
+    if not isinstance(audio_obj, dict):
+        audio_obj = {}
     mime = (
         audio_obj.get("mimetype")
         or audio_obj.get("mimeType")
-        or msg_data.get("mimetype")
-        or msg_data.get("mimeType")
+        or (msg_data.get("mimetype") if isinstance(msg_data, dict) else None)
+        or (msg_data.get("mimeType") if isinstance(msg_data, dict) else None)
         or "audio/ogg"
     )
     filename = (
         audio_obj.get("fileName")
-        or msg_data.get("fileName")
+        or (msg_data.get("fileName") if isinstance(msg_data, dict) else None)
         or f"audio.{_audio_ext_from_mime(mime)}"
     )
     blob, m, f = _extract_media_blob_generic(
         msg_data, "audioMessage", mime, filename
     )
+    if not blob and ("audio" in msg_obj or (isinstance(msg_data, dict) and "audio" in msg_data)):
+        blob, m, f = _extract_media_blob_generic(
+            msg_data, "audio", mime, filename
+        )
+    if blob:
+        app.logger.info(
+            "[wa-audio] Blob de áudio extraído: %d bytes (mime=%s, arq=%s)",
+            len(blob),
+            m or mime,
+            f or filename,
+        )
+    else:
+        app.logger.warning("[wa-audio] Nenhum blob de áudio extraído do payload.")
     return blob, (m or mime), (f or filename)
 
 
@@ -9521,6 +9538,92 @@ def _extract_document_blob(msg_data):
         msg_data, "documentMessage", mime, filename
     )
     return blob, (m or mime), (f or filename)
+
+
+def _renderizar_pdf_para_imagem(pdf_bytes, max_paginas=2, dpi=150):
+    """Renderiza as primeiras páginas de um PDF escaneado em bytes PNG usando pdftoppm + PIL."""
+    if not pdf_bytes or not pdf_bytes.startswith(b"%PDF"):
+        return None, None
+    import io
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    from PIL import Image
+
+    if not shutil.which("pdftoppm"):
+        return None, None
+
+    tmpdir = tempfile.mkdtemp(prefix="wa_pdf_")
+    try:
+        pdf_path = os.path.join(tmpdir, "doc.pdf")
+        out_prefix = os.path.join(tmpdir, "page")
+        with open(pdf_path, "wb") as f:
+            f.write(pdf_bytes)
+
+        cmd = [
+            "pdftoppm",
+            "-png",
+            "-r",
+            str(dpi),
+            "-f",
+            "1",
+            "-l",
+            str(max(1, int(max_paginas))),
+            pdf_path,
+            out_prefix,
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=25)
+        if res.returncode != 0:
+            app.logger.warning(
+                "[wa-pdf] pdftoppm falhou (rc=%s): %s",
+                res.returncode,
+                (res.stderr or "").strip(),
+            )
+            return None, None
+
+        png_files = sorted(
+            os.path.join(tmpdir, fn)
+            for fn in os.listdir(tmpdir)
+            if fn.lower().endswith(".png")
+        )
+        if not png_files:
+            return None, None
+
+        # Se houver mais de 1 página, empilha verticalmente para mandar 1 imagem limpa ao Ollama
+        imgs = []
+        for p in png_files:
+            with Image.open(p) as im:
+                imgs.append(im.convert("RGB"))
+
+        if len(imgs) == 1:
+            final_img = imgs[0]
+        else:
+            w = max(im.width for im in imgs)
+            h = sum(im.height for im in imgs)
+            final_img = Image.new("RGB", (w, h), (255, 255, 255))
+            y = 0
+            for im in imgs:
+                final_img.paste(im, (0, y))
+                y += im.height
+
+        # Limita largura máxima para não pesar no payload do Ollama
+        max_w = 1400
+        if final_img.width > max_w:
+            ratio = max_w / float(final_img.width)
+            final_img = final_img.resize(
+                (max_w, max(1, int(final_img.height * ratio))),
+                Image.Resampling.LANCZOS,
+            )
+
+        buf = io.BytesIO()
+        final_img.save(buf, format="PNG", optimize=True)
+        return buf.getvalue(), "image/png"
+    except Exception as e:
+        app.logger.warning("[wa-pdf] Falha ao renderizar PDF para imagem: %s", e)
+        return None, None
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 def _extrair_texto_pdf(pdf_bytes, max_paginas=15, max_chars=15000):
@@ -9756,11 +9859,34 @@ def _extrair_texto_documento(doc_bytes, filename=None, mimetype=None, max_chars=
     return ""
 
 
+_whisper_local_cache = {}
+
+
+def _get_faster_whisper_model(model_size):
+    """Retorna instância singleton em cache do WhisperModel do faster-whisper."""
+    if model_size not in _whisper_local_cache:
+        from faster_whisper import WhisperModel
+
+        try:
+            _whisper_local_cache[model_size] = WhisperModel(
+                model_size, device="cpu", compute_type="int8"
+            )
+        except Exception:
+            _whisper_local_cache[model_size] = WhisperModel(
+                model_size, device="cpu", compute_type="default"
+            )
+    return _whisper_local_cache[model_size]
+
+
 def _transcribe_audio_local(audio_bytes, filename=None):
-    """Tenta transcrever áudio localmente usando faster-whisper ou whisper, se disponíveis."""
+    """Tenta transcrever áudio localmente usando faster-whisper ou whisper, se disponíveis.
+    Se ffmpeg estiver presente (/usr/bin/ffmpeg ou PATH), converte o áudio para WAV 16kHz mono.
+    """
     if not audio_bytes:
         return ""
     import os
+    import shutil
+    import subprocess
     import tempfile
 
     ext = (
@@ -9772,33 +9898,133 @@ def _transcribe_audio_local(audio_bytes, filename=None):
 
     # 1. Tenta faster-whisper
     try:
-        from faster_whisper import WhisperModel
+        from faster_whisper import WhisperModel  # Verifica importabilidade
 
         with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as tmp:
             tmp.write(audio_bytes)
             tmp_path = tmp.name
+
+        wav_path = None
+        target_path = tmp_path
         try:
+            # Conversão para WAV 16kHz mono via ffmpeg se disponível
+            ffmpeg_bin = (
+                "/usr/bin/ffmpeg"
+                if os.path.exists("/usr/bin/ffmpeg")
+                else shutil.which("ffmpeg")
+            )
+            if ffmpeg_bin:
+                try:
+                    with tempfile.NamedTemporaryFile(
+                        suffix=".wav", delete=False
+                    ) as wtmp:
+                        wav_path = wtmp.name
+                    cmd = [
+                        ffmpeg_bin,
+                        "-y",
+                        "-i",
+                        tmp_path,
+                        "-vn",
+                        "-ar",
+                        "16000",
+                        "-ac",
+                        "1",
+                        "-c:a",
+                        "pcm_s16le",
+                        wav_path,
+                    ]
+                    res = subprocess.run(
+                        cmd,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        timeout=25,
+                    )
+                    if (
+                        res.returncode == 0
+                        and os.path.exists(wav_path)
+                        and os.path.getsize(wav_path) > 0
+                    ):
+                        target_path = wav_path
+                        app.logger.info(
+                            "[wa-audio] Áudio convertido para WAV 16kHz mono via ffmpeg (%s).",
+                            ffmpeg_bin,
+                        )
+                except Exception as conv_err:
+                    app.logger.warning(
+                        "[wa-audio] Conversão ffmpeg falhou (usando arquivo original): %s",
+                        conv_err,
+                    )
+
             app.logger.info(
                 "[wa-audio] Transcrevendo via faster-whisper (modelo=%s, arq=%s)",
                 model_size,
-                os.path.basename(tmp_path),
+                os.path.basename(target_path),
             )
-            model = WhisperModel(model_size, device="cpu", compute_type="int8")
-            segments, _ = model.transcribe(tmp_path, language="pt")
+            model = _get_faster_whisper_model(model_size)
+            try:
+                segments, _ = model.transcribe(target_path, language="pt")
+            except TypeError as te:
+                if "metadata_errors" not in str(te):
+                    raise
+                import wave
+                import numpy as np
+
+                pcm_path = None
+                try:
+                    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as ptmp:
+                        pcm_path = ptmp.name
+                    if ffmpeg_bin:
+                        r_pcm = subprocess.run(
+                            [
+                                ffmpeg_bin,
+                                "-y",
+                                "-i",
+                                target_path,
+                                "-vn",
+                                "-ar",
+                                "16000",
+                                "-ac",
+                                "1",
+                                "-c:a",
+                                "pcm_s16le",
+                                pcm_path,
+                            ],
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                            timeout=25,
+                        )
+                    else:
+                        r_pcm = None
+                    src_wav = pcm_path if (r_pcm and r_pcm.returncode == 0 and os.path.exists(pcm_path) and os.path.getsize(pcm_path) > 44) else target_path
+                    with wave.open(src_wav, "rb") as wf:
+                        frames = wf.readframes(wf.getnframes())
+                    audio_np = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+                    segments, _ = model.transcribe(audio_np, language="pt")
+                finally:
+                    if pcm_path and os.path.exists(pcm_path):
+                        try:
+                            os.remove(pcm_path)
+                        except Exception:
+                            pass
             text = " ".join(
                 (seg.text or "").strip()
                 for seg in segments
                 if (seg.text or "").strip()
             ).strip()
             if text:
+                app.logger.info(
+                    "[wa-audio] faster-whisper concluiu transcrição (%d caracteres).",
+                    len(text),
+                )
                 return text
             app.logger.warning("[wa-audio] faster-whisper retornou transcrição vazia.")
         finally:
-            if os.path.exists(tmp_path):
-                try:
-                    os.remove(tmp_path)
-                except Exception:
-                    pass
+            for p in (tmp_path, wav_path):
+                if p and os.path.exists(p):
+                    try:
+                        os.remove(p)
+                    except Exception:
+                        pass
     except ImportError:
         app.logger.info("[wa-audio] faster-whisper não instalado no ambiente.")
     except Exception as e:
@@ -9821,6 +10047,10 @@ def _transcribe_audio_local(audio_bytes, filename=None):
             result = model.transcribe(tmp_path, language="pt")
             text = str(result.get("text") or "").strip()
             if text:
+                app.logger.info(
+                    "[wa-audio] whisper concluiu transcrição (%d caracteres).",
+                    len(text),
+                )
                 return text
             app.logger.warning("[wa-audio] whisper retornou transcrição vazia.")
         finally:
@@ -9868,7 +10098,11 @@ def _transcribe_audio_remote(audio_bytes, mime, filename, key, provider_remote):
         return str(out.get("text") or out.get("transcript") or "").strip()
 
     if provider_remote == "gemini":
-        model = ai_model_norm("gemini", gc("ia_wa_model", "") or "")
+        raw_model = (gc("ia_wa_model", "") or "").strip()
+        model = ai_model_norm(
+            "gemini",
+            raw_model if "gemini" in raw_model.lower() else "gemini-1.5-flash",
+        )
         base = (gc("ia_gemini_url", "") or "").strip()
         url = (
             base
@@ -9905,6 +10139,7 @@ def _transcribe_audio_remote(audio_bytes, mime, filename, key, provider_remote):
 def wa_transcribe_audio(msg_data):
     audio_bytes, mime, filename = _extract_audio_blob(msg_data)
     if not audio_bytes:
+        app.logger.warning("[wa-ai] Nenhum áudio extraído para transcrição.")
         return ""
     cfg = ai_wa_cfg()
     provider = ai_provider_norm(cfg.get("provider") or "gemini")
@@ -9920,19 +10155,30 @@ def wa_transcribe_audio(msg_data):
             or (os.environ.get("OPENAI_API_KEY") or "").strip()
             or (gc("ia_gemini_api_key", "") or "").strip()
             or (gc("ia_openai_api_key", "") or "").strip()
+            or (gc("ia_wa_api_key", "") or "").strip()
         )
         if fb_key:
             fb_provider = "openai" if fb_key.startswith("sk-") else "gemini"
+            app.logger.info(
+                "[wa-ai] Whisper local indisponível. Tentando fallback remoto com %s...",
+                fb_provider,
+            )
             try:
                 remote_text = _transcribe_audio_remote(
                     audio_bytes, mime, filename, fb_key, fb_provider
                 )
                 if remote_text:
                     app.logger.info(
-                        "[wa-ai] Áudio transcrito com sucesso via fallback %s.",
+                        "[wa-ai] Áudio transcrito com sucesso via fallback %s (%d caracteres).",
                         fb_provider,
+                        len(remote_text),
                     )
                     return remote_text
+                else:
+                    app.logger.warning(
+                        "[wa-ai] Fallback remoto (%s) retornou transcrição vazia.",
+                        fb_provider,
+                    )
             except Exception as e:
                 app.logger.warning(
                     "[wa-ai] Falha na transcrição remota de fallback (%s): %s",
@@ -9941,12 +10187,15 @@ def wa_transcribe_audio(msg_data):
                 )
 
         app.logger.warning(
-            "[wa-ai] Nenhuma transcrição disponível para o áudio (local ou fallback)."
+            "[wa-ai] Nenhuma transcrição disponível para o áudio (whisper local indisponível e sem fallback remoto configurado)."
         )
         return ""
 
     key = (cfg.get("api_key") or "").strip()
     if not key:
+        app.logger.warning(
+            "[wa-ai] Provedor %s sem chave de API para transcrição.", provider
+        )
         return ""
     if key.startswith("AIza"):
         provider = "gemini"
@@ -44634,8 +44883,25 @@ def webhook_whatsapp():
                 if tipo_in == "audio" and not conteudo:
                     try:
                         conteudo = wa_transcribe_audio(msg_data)
+                        if conteudo:
+                            app.logger.info(
+                                "[wa-webhook] Áudio transcrito com sucesso para %s (%d caracteres): %s",
+                                _mask_phone(numero),
+                                len(conteudo),
+                                (conteudo[:60] + "...") if len(conteudo) > 60 else conteudo,
+                            )
+                        else:
+                            app.logger.warning(
+                                "[wa-webhook] Áudio recebido de %s não pôde ser transcrito.",
+                                _mask_phone(numero),
+                            )
                     except Exception as e:
                         diag["erros"].append(f"Falha transcricao audio: {str(e)}")
+                        app.logger.error(
+                            "[wa-webhook] Erro ao transcrever áudio para %s: %s",
+                            _mask_phone(numero),
+                            e,
+                        )
                         conteudo = ""
 
                 if tipo_in == "audio" and not conteudo:

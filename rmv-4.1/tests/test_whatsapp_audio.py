@@ -93,6 +93,48 @@ class WhatsAppAudioTests(unittest.TestCase):
             )
         )
 
+    def test_transcribe_audio_ollama_local_success(self):
+        msg = {
+            "messageType": "audioMessage",
+            "message": {"audioMessage": {"base64": base64.b64encode(b"ogg-data").decode(), "mimetype": "audio/ogg"}},
+        }
+        with (
+            patch.object(app_module, "ai_wa_cfg", return_value={"provider": "ollama", "api_key": ""}),
+            patch.object(app_module, "_transcribe_audio_local", return_value="texto local falado"),
+        ):
+            res = app_module.wa_transcribe_audio(msg)
+            self.assertEqual(res, "texto local falado")
+
+    def test_transcribe_audio_ollama_remote_fallback(self):
+        msg = {
+            "messageType": "audioMessage",
+            "message": {"audioMessage": {"base64": base64.b64encode(b"ogg-data").decode(), "mimetype": "audio/ogg"}},
+        }
+        with (
+            patch.object(app_module, "ai_wa_cfg", return_value={"provider": "ollama", "api_key": "AIzaSyTestKey"}),
+            patch.object(app_module, "_transcribe_audio_local", return_value=""),
+            patch.object(app_module, "_transcribe_audio_remote", return_value="texto fallback gemini") as mock_remote,
+        ):
+            res = app_module.wa_transcribe_audio(msg)
+            self.assertEqual(res, "texto fallback gemini")
+            self.assertTrue(mock_remote.called)
+            args = mock_remote.call_args[0]
+            self.assertEqual(args[4], "gemini")
+
+    def test_transcribe_audio_ollama_no_transcription_returns_empty(self):
+        msg = {
+            "messageType": "audioMessage",
+            "message": {"audioMessage": {"base64": base64.b64encode(b"ogg-data").decode(), "mimetype": "audio/ogg"}},
+        }
+        with (
+            patch.object(app_module, "ai_wa_cfg", return_value={"provider": "ollama", "api_key": ""}),
+            patch.object(app_module, "_transcribe_audio_local", return_value=""),
+            patch.dict("os.environ", {}, clear=True),
+            patch.object(app_module, "gc", return_value=""),
+        ):
+            res = app_module.wa_transcribe_audio(msg)
+            self.assertEqual(res, "")
+
 
 if __name__ == "__main__":
     unittest.main()
