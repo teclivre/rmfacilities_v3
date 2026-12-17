@@ -8871,7 +8871,7 @@ def ai_model_norm(provider, raw_model):
     if not s:
         if p == "ollama":
             return DEFAULT_OLLAMA_MODEL
-        return "gpt-4o-mini" if p == "openai" else "gemini-1.5-flash"
+        return "gpt-4o-mini" if p == "openai" else "gemini-2.5-flash"
     if p == "ollama":
         tok = re.split(r'[\s<>{}\[\]"\'\#?&]+', s)[0]
         tok = re.sub(r"[^A-Za-z0-9._\-:]", "", tok)
@@ -8886,7 +8886,7 @@ def ai_model_norm(provider, raw_model):
             return m.group(1)
         tok = re.split(r'[\s<>{}\[\]"\'\#?&:/]+', low)[0]
         tok = re.sub(r"[^a-z0-9._-]", "", tok)
-        return tok if tok.startswith("gemini-") else "gemini-1.5-flash"
+        return tok if tok.startswith("gemini-") else "gemini-2.5-flash"
     tok = re.split(r'[\s<>{}\[\]"\'\#?&:/]+', s)[0]
     tok = re.sub(r"[^A-Za-z0-9._-]", "", tok)
     if tok:
@@ -10197,7 +10197,7 @@ def _transcribe_audio_remote(audio_bytes, mime, filename, key, provider_remote):
         raw_model = (gc("ia_wa_model", "") or "").strip()
         model = ai_model_norm(
             "gemini",
-            raw_model if "gemini" in raw_model.lower() else "gemini-1.5-flash",
+            raw_model if "gemini" in raw_model.lower() else "gemini-2.5-flash",
         )
         base = (gc("ia_gemini_url", "") or "").strip()
         url = (
@@ -11572,7 +11572,7 @@ def ai_wa_reply(
             raise ValueError(
                 "API Key parece ser da OpenAI, mas o provedor selecionado é Gemini."
             )
-        mdl = model or "gemini-1.5-flash"
+        mdl = model or "gemini-2.5-flash"
         base = (gc("ia_gemini_url", "") or "").strip()
         url = (
             base
@@ -11788,7 +11788,7 @@ def _ia_gerar_texto(instrucao, system_prompt=None, max_tokens=4000):
             resp = "\n".join(b.get("text", "") for b in resp if isinstance(b, dict))
         return str(resp).strip()
     # Gemini
-    mdl = model or "gemini-1.5-flash"
+    mdl = model or "gemini-2.5-flash"
     base = (gc("ia_gemini_url", "") or "").strip()
     url = (
         base
