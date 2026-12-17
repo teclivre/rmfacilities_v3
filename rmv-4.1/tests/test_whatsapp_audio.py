@@ -135,6 +135,136 @@ class WhatsAppAudioTests(unittest.TestCase):
             res = app_module.wa_transcribe_audio(msg)
             self.assertEqual(res, "")
 
+    def test_transcribe_audio_local_ollama_v1_transcriptions(self):
+        audio_data = b"RIFF....WAVE"
+
+        def fake_ffmpeg(cmd, *args, **kwargs):
+            with open(cmd[-1], "wb") as f:
+                f.write(b"RIFFdummywavdata")
+            return MagicMock(returncode=0)
+
+        with (
+            patch.object(
+                app_module,
+                "ai_wa_cfg",
+                return_value={
+                    "provider": "ollama",
+                    "ollama_url": "https://maos-ollama.w4w5jj.easypanel.host",
+                    "model": "gemma4:e4b",
+                },
+            ),
+            patch("urllib.request.urlopen") as mock_urlopen,
+            patch("shutil.which", return_value="/usr/bin/ffmpeg"),
+            patch("subprocess.run", side_effect=fake_ffmpeg),
+        ):
+            resp_mock = MagicMock()
+            resp_mock.read.return_value = b'{"text": "Transcricao Ollama v1"}'
+            resp_mock.__enter__.return_value = resp_mock
+            mock_urlopen.return_value = resp_mock
+
+            res = app_module._transcribe_audio_local(audio_data, "teste.ogg")
+            self.assertEqual(res, "Transcricao Ollama v1")
+            req = mock_urlopen.call_args[0][0]
+            self.assertTrue(req.full_url.endswith("/v1/audio/transcriptions"))
+
+    def test_transcribe_audio_local_ollama_404_fallback_to_api_chat(self):
+        import urllib.error, io
+
+        audio_data = b"RIFF....WAVE"
+
+        def fake_ffmpeg(cmd, *args, **kwargs):
+            with open(cmd[-1], "wb") as f:
+                f.write(b"RIFFdummywavdata")
+            return MagicMock(returncode=0)
+
+        with (
+            patch.object(
+                app_module,
+                "ai_wa_cfg",
+                return_value={
+                    "provider": "ollama",
+                    "ollama_url": "https://maos-ollama.w4w5jj.easypanel.host",
+                    "model": "gemma4:e4b",
+                },
+            ),
+            patch("urllib.request.urlopen") as mock_urlopen,
+            patch("shutil.which", return_value="/usr/bin/ffmpeg"),
+            patch("subprocess.run", side_effect=fake_ffmpeg),
+        ):
+            resp_chat = MagicMock()
+            resp_chat.read.return_value = (
+                b'{"message": {"content": "Transcricao literal chat PT-BR"}}'
+            )
+            resp_chat.__enter__.return_value = resp_chat
+
+            err_404 = urllib.error.HTTPError(
+                "https://maos-ollama.w4w5jj.easypanel.host/v1/audio/transcriptions",
+                404,
+                "Not Found",
+                {},
+                io.BytesIO(b""),
+            )
+            mock_urlopen.side_effect = [err_404, resp_chat]
+
+            res = app_module._transcribe_audio_local(audio_data, "teste.ogg")
+            self.assertEqual(res, "Transcricao literal chat PT-BR")
+            self.assertEqual(mock_urlopen.call_count, 2)
+            first_url = mock_urlopen.call_args_list[0][0][0].full_url
+            second_url = mock_urlopen.call_args_list[1][0][0].full_url
+            self.assertTrue(first_url.endswith("/v1/audio/transcriptions"))
+            self.assertTrue(second_url.endswith("/api/chat"))
+
+    def test_transcribe_audio_local_ollama_failure_fallback_whisper(self):
+        audio_data = b"RIFF....WAVE"
+        mock_model = MagicMock()
+        mock_seg = MagicMock()
+        mock_seg.text = "Transcricao via faster-whisper local"
+        mock_model.transcribe.return_value = ([mock_seg], None)
+
+        with (
+            patch.object(
+                app_module,
+                "ai_wa_cfg",
+                return_value={
+                    "provider": "ollama",
+                    "ollama_url": "https://maos-ollama.w4w5jj.easypanel.host",
+                    "model": "gemma4:e4b",
+                },
+            ),
+            patch("urllib.request.urlopen", side_effect=Exception("Connection refused")),
+            patch.object(app_module, "_get_faster_whisper_model", return_value=mock_model),
+            patch("shutil.which", return_value="/usr/bin/ffmpeg"),
+            patch("os.path.exists", return_value=True),
+            patch("os.path.getsize", return_value=100),
+            patch("subprocess.run", return_value=MagicMock(returncode=0)),
+        ):
+            res = app_module._transcribe_audio_local(audio_data, "teste.ogg")
+            self.assertEqual(res, "Transcricao via faster-whisper local")
+
+    def test_transcribe_audio_local_gemini_provider_skips_ollama(self):
+        audio_data = b"RIFF....WAVE"
+        mock_model = MagicMock()
+        mock_seg = MagicMock()
+        mock_seg.text = "Whisper texto direto"
+        mock_model.transcribe.return_value = ([mock_seg], None)
+
+        with (
+            patch.object(
+                app_module,
+                "ai_wa_cfg",
+                return_value={"provider": "gemini", "api_key": "test"},
+            ),
+            patch("urllib.request.urlopen") as mock_urlopen,
+            patch.object(app_module, "_get_faster_whisper_model", return_value=mock_model),
+            patch("shutil.which", return_value="/usr/bin/ffmpeg"),
+            patch("os.path.exists", return_value=True),
+            patch("os.path.getsize", return_value=100),
+            patch("subprocess.run", return_value=MagicMock(returncode=0)),
+        ):
+            res = app_module._transcribe_audio_local(audio_data, "teste.ogg")
+            self.assertEqual(res, "Whisper texto direto")
+            mock_urlopen.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

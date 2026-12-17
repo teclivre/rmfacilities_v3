@@ -36,7 +36,7 @@ class WhatsAppOllamaTests(unittest.TestCase):
         self.assertEqual(app_module.ai_model_norm("ollama", "gemma4:e4b"), "gemma4:e4b")
         self.assertEqual(app_module.ai_model_norm("ollama", "custom-model:latest"), "custom-model:latest")
         self.assertEqual(app_module.ai_model_norm("openai", ""), "gpt-4o-mini")
-        self.assertEqual(app_module.ai_model_norm("gemini", ""), "gemini-1.5-flash")
+        self.assertEqual(app_module.ai_model_norm("gemini", ""), "gemini-2.5-flash")
 
     def test_clean_base64(self):
         self.assertEqual(app_module._clean_base64(b"test-bytes"), base64.b64encode(b"test-bytes").decode())
@@ -340,7 +340,7 @@ class WhatsAppOllamaTests(unittest.TestCase):
                     "enabled": "1",
                     "provider": "gemini",
                     "api_key": "AIzaTestKey",
-                    "model": "gemini-1.5-flash",
+                    "model": "gemini-2.5-flash",
                 },
             ), patch.object(
                 app_module.WhatsAppConversa.query,

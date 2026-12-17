@@ -9886,14 +9886,33 @@ def _transcribe_audio_local(audio_bytes, filename=None):
         return ""
     try:
         cfg_ia = ai_wa_cfg() if callable(globals().get("ai_wa_cfg")) else {}
-        ollama_url = str((cfg_ia or {}).get("ollama_url") or "").strip().rstrip("/")
-        ollama_model = str((cfg_ia or {}).get("model") or "gemma4:e4b").strip() or "gemma4:e4b"
-        if ollama_url:
+        provider = (
+            ai_provider_norm((cfg_ia or {}).get("provider") or "gemini")
+            if callable(globals().get("ai_provider_norm"))
+            else ((cfg_ia or {}).get("provider") or "gemini").strip().lower()
+        )
+        if provider == "ollama":
+            ollama_url = str(
+                (cfg_ia or {}).get("ollama_url") or DEFAULT_OLLAMA_URL
+            ).strip().rstrip("/")
+            raw_model = str((cfg_ia or {}).get("model") or "").strip()
+            ollama_model = (
+                ai_model_norm("ollama", raw_model)
+                if callable(globals().get("ai_model_norm"))
+                else (raw_model or DEFAULT_OLLAMA_MODEL)
+            )
+            if not ollama_model:
+                ollama_model = DEFAULT_OLLAMA_MODEL
+            if not ollama_url:
+                ollama_url = DEFAULT_OLLAMA_URL
+
+            import base64 as _base64
             import json as _json
             import os as _os
             import shutil as _shutil
             import subprocess as _subprocess
             import tempfile as _tempfile
+            import urllib.error as _urlerr
             import urllib.request as _urlreq
             import uuid as _uuid
 
@@ -9923,6 +9942,7 @@ def _transcribe_audio_local(audio_bytes, filename=None):
                             "-y",
                             "-i",
                             in_path,
+                            "-vn",
                             "-ar",
                             "16000",
                             "-ac",
@@ -9934,7 +9954,11 @@ def _transcribe_audio_local(audio_bytes, filename=None):
                         capture_output=True,
                         timeout=30,
                     )
-                    if proc.returncode == 0 and _os.path.exists(wav_path) and _os.path.getsize(wav_path) > 0:
+                    if (
+                        proc.returncode == 0
+                        and _os.path.exists(wav_path)
+                        and _os.path.getsize(wav_path) > 0
+                    ):
                         send_path = wav_path
                         send_name = "audio.wav"
                         send_mime = "audio/wav"
@@ -9942,6 +9966,8 @@ def _transcribe_audio_local(audio_bytes, filename=None):
                 with open(send_path, "rb") as f_audio:
                     audio_payload = f_audio.read()
 
+                # 1. Tenta /v1/audio/transcriptions
+                need_chat_fallback = False
                 boundary = f"----WebKitFormBoundary{_uuid.uuid4().hex}"
                 crlf = "\r\n"
                 body = (
@@ -9962,15 +9988,78 @@ def _transcribe_audio_local(audio_bytes, filename=None):
                     },
                     method="POST",
                 )
-                with _urlreq.urlopen(req, timeout=60) as resp:
-                    raw_resp = resp.read().decode("utf-8", errors="replace")
-                parsed = _json.loads(raw_resp)
-                txt = str((parsed or {}).get("text") or "").strip()
-                if txt:
-                    app.logger.info("[wa-audio] Transcrito via Ollama (%s): %d chars", ollama_model, len(txt))
-                    return txt
+                try:
+                    with _urlreq.urlopen(req, timeout=60) as resp:
+                        raw_resp = resp.read().decode("utf-8", errors="replace")
+                    parsed = _json.loads(raw_resp) if raw_resp else {}
+                    txt = str(
+                        (parsed or {}).get("text")
+                        or (parsed or {}).get("transcript")
+                        or ""
+                    ).strip()
+                    if txt:
+                        app.logger.info(
+                            "[wa-audio] Transcrito via Ollama /v1/audio/transcriptions (%s): %d chars",
+                            ollama_model,
+                            len(txt),
+                        )
+                        return txt
+                except _urlerr.HTTPError as he:
+                    if he.code == 404:
+                        app.logger.info(
+                            "[wa-audio] Ollama /v1/audio/transcriptions retornou 404. Usando /api/chat..."
+                        )
+                        need_chat_fallback = True
+                    else:
+                        raise
+
+                # 2. Se retornou 404, usa /api/chat pedindo só a transcrição literal em PT-BR
+                if need_chat_fallback:
+                    audio_b64 = _base64.b64encode(audio_payload).decode("ascii")
+                    chat_payload = {
+                        "model": ollama_model,
+                        "messages": [
+                            {
+                                "role": "user",
+                                "content": (
+                                    "Transcreva este áudio literalmente em português do Brasil. "
+                                    "Responda apenas com a transcrição literal, sem comentários ou explicações adicionais."
+                                ),
+                                "audio": [audio_b64],
+                            }
+                        ],
+                        "stream": False,
+                        "options": {
+                            "temperature": 0.1,
+                        },
+                    }
+                    chat_req = _urlreq.Request(
+                        f"{ollama_url}/api/chat",
+                        data=_json.dumps(chat_payload).encode("utf-8"),
+                        headers={
+                            "Content-Type": "application/json",
+                            "Authorization": "Bearer ollama",
+                        },
+                        method="POST",
+                    )
+                    with _urlreq.urlopen(chat_req, timeout=90) as c_resp:
+                        raw_chat = c_resp.read().decode("utf-8", errors="replace")
+                    chat_parsed = _json.loads(raw_chat) if raw_chat else {}
+                    msg_obj = (chat_parsed or {}).get("message") or {}
+                    txt = str(msg_obj.get("content") or "").strip()
+                    if not txt and msg_obj.get("thinking"):
+                        txt = str(msg_obj.get("thinking") or "").strip()
+                    if txt:
+                        app.logger.info(
+                            "[wa-audio] Transcrito via Ollama /api/chat (%s): %d chars",
+                            ollama_model,
+                            len(txt),
+                        )
+                        return txt
             except Exception as e:
-                app.logger.warning("[wa-audio] Falha na transcrição via Ollama (%s): %s", ollama_url, e)
+                app.logger.warning(
+                    "[wa-audio] Falha na transcrição via Ollama (%s): %s", ollama_url, e
+                )
             finally:
                 for p in (in_path, wav_path):
                     try:
@@ -10242,7 +10331,9 @@ def wa_transcribe_audio(msg_data):
     if provider == "ollama":
         local_text = _transcribe_audio_local(audio_bytes, filename)
         if local_text:
-            app.logger.info("[wa-ai] Áudio transcrito com sucesso via whisper local.")
+            app.logger.info(
+                "[wa-ai] Áudio transcrito com sucesso via Ollama/whisper local."
+            )
             return local_text
 
         fb_key = (
@@ -10256,7 +10347,7 @@ def wa_transcribe_audio(msg_data):
         if fb_key:
             fb_provider = "openai" if fb_key.startswith("sk-") else "gemini"
             app.logger.info(
-                "[wa-ai] Whisper local indisponível. Tentando fallback remoto com %s...",
+                "[wa-ai] Ollama/whisper local indisponível. Tentando fallback remoto com %s...",
                 fb_provider,
             )
             try:
@@ -10283,7 +10374,7 @@ def wa_transcribe_audio(msg_data):
                 )
 
         app.logger.warning(
-            "[wa-ai] Nenhuma transcrição disponível para o áudio (whisper local indisponível e sem fallback remoto configurado)."
+            "[wa-ai] Nenhuma transcrição disponível para o áudio (Ollama/whisper local indisponível e sem fallback remoto configurado)."
         )
         return ""
 
