@@ -14263,7 +14263,6 @@ function fpSetupDropZone(editavel){
     animation: 150,
     ghostClass: 'fp-sortable-ghost',
     onAdd: async (evt) => {
-      document.body?.classList?.remove('fp-dragging');
       const el = evt.item;
       const fid = el?.dataset?.funcId ? parseInt(el.dataset.funcId, 10) : null;
       // Remove o elemento clonado (a tabela vai ser repintada pelo refresh)
@@ -14323,8 +14322,8 @@ function fpRenderDisponiveis(){
         ? `<span style="font-size:10px;background:var(--verm-cl);color:var(--verm);padding:1px 6px;border-radius:99px;font-weight:700;margin-left:4px">${fpEsc(f.status)}</span>`
         : '');
     return `
-    <div class="fp-disp-item${editavel?' is-editable':''}${pendentes.has(f.id)?' is-pending':''}" data-func-id="${f.id}" style="user-select:none;-webkit-user-select:none">
-      <div class="fp-disp-info" style="user-select:none;-webkit-user-select:none">
+    <div class="fp-disp-item${editavel?' is-editable':''}${pendentes.has(f.id)?' is-pending':''}" data-func-id="${f.id}">
+      <div class="fp-disp-info">
         <div class="fp-disp-name">${fpEsc(f.nome)}${statusBadge}</div>
         <div class="fp-disp-meta">${fpEsc(f.re)} ${f.cargo?'• '+fpEsc(f.cargo):''}${f.posto_operacional?' • '+fpEsc(f.posto_operacional):''}</div>
         ${f.empresa_nome?'<div class="fp-disp-meta">'+fpEsc(f.empresa_nome)+'</div>':''}
@@ -14347,17 +14346,6 @@ function fpRenderDisponiveis(){
         draggable: '.fp-disp-item:not(.is-pending)',
         filter: 'button',
         preventOnFilter: false,
-        onChoose: function(){
-          try{ if(window.getSelection) window.getSelection().removeAllRanges(); }catch(_){}
-        },
-        onStart: function(){
-          try{ if(window.getSelection) window.getSelection().removeAllRanges(); }catch(_){}
-          document.body?.classList?.add('fp-dragging');
-        },
-        onEnd: function(){
-          document.body?.classList?.remove('fp-dragging');
-          try{ if(window.getSelection) window.getSelection().removeAllRanges(); }catch(_){}
-        },
       });
     }
   }

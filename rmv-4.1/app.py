@@ -10106,21 +10106,35 @@ def _transcribe_audio_remote(audio_bytes, mime, filename, key, provider_remote):
     return ""
 
 
-if provider == "ollama":
-    local_text = _transcribe_audio_local(audio_bytes, filename)
-    if local_text:
-        app.logger.info(
-            "[wa-ai] Áudio transcrito com sucesso via Ollama/whisper local."
+def wa_transcribe_audio(msg_data):
+    audio_bytes, mime, filename = _extract_audio_blob(msg_data)
+    if not audio_bytes:
+        app.logger.warning("[wa-ai] Nenhum áudio extraído para transcrição.")
+        return ""
+    cfg = ai_wa_cfg()
+    provider = ai_provider_norm(cfg.get("provider") or "gemini")
+    if provider == "ollama":
+        local_text = _transcribe_audio_local(audio_bytes, filename)
+        if local_text:
+            app.logger.info(
+                "[wa-ai] Áudio transcrito com sucesso via Ollama/whisper local."
+            )
+            return local_text
+
+        fb_key = (
+            (cfg.get("api_key") or "").strip()
+            or (os.environ.get("GEMINI_API_KEY") or "").strip()
+            or (os.environ.get("OPENAI_API_KEY") or "").strip()
+            or (gc("ia_gemini_api_key", "") or "").strip()
+            or (gc("ia_openai_api_key", "") or "").strip()
+            or (gc("ia_wa_api_key", "") or "").strip()
         )
-        return local_text
-
-    app.logger.warning(
-        "[wa-ai] Transcrição local indisponível ou vazia para o áudio (fallback remoto desativado)."
-    )
-    return ""
-
-
-
+        if fb_key:
+            fb_provider = "openai" if fb_key.startswith("sk-") else "gemini"
+            app.logger.info(
+                "[wa-ai] Ollama/whisper local indisponível. Tentando fallback remoto com %s...",
+                fb_provider,
+            )
             try:
                 remote_text = _transcribe_audio_remote(
                     audio_bytes, mime, filename, fb_key, fb_provider
