@@ -179,3 +179,18 @@ test('numeric RE can be filtered in payroll and available employee lists', () =>
   ctx.fpFiltrarDisponiveis();
   assert.match(get('fp-lista-disponiveis').innerHTML, /Nenhum funcionário disponível/);
 });
+
+test('available employee cards and sortable drag handlers prevent accidental text selection', () => {
+  const { ctx, get, sortables } = setup();
+  ctx.fpRenderDisponiveis();
+  const htmlDisp = get('fp-lista-disponiveis').innerHTML;
+  assert.match(htmlDisp, /user-select:\s*none/);
+  assert.match(htmlDisp, /-webkit-user-select:\s*none/);
+
+  const dispSortable = sortables.find(s => s.options?.group?.pull === 'clone');
+  assert.ok(dispSortable, 'Sortable da lista de disponíveis deve ser instanciado');
+  assert.equal(typeof dispSortable.options.onChoose, 'function');
+  assert.equal(typeof dispSortable.options.onStart, 'function');
+  assert.equal(typeof dispSortable.options.onEnd, 'function');
+});
+
