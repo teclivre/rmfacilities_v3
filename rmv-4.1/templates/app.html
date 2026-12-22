@@ -10357,17 +10357,25 @@ async function carregarFuncionarioHistorico(funcionarioId, page = 1){
     }
     
     // Agrupar por data/hora para melhor visualização
-    let html = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:var(--azul);color:#fff"><th style="padding:6px 8px;text-align:left">Data/Hora</th><th style="padding:6px 8px;text-align:left">Usuário</th><th style="padding:6px 8px;text-align:left">Campo</th><th style="padding:6px 8px;text-align:left">Anterior</th><th style="padding:6px 8px;text-align:left">Novo</th><th style="padding:6px 8px;text-align:center">Tipo</th></tr></thead><tbody>';
+    let html = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:var(--azul);color:#fff"><th style="padding:6px 8px;text-align:left">Data/Hora</th><th style="padding:6px 8px;text-align:left">Usuário</th><th style="padding:6px 8px;text-align:left">Campo</th><th style="padding:6px 8px;text-align:left">Anterior</th><th style="padding:6px 8px;text-align:left">Novo</th><th style="padding:6px 8px;text-align:center">Tipo</th><th style="padding:6px 8px;text-align:center">Ação</th></tr></thead><tbody>';
     
     for(const item of resp.items){
       const tipoClass = item.tipo_alteracao === 'auto_save' ? 'style="color:var(--azul);font-weight:600"' : 
-                        item.tipo_alteracao === 'edicao' ? 'style="color:var(--verde);font-weight:600"' : '';
+                        item.tipo_alteracao === 'edicao' ? 'style="color:var(--verde);font-weight:600"' : 
+                        item.tipo_alteracao === 'restauracao' ? 'style="color:var(--laranja);font-weight:600"' : '';
       const tipoLabel = item.tipo_alteracao === 'auto_save' ? '💾 Auto-save' :
                         item.tipo_alteracao === 'edicao' ? '✏️ Edição' :
-                        item.tipo_alteracao === 'criacao' ? '➕ Criação' : item.tipo_alteracao;
+                        item.tipo_alteracao === 'criacao' ? '➕ Criação' :
+                        item.tipo_alteracao === 'restauracao' ? '🔄 Restauração' : item.tipo_alteracao;
       
       const ant = item.valor_anterior === '' || item.valor_anterior === null ? '<span style="color:var(--text-muted)">(vazio)</span>' : _escHtml(String(item.valor_anterior).substring(0, 100));
       const novo = item.valor_novo === '' || item.valor_novo === null ? '<span style="color:var(--text-muted)">(vazio)</span>' : _escHtml(String(item.valor_novo).substring(0, 100));
+      
+      // Botão restaurar só aparece se tem valor anterior e não é do tipo restauração
+      const podeRestaurar = item.valor_anterior !== null && item.valor_anterior !== '' && item.tipo_alteracao !== 'restauracao';
+      const btnRestaurar = podeRestaurar 
+        ? `<button class="btn b-gh b-sm" onclick="restaurarCampoHistorico(${item.id}, ${_escHtml(JSON.stringify(item.campo))}, ${_escHtml(JSON.stringify(item.valor_anterior))})" title="Restaurar este valor">↩️ Restaurar</button>`
+        : '<span style="color:var(--text-muted)">—</span>';
       
       html += `<tr style="border-bottom:1px solid var(--borda)">
         <td style="padding:6px 8px;white-space:nowrap">${item.criado_fmt || ''}</td>
@@ -10376,6 +10384,7 @@ async function carregarFuncionarioHistorico(funcionarioId, page = 1){
         <td style="padding:6px 8px;color:var(--verm)">${ant}</td>
         <td style="padding:6px 8px;color:var(--verde)">${novo}</td>
         <td style="padding:6px 8px;text-align:center" ${tipoClass}>${tipoLabel}</td>
+        <td style="padding:6px 8px;text-align:center">${btnRestaurar}</td>
       </tr>`;
     }
     html += '</tbody></table>';
@@ -10397,6 +10406,27 @@ async function carregarFuncionarioHistorico(funcionarioId, page = 1){
     }
   } catch(e) {
     lista.innerHTML = `<div style="text-align:center;color:var(--verm);padding:20px">Erro: ${_escHtml(String(e))}</div>`;
+  }
+}
+
+// Restaura um campo do funcionário para seu valor anterior
+async function restaurarCampoHistorico(historicoId, campo, valorAnterior) {
+  if (!confirm(`Restaurar campo "${campo}" para o valor anterior?\n\nValor: ${valorAnterior}`)) return;
+  
+  try {
+    const resp = await api(`/api/funcionarios/${document.getElementById('fid').value}/historico/${historicoId}/restaurar`, 'POST');
+    if (resp.erro) {
+      alert('Erro ao restaurar: ' + resp.erro);
+      return;
+    }
+    showSt('st-rh', '✅ ' + (resp.mensagem || 'Campo restaurado com sucesso!'), false);
+    // Recarregar histórico e dados do formulário
+    carregarFuncionarioHistorico(document.getElementById('fid').value, _funcHistPage);
+    // Recarregar o funcionário na lista
+    const f = await api(`/api/funcionarios/${document.getElementById('fid').value}`);
+    if (f) preencherFormFuncionario(f, 'Editar funcionário');
+  } catch(e) {
+    alert('Erro: ' + e.message);
   }
 }
 

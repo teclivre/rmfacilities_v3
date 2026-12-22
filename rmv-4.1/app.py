@@ -19578,6 +19578,79 @@ def api_funcionario_historico(id):
     })
 
 
+@app.route("/api/funcionarios/<int:id>/historico/<int:hist_id>/restaurar", methods=["POST"])
+@lr
+def api_funcionario_historico_restaurar(id, hist_id):
+    """Restaura um campo do funcionário para seu valor anterior baseado no histórico."""
+    f = db.get_or_404(Funcionario, id)
+    hist = db.get_or_404(FuncionarioHistorico, hist_id)
+    
+    # Verifica se o histórico pertence a este funcionário
+    if hist.funcionario_id != id:
+        return jsonify({"erro": "Registro de histórico não pertence a este funcionário"}), 400
+    
+    campo = hist.campo
+    valor_anterior = hist.valor_anterior
+    
+    # Normaliza o valor conforme o tipo do campo
+    if campo == "cpf" and valor_anterior:
+        valor_anterior = norm_cpf(valor_anterior)
+    elif campo == "re" and valor_anterior:
+        valor_anterior = to_num(valor_anterior)
+    elif campo == "telefone" and valor_anterior:
+        valor_anterior = wa_norm_number(valor_anterior)
+    elif campo == "email" and valor_anterior:
+        valor_anterior = (valor_anterior or "").strip().lower()
+    elif campo == "cep" and valor_anterior:
+        valor_anterior = norm_cep(valor_anterior)
+    elif campo == "estado" and valor_anterior:
+        valor_anterior = norm_uf(valor_anterior)
+    elif campo == "banco_codigo" and valor_anterior:
+        valor_anterior = norm_bank_code(valor_anterior)
+    elif campo in ("ferias_inicio", "ferias_fim") and valor_anterior:
+        valor_anterior = norm_data_iso(valor_anterior)
+    elif campo == "data_nascimento" and valor_anterior:
+        try:
+            from datetime import date as _date
+            valor_anterior = _date.fromisoformat(valor_anterior[:10])
+        except (ValueError, TypeError):
+            return jsonify({"erro": "Data de nascimento inválida no histórico"}), 400
+    elif campo == "areas" and valor_anterior:
+        try:
+            ars = [a for a in json.loads(valor_anterior) if a in ALLOWED_AREAS]
+            valor_anterior = json.dumps(ars, ensure_ascii=False)
+        except Exception:
+            pass
+    
+    # Captura valor atual para registrar no novo histórico
+    valor_atual = getattr(f, campo, None)
+    
+    # Aplica o valor anterior
+    setattr(f, campo, valor_anterior)
+    
+    try:
+        db.session.commit()
+        
+        # Registra a restauração no histórico
+        _funcionario_salvar_historico(
+            f.id,
+            session.get("uid"),
+            session.get("nome") or session.get("usuario") or "Sistema",
+            {campo: {"anterior": valor_atual, "novo": valor_anterior}},
+            tipo_alteracao="restauracao"
+        )
+        
+        return jsonify({
+            "ok": True,
+            "mensagem": f"Campo '{campo}' restaurado para valor anterior",
+            "campo": campo,
+            "valor_restaurado": valor_anterior
+        })
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"erro": f"Erro ao restaurar: {str(e)}"}), 500
+
+
 @app.route("/api/funcionarios/<int:id>/arquivos", methods=["GET"])
 @lr
 def api_funcionario_arquivos(id):
