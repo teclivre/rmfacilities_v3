@@ -1479,9 +1479,16 @@ def _faturamento_endereco_cliente(cliente):
 def _faturamento_previsao(cliente, contrato=None, competencia=None):
     dia = getattr(contrato or cliente, "dia_faturamento", None) or getattr(cliente, "dia_faturamento", None) or 1
     dia = max(1, min(31, int(dia)))
-    base = date.fromisoformat(competencia + "-01") if competencia else localnow().date()
-    ultimo_dia = calendar.monthrange(base.year, base.month)[1]
-    return base.replace(day=min(dia, ultimo_dia)).isoformat()
+    hoje = localnow().date()
+    base = date.fromisoformat(competencia + "-01") if competencia else hoje.replace(day=1)
+    ano, mes = base.year, base.month
+    for _ in range(24):
+        ultimo_dia = calendar.monthrange(ano, mes)[1]
+        alvo = date(ano, mes, min(dia, ultimo_dia))
+        if alvo >= hoje:
+            return alvo.isoformat()
+        ano, mes = (ano + 1, 1) if mes == 12 else (ano, mes + 1)
+    return alvo.isoformat()
 
 
 def _faturamento_vencimento(data_prevista, contrato=None):
@@ -3599,6 +3606,16 @@ def api_cobranca_faturamento_enviar(id):
 @lr
 def api_cobranca_faturamento_detalhe(id):
     item = db.get_or_404(FaturamentoEnvio, id)
+    if not item.vencimento_manual and item.status == "pendente":
+        contrato = db.session.get(Contrato, item.contrato_id) if item.contrato_id else None
+        cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
+        if contrato or cliente:
+            nova_prevista = _faturamento_previsao(cliente, contrato, item.competencia)
+            novo_vencimento = _faturamento_vencimento(nova_prevista, contrato)
+            if nova_prevista != item.data_prevista or novo_vencimento != item.data_vencimento:
+                item.data_prevista = nova_prevista
+                item.data_vencimento = novo_vencimento
+                db.session.commit()
     if _faturamento_recuperar_valor_nf(item):
         db.session.commit()
     payload = item.to_dict()
@@ -4364,9 +4381,12 @@ def api_cobranca_faturamento_editar(id):
         "data_prevista",
         "data_vencimento",
         "competencia",
+        "vencimento_manual",
     ):
         if campo in d:
             setattr(item, campo, (d[campo] or "").strip() if isinstance(d[campo], str) else d[campo])
+    if "override_contrato" in d:
+        item.vencimento_manual = bool(d["override_contrato"])
     if "cliente_cnpj" in d:
         item.cliente_cnpj = novo_cnpj
     if "cliente_cep" in d:
@@ -4954,6 +4974,7 @@ class Contrato(db.Model):
     whatsapp_faturamento = db.Column(db.Boolean, nullable=False, default=False)
     tipo_vencimento = db.Column(db.String(10), default="dias")
     dia_vencimento = db.Column(db.Integer, default=0)
+    servicos_json = db.Column(db.Text, default="[]")
     criado_em = db.Column(db.DateTime, default=utcnow)
 
     def to_dict(self):
@@ -6140,11 +6161,13 @@ class FaturamentoEnvio(db.Model):
     boleto_caminho = db.Column(db.String(500), default="")
     descricao_servico = db.Column(db.String(500), default="Serviços conforme contrato")
     observacoes = db.Column(db.Text, default="")
+    vencimento_manual = db.Column(db.Boolean, default=False)
     criado_em = db.Column(db.DateTime, default=utcnow)
     atualizado_em = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
 
     def to_dict(self):
         d = {c.name: getattr(self, c.name) for c in self.__table__.columns}
+        d["override_contrato"] = self.vencimento_manual
         d.pop("documentos_versao", None)
         for campo in (
             "inter_retry_at", "inter_retry_lock_until", "inter_retry_attempts",

@@ -978,6 +978,7 @@ async function fatDetalheCarregar(id){
   document.getElementById('fat-det-comp').value=i.competencia||'';
   document.getElementById('fat-det-data').value=i.data_prevista||'';
   document.getElementById('fat-det-venc').value=i.data_vencimento||i.data_prevista||'';
+  document.getElementById('fat-det-venc-manual').checked=!!i.vencimento_manual;
   document.getElementById('fat-det-email').value=i.cliente_email||'';
   document.getElementById('fat-det-telefone').value=i.cliente_telefone||'';
   document.getElementById('fat-det-whatsapp').value=i.whatsapp_faturamento===null||i.whatsapp_faturamento===undefined?'contrato':(i.whatsapp_faturamento?'sim':'nao');
@@ -1024,7 +1025,7 @@ async function fatDetalheCarregar(id){
   _fatDetalheSnapshot=JSON.stringify(fatDetalheDados());
   return true;
 }
-function fatDetalheDados(){const whatsapp=document.getElementById('fat-det-whatsapp').value;return {empresa_id:parseInt(document.getElementById('fat-det-empresa').value||'0',10)||null,cliente_nome:document.getElementById('fat-det-nome').value.trim(),cliente_cnpj:document.getElementById('fat-det-cnpj').value.trim(),competencia:document.getElementById('fat-det-comp').value,data_prevista:document.getElementById('fat-det-data').value,data_vencimento:document.getElementById('fat-det-venc').value,cliente_email:document.getElementById('fat-det-email').value.trim(),cliente_telefone:document.getElementById('fat-det-telefone').value.trim(),whatsapp_faturamento:whatsapp==='contrato'?null:whatsapp==='sim',cliente_endereco:document.getElementById('fat-det-endereco').value.trim(),cliente_bairro:document.getElementById('fat-det-bairro').value.trim(),cliente_cidade:document.getElementById('fat-det-cidade').value.trim(),cliente_estado:document.getElementById('fat-det-estado').value.trim().toUpperCase(),cliente_cep:document.getElementById('fat-det-cep').value.trim(),valor:parseFloat(document.getElementById('fat-det-valor').value||0),desconto:parseFloat(document.getElementById('fat-det-desconto').value||0),nf_valor:parseFloat(document.getElementById('fat-det-nf-valor').value||0),nf_chave:document.getElementById('fat-det-nf-chave').value.trim(),descricao_servico:document.getElementById('fat-det-descricao').value.trim(),observacoes:document.getElementById('fat-det-obs').value.trim()};}
+function fatDetalheDados(){const whatsapp=document.getElementById('fat-det-whatsapp').value;return {empresa_id:parseInt(document.getElementById('fat-det-empresa').value||'0',10)||null,cliente_nome:document.getElementById('fat-det-nome').value.trim(),cliente_cnpj:document.getElementById('fat-det-cnpj').value.trim(),competencia:document.getElementById('fat-det-comp').value,data_prevista:document.getElementById('fat-det-data').value,data_vencimento:document.getElementById('fat-det-venc').value,vencimento_manual:document.getElementById('fat-det-venc-manual').checked,cliente_email:document.getElementById('fat-det-email').value.trim(),cliente_telefone:document.getElementById('fat-det-telefone').value.trim(),whatsapp_faturamento:whatsapp==='contrato'?null:whatsapp==='sim',cliente_endereco:document.getElementById('fat-det-endereco').value.trim(),cliente_bairro:document.getElementById('fat-det-bairro').value.trim(),cliente_cidade:document.getElementById('fat-det-cidade').value.trim(),cliente_estado:document.getElementById('fat-det-estado').value.trim().toUpperCase(),cliente_cep:document.getElementById('fat-det-cep').value.trim(),valor:parseFloat(document.getElementById('fat-det-valor').value||0),desconto:parseFloat(document.getElementById('fat-det-desconto').value||0),nf_valor:parseFloat(document.getElementById('fat-det-nf-valor').value||0),nf_chave:document.getElementById('fat-det-nf-chave').value.trim(),descricao_servico:document.getElementById('fat-det-descricao').value.trim(),observacoes:document.getElementById('fat-det-obs').value.trim()};}
 async function fatDetalheSalvar(){return fatDetalheOperacao(async()=>{const dados=fatDetalheDados(),alterado=JSON.stringify(dados)!==_fatDetalheSnapshot;const r=await api('/api/cobranca/faturamento/'+_fatDetalheId,'PUT',dados);if(r?.erro){fatDetalheStatus(r.erro);return false;}_fatDetalheSnapshot=JSON.stringify(dados);if(alterado&&_fatRateioSnapshot!==null)document.getElementById('fat-rateio-aviso').textContent='O faturamento foi alterado. Recarregue e confira os serviços e descontos.';fatDetalheStatus('Alterações salvas.',true);return true;});}
 async function fatDetalheAnexar(tipo,atualizar=true){return fatDetalheOperacao(async()=>{const el=document.getElementById('fat-det-'+tipo),file=el?.files?.[0];if(!file){fatDetalheStatus(tipo==='nf'?'Selecione a NF em PDF ou XML.':'Selecione o boleto em PDF.');return false;}const fd=new FormData();fd.append('arquivo',file);try{const resp=await fetch('/api/cobranca/faturamento/'+_fatDetalheId+'/'+tipo,{method:'POST',body:fd,credentials:'same-origin'});const r=await resp.json();if(!resp.ok||r?.erro){fatDetalheStatus(r?.erro||'Não foi possível anexar o arquivo.');return false;}el.value='';if(atualizar){await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus(tipo==='nf'?'NF anexada com sucesso.':'Boleto anexado com sucesso.',true);fatEnvioCarregar();}return true;}catch(e){fatDetalheStatus('Não foi possível enviar o arquivo. Verifique a conexão e tente novamente.');return false;}});}
 async function fatDetalheAnexarNF(){return fatDetalheOperacao(async()=>{if(await fatDetalheSalvar())return fatDetalheAnexar('nf');});}
@@ -2104,6 +2105,7 @@ document.addEventListener('DOMContentLoaded',()=>{
           <div class="f"><label>Desconto</label><input id="fat-det-desconto" type="number" min="0" step="0.01" value="0" oninput="fatDetalheAtualizarLiquido()"></div>
           <div class="f"><label>Valor líquido</label><input id="fat-det-liquido" readonly></div>
         </div>
+        <div class="f" style="margin-top:6px"><label style="font-weight:400;display:flex;align-items:center;gap:6px"><input id="fat-det-venc-manual" type="checkbox"> Fixar data de faturamento e vencimento manualmente (ignorar regras do contrato)</label></div>
         <div class="f" style="margin-top:10px"><label>Descrição do serviço para o relatório</label><input id="fat-det-descricao" placeholder="Ex.: Serviços de limpeza e conservação - competência"></div>
         <div class="f" style="margin-top:10px"><label>Mensagem / observações para o cliente</label><textarea id="fat-det-obs" rows="4" placeholder="Mensagem que será incluída no e-mail e nas observações da medição"></textarea></div>
         <div class="card" style="background:var(--cinza-cl);margin-top:12px;padding:12px">
@@ -5608,13 +5610,17 @@ document.addEventListener('DOMContentLoaded',()=>{
         <div class="hint">Informe o valor mensal de cada serviço e confira os valores sugeridos. Os parâmetros fiscais copiados ainda não são aplicados ao faturamento.</div>
         <button type="button" class="btn b-gh b-sm" onclick="contratoRecarregarServicos()">Recarregar serviços</button>
       </div>
-      <div style="font-size:11px;font-weight:700;color:var(--azul);text-transform:uppercase;letter-spacing:.5px;margin-top:4px">Valores mensais do contrato</div>
-      <div class="g4">
-        <div class="f"><label>Limpeza (R$)</label><input type="number" id="ml" value="0" min="0" step="0.01"></div>
-        <div class="f"><label>Jardinagem (R$)</label><input type="number" id="mj" value="0" min="0" step="0.01"></div>
-        <div class="f"><label>Portaria (R$)</label><input type="number" id="mp" value="0" min="0" step="0.01"></div>
-        <div class="f"><label>Materiais / Equipamentos / Locação (R$)</label><input type="number" id="mmel" value="0" min="0" step="0.01"></div>
+      <div style="font-size:11px;font-weight:700;color:var(--azul);text-transform:uppercase;letter-spacing:.5px;margin-top:12px;display:flex;justify-content:space-between;align-items:center">
+        <span>Valores mensais do contrato</span>
+        <button type="button" class="btn b-az b-sm" onclick="addContratoServicoRow()">+ Adicionar serviço</button>
       </div>
+      <div id="mc-lista-servicos" style="margin-top:8px;display:flex;flex-direction:column;gap:10px;padding:10px;background:#f8f9fa;border-radius:8px;border:1px solid #e9ecef"></div>
+      <div id="mc-lista-servicos-vazio" class="hint" style="text-align:center;padding:10px">Nenhum serviço adicionado.</div>
+      <!-- Campos ocultos para compatibilidade com o backend legado -->
+      <input type="hidden" id="ml" value="0">
+      <input type="hidden" id="mj" value="0">
+      <input type="hidden" id="mp" value="0">
+      <input type="hidden" id="mmel" value="0">
       <div class="g2">
         <div class="f">
           <label>Dia de faturamento</label>
@@ -8538,6 +8544,171 @@ async function salvarCliente(){
 
 let _mcFiscalToken=0, _mcFiscalPronto=false, _mcContratoCarregado=false, _mcFiscalSelecionados=[], _mcFiscalValoresPendentes=[], _mcFiscalCampos=new Map();
 
+let _mcFiscalDisponiveis = [];
+
+function addContratoServicoRow(data = {}) {
+  const container = document.getElementById('mc-lista-servicos');
+  const vazio = document.getElementById('mc-lista-servicos-vazio');
+  if (vazio) vazio.style.display = 'none';
+
+  const row = document.createElement('div');
+  row.className = 'f-row';
+  row.style.cssText = 'display:flex;gap:8px;align-items:flex-end;background:#fff;padding:8px;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,0.05)';
+
+  const typeF = document.createElement('div');
+  typeF.className = 'f';
+  typeF.style.flex = '2';
+  typeF.innerHTML = '<label style="font-size:10px">Serviço / Categoria</label>';
+  const sel = document.createElement('select');
+  sel.style.width = '100%';
+  
+  const optGroups = [
+    { label: 'Categorias Padrão', options: [
+      { value: 'limpeza', label: 'Limpeza e conservação' },
+      { value: 'jardinagem', label: 'Jardinagem e paisagismo' },
+      { value: 'portaria', label: 'Portaria e recepção' },
+      { value: 'materiais_equip_locacao', label: 'Materiais / Equipamentos / Locação' }
+    ]},
+    { label: 'Serviços Fiscais', options: _mcFiscalDisponiveis.map(s => ({ value: 'fiscal:' + s.id, label: (s.codigo || '') + ' - ' + s.descricao })) },
+    { label: 'Outros', options: [
+      { value: 'custom', label: 'Personalizado / Outro...' }
+    ]}
+  ];
+
+  optGroups.forEach(g => {
+    if (g.options.length === 0) return;
+    const group = document.createElement('optgroup');
+    group.label = g.label;
+    g.options.forEach(o => {
+      const opt = document.createElement('option');
+      opt.value = o.value;
+      opt.textContent = o.label;
+      group.appendChild(opt);
+    });
+    sel.appendChild(group);
+  });
+
+  const customF = document.createElement('div');
+  customF.className = 'f';
+  customF.style.flex = '2';
+  customF.style.display = 'none';
+  customF.innerHTML = '<label style="font-size:10px">Descrição personalizada</label>';
+  const customInp = document.createElement('input');
+  customInp.placeholder = 'Ex: Manutenção de ar-condicionado';
+  customF.appendChild(customInp);
+
+  sel.onchange = () => {
+    customF.style.display = sel.value === 'custom' ? 'block' : 'none';
+    _modalDirty.contrato = true;
+  };
+
+  const valorF = document.createElement('div');
+  valorF.className = 'f';
+  valorF.style.flex = '1';
+  valorF.innerHTML = '<label style="font-size:10px">Valor (R$)</label>';
+  const valorInp = document.createElement('input');
+  valorInp.type = 'number';
+  valorInp.step = '0.01';
+  valorInp.min = '0';
+  valorInp.value = data.valor || '0';
+  valorInp.oninput = () => { _modalDirty.contrato = true; };
+  valorF.appendChild(valorInp);
+
+  const btnRem = document.createElement('button');
+  btnRem.type = 'button';
+  btnRem.className = 'btn b-ghr b-sm';
+  btnRem.innerHTML = '×';
+  btnRem.onclick = () => {
+    row.remove();
+    if (container.children.length === 0) vazio.style.display = 'block';
+    _modalDirty.contrato = true;
+  };
+
+  // Set initial value
+  if (data.tipo) {
+    if (data.tipo.startsWith('fiscal:')) {
+      sel.value = data.tipo;
+    } else if (['limpeza', 'jardinagem', 'portaria', 'materiais_equip_locacao'].includes(data.tipo)) {
+      sel.value = data.tipo;
+    } else {
+      sel.value = 'custom';
+      customInp.value = data.nome || '';
+      customF.style.display = 'block';
+    }
+  }
+
+  typeF.appendChild(sel);
+  row.append(typeF, customF, valorF, btnRem);
+  container.appendChild(row);
+}
+
+function getContratoServicosData() {
+  const container = document.getElementById('mc-lista-servicos');
+  const rows = container.querySelectorAll('.f-row');
+  const servicos = [];
+  rows.forEach(row => {
+    const sel = row.querySelector('select');
+    const custom = row.querySelector('input[type="text"], input:not([type="number"])');
+    const valor = row.querySelector('input[type="number"]');
+    const tipo = sel.value;
+    const nome = tipo === 'custom' ? custom.value.trim() : sel.options[sel.selectedIndex].text;
+    servicos.push({
+      tipo: tipo,
+      nome: nome,
+      valor: parseFloat(valor.value) || 0
+    });
+  });
+  return servicos;
+}
+
+function syncContratoServicosLegacy() {
+  const servicos = getContratoServicosData();
+  const legacy = { limpeza: 0, jardinagem: 0, portaria: 0, materiais_equip_locacao: 0 };
+  const fiscalMap = new Map();
+  
+  // Reset existing fiscal checkboxes if possible
+  if (_mcFiscalCampos) {
+    _mcFiscalCampos.forEach(inp => {
+      inp.disabled = true;
+      const check = inp.parentElement.previousElementSibling?.querySelector('input[type="checkbox"]');
+      if (check) check.checked = false;
+    });
+  }
+
+  servicos.forEach(s => {
+    if (legacy.hasOwnProperty(s.tipo)) {
+      legacy[s.tipo] += s.valor;
+    } else if (s.tipo.startsWith('fiscal:')) {
+      const id = parseInt(s.tipo.split(':')[1], 10);
+      fiscalMap.set(id, (fiscalMap.get(id) || 0) + s.valor);
+    } else {
+      legacy.materiais_equip_locacao += s.valor;
+    }
+  });
+
+  document.getElementById('ml').value = legacy.limpeza.toFixed(2);
+  document.getElementById('mj').value = legacy.jardinagem.toFixed(2);
+  document.getElementById('mp').value = legacy.portaria.toFixed(2);
+  document.getElementById('mmel').value = legacy.materiais_equip_locacao.toFixed(2);
+  
+  const fiscalIds = [];
+  const fiscalValores = [];
+  fiscalMap.forEach((valor, id) => {
+    fiscalIds.push(id);
+    fiscalValores.push({ id: id, valor: valor.toFixed(2) });
+    // Sync to existing hidden inputs
+    const inp = _mcFiscalCampos?.get(id);
+    if (inp) {
+      inp.value = valor.toFixed(2);
+      inp.disabled = false;
+      const check = inp.parentElement.previousElementSibling?.querySelector('input[type="checkbox"]');
+      if (check) check.checked = true;
+    }
+  });
+
+  return { servicos, fiscalIds, fiscalValores };
+}
+
 function openModalContrato(clienteId, contratoId){
   const token=++_mcFiscalToken;
   _mcFiscalPronto=false;_mcContratoCarregado=!contratoId;_mcFiscalSelecionados=[];_mcFiscalValoresPendentes=[];_mcFiscalCampos=new Map();
@@ -8599,6 +8770,26 @@ function openModalContrato(clienteId, contratoId){
       document.getElementById('mj').value=ct.jardinagem||0;
       document.getElementById('mp').value=ct.portaria||0;
       document.getElementById('mmel').value=ct.materiais_equip_locacao||0;
+      
+      const listContainer = document.getElementById('mc-lista-servicos');
+      listContainer.replaceChildren();
+      document.getElementById('mc-lista-servicos-vazio').style.display = 'block';
+
+      if (ct.servicos_json && ct.servicos_json !== '[]') {
+        try {
+          const servs = JSON.parse(ct.servicos_json);
+          if (Array.isArray(servs)) {
+            servs.forEach(s => addContratoServicoRow(s));
+          }
+        } catch(e) { console.error('Erro ao ler servicos_json:', e); }
+      } else {
+        // Fallback para colunas legadas
+        if (ct.limpeza > 0) addContratoServicoRow({ tipo: 'limpeza', valor: ct.limpeza });
+        if (ct.jardinagem > 0) addContratoServicoRow({ tipo: 'jardinagem', valor: ct.jardinagem });
+        if (ct.portaria > 0) addContratoServicoRow({ tipo: 'portaria', valor: ct.portaria });
+        if (ct.materiais_equip_locacao > 0) addContratoServicoRow({ tipo: 'materiais_equip_locacao', valor: ct.materiais_equip_locacao });
+      }
+
       document.getElementById('mdia-fat').value=ct.dia_faturamento||'';
       document.getElementById('mdias-fat').value=ct.dias_faturamento||'';
       document.getElementById('mtipo-venc').value=ct.tipo_vencimento||'dias';
@@ -8651,6 +8842,7 @@ async function contratoCarregarServicos(clienteId,selecionados,contratoId,valore
   status.textContent='Carregando serviços fiscais...';
   const r=await api('/api/clientes/'+clienteId+'/servicos-fiscais'+(contratoId?'?contrato_id='+encodeURIComponent(contratoId):''));
   if(token!==_mcFiscalToken)return;
+  _mcFiscalDisponiveis = (r?.servicos || []).slice();
   if(!r||r.erro||!Array.isArray(r.servicos)){
     const erro=r?.erro||'Não foi possível carregar os serviços fiscais.';
     status.textContent=erro+' Recarregue os serviços antes de salvar.';
@@ -8690,6 +8882,7 @@ async function salvarContratoCliente(){
     return;
   }
   if(!_mcFiscalPronto){rmMostrarAviso('Aguarde ou recarregue os serviços fiscais antes de salvar o contrato.');return;}
+  const sync = syncContratoServicosLegacy();
   const contratoId=parseInt(document.getElementById('mcontrato-id').value||'0',10);
   const d={
     numero:(document.getElementById('mcontrato').value||'').trim(),
@@ -8703,14 +8896,15 @@ async function salvarContratoCliente(){
     jardinagem:numBR(document.getElementById('mj').value),
     portaria:numBR(document.getElementById('mp').value),
     materiais_equip_locacao:numBR(document.getElementById('mmel').value),
+    servicos_json:JSON.stringify(sync.servicos),
     dia_faturamento:parseInt(document.getElementById('mdia-fat').value)||1,
     dias_faturamento:parseInt(document.getElementById('mdias-fat').value)||30,
     tipo_vencimento:document.getElementById('mtipo-venc').value,
     dia_vencimento:Math.min(31,Math.max(1,parseInt(document.getElementById('mdia-venc').value)||1)),
     emails_faturamento:(document.getElementById('mct-emails-fat').value||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).join('; '),
     whatsapp_faturamento:document.getElementById('mct-whatsapp-fat').checked,
-    servicos_fiscais_ids:contratoServicosSelecionados(),
-    servicos_fiscais_valores:contratoServicosValores(),
+    servicos_fiscais_ids:sync.fiscalIds,
+    servicos_fiscais_valores:sync.fiscalValores,
     obs:document.getElementById('mct-obs').value||''
   };
   const url=contratoId ? '/api/contratos/'+contratoId : '/api/clientes/'+clienteId+'/contratos';
