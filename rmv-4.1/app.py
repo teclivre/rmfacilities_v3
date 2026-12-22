@@ -8969,8 +8969,9 @@ def ai_model_norm(provider, raw_model):
         tok = re.sub(r"[^a-z0-9._-]", "", tok)
         return tok if tok.startswith("gemini-") else "gemini-2.5-flash"
     if p == "nvidia":
-        # NVIDIA model IDs already have format like nvidia/nemotron-3-ultra-550b-a55b
-        tok = re.split(r'[\s<>{}\[\]"\'\#?&:/]+', s)[0]
+        # NVIDIA model IDs use format like nvidia/nemotron-3-ultra-550b-a55b (with slash)
+        # Don't split by '/' - keep the full model ID
+        tok = re.split(r'[\s<>{}\[\]"\'\#?&:]+', s)[0]
         tok = re.sub(r"[^A-Za-z0-9._\-/]", "", tok)
         if tok:
             return tok
