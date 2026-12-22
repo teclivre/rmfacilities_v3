@@ -8925,6 +8925,7 @@ def ai_wa_cfg():
         "provider": (gc("ia_wa_provider", "gemini") or "gemini").strip().lower(),
         "api_key": gc("ia_wa_api_key", ""),
         "ollama_url": (gc("ia_wa_ollama_url", "") or DEFAULT_OLLAMA_URL).strip(),
+        "nvidia_url": (gc("ia_wa_nvidia_url", "") or "https://integrate.api.nvidia.com/v1").strip(),
         "model": gc("ia_wa_model", ""),
         "prompt": gc("ia_wa_prompt", ""),
         "temperature": gc("ia_wa_temperature", "0.3"),
@@ -8938,6 +8939,8 @@ def ai_provider_norm(v):
         return "openai"
     if p in ("ollama", "gemma", "gemma4", "gemma-4", "vps"):
         return "ollama"
+    if p in ("nvidia", "nim", "nemotron"):
+        return "nvidia"
     return "gemini"
 
 
@@ -8947,6 +8950,8 @@ def ai_model_norm(provider, raw_model):
     if not s:
         if p == "ollama":
             return DEFAULT_OLLAMA_MODEL
+        if p == "nvidia":
+            return "nvidia/nemotron-3-ultra-550b-a55b"
         return "gpt-4o-mini" if p == "openai" else "gemini-2.5-flash"
     if p == "ollama":
         tok = re.split(r'[\s<>{}\[\]"\'\#?&]+', s)[0]
@@ -8963,6 +8968,13 @@ def ai_model_norm(provider, raw_model):
         tok = re.split(r'[\s<>{}\[\]"\'\#?&:/]+', low)[0]
         tok = re.sub(r"[^a-z0-9._-]", "", tok)
         return tok if tok.startswith("gemini-") else "gemini-2.5-flash"
+    if p == "nvidia":
+        # NVIDIA model IDs already have format like nvidia/nemotron-3-ultra-550b-a55b
+        tok = re.split(r'[\s<>{}\[\]"\'\#?&:/]+', s)[0]
+        tok = re.sub(r"[^A-Za-z0-9._\-/]", "", tok)
+        if tok:
+            return tok
+        return "nvidia/nemotron-3-ultra-550b-a55b"
     tok = re.split(r'[\s<>{}\[\]"\'\#?&:/]+', s)[0]
     tok = re.sub(r"[^A-Za-z0-9._-]", "", tok)
     if tok:
@@ -11505,6 +11517,148 @@ def ai_wa_reply(
             return resp_fb
         raise ValueError(
             "IA retornou resposta vazia (Ollama/VPS). Verifique se o modelo está carregado."
+        )
+    if provider == "nvidia":
+        if not key:
+            raise ValueError("API Key da NVIDIA não configurada")
+        mdl = model or "nvidia/nemotron-3-ultra-550b-a55b"
+        nvidia_url = cfg.get("nvidia_url", "https://integrate.api.nvidia.com/v1").rstrip("/")
+        url = f"{nvidia_url}/chat/completions"
+        user_turn_content = f"Número: {numero}\nMensagem: {txt}" if not hist else txt
+        if hist:
+            turns = _build_turns(hist, "user", "assistant")
+            msgs = [{"role": "system", "content": system}] + [
+                {"role": t["role"], "content": t["_text"]} for t in turns
+            ]
+            if img_b64:
+                for m in reversed(msgs):
+                    if m.get("role") == "user":
+                        old_c = m.get("content") or ""
+                        m["content"] = [
+                            {"type": "text", "text": old_c},
+                            {"type": "image_url", "image_url": {"url": f"data:{img_mime};base64,{img_b64}"}},
+                        ]
+                        break
+        else:
+            if img_b64:
+                user_c = [
+                    {"type": "text", "text": user_turn_content},
+                    {"type": "image_url", "image_url": {"url": f"data:{img_mime};base64,{img_b64}"}},
+                ]
+            else:
+                user_c = user_turn_content
+            msgs = [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user_c},
+            ]
+        payload = {
+            "model": mdl,
+            "messages": msgs,
+            "temperature": temp,
+            "max_tokens": max_tk,
+        }
+        out = _post_json(
+            url, payload, headers={"Authorization": f"Bearer {key}"}, timeout=60
+        )
+        choice = (out.get("choices") or [{}])[0] or {}
+        msg = choice.get("message") or {}
+        finish = (choice.get("finish_reason") or "").strip().lower()
+        resp = msg.get("content") or ""
+        if isinstance(resp, list):
+            txt_blocks = []
+            for b in resp:
+                if isinstance(b, dict):
+                    t = (b.get("text") or "").strip()
+                    if t:
+                        txt_blocks.append(t)
+            resp = "\n".join(txt_blocks)
+        resp = str(resp).strip()
+        _log_wa_ai_diag(
+            "nvidia-primeira", finish=finish, resp_len=len(resp), continuacao=False
+        )
+        if resp and finish != "length":
+            return resp
+        if resp and finish == "length":
+            app.logger.warning(
+                "[wa-ai-diag] truncamento_detectado numero=%s provider=nvidia finish=%s",
+                numero_mask,
+                finish,
+            )
+            payload_cont = {
+                "model": mdl,
+                "messages": msgs
+                + [
+                    {"role": "assistant", "content": resp},
+                    {
+                        "role": "user",
+                        "content": "Continue exatamente de onde parou, sem repetir o texto anterior e sem reiniciar.",
+                    },
+                ],
+                "temperature": temp,
+                "max_tokens": max_tk,
+            }
+            out_cont = _post_json(
+                url, payload_cont, headers={"Authorization": f"Bearer {key}"}, timeout=60
+            )
+            choice_cont = (out_cont.get("choices") or [{}])[0] or {}
+            msg_cont = choice_cont.get("message") or {}
+            finish_cont = (choice_cont.get("finish_reason") or "").strip().lower()
+            resp_cont = msg_cont.get("content") or ""
+            if isinstance(resp_cont, list):
+                txt_blocks = []
+                for b in resp_cont:
+                    if isinstance(b, dict):
+                        t = (b.get("text") or "").strip()
+                        if t:
+                            txt_blocks.append(t)
+                resp_cont = "\n".join(txt_blocks)
+            resp_cont = str(resp_cont).strip()
+            _log_wa_ai_diag(
+                "nvidia-continuacao",
+                finish=finish_cont,
+                resp_len=len(resp_cont),
+                continuacao=True,
+            )
+            if resp_cont:
+                return (resp.rstrip() + "\n" + resp_cont.lstrip()).strip()
+            return resp
+        fb_user = {"role": "user", "content": f"Número: {numero}\nMensagem: {txt}"}
+        if img_b64:
+            fb_user["content"] = [
+                {"type": "text", "text": fb_user["content"]},
+                {"type": "image_url", "image_url": {"url": f"data:{img_mime};base64,{img_b64}"}},
+            ]
+        payload_fb = {
+            "model": mdl,
+            "messages": [
+                {"role": "system", "content": system},
+                fb_user,
+            ],
+            "temperature": temp,
+            "max_tokens": max_tk,
+        }
+        out_fb = _post_json(
+            url, payload_fb, headers={"Authorization": f"Bearer {key}"}, timeout=60
+        )
+        choice_fb = (out_fb.get("choices") or [{}])[0] or {}
+        msg_fb = choice_fb.get("message") or {}
+        resp_fb = msg_fb.get("content") or ""
+        if isinstance(resp_fb, list):
+            txt_blocks = []
+            for b in resp_fb:
+                if isinstance(b, dict):
+                    t = (b.get("text") or "").strip()
+                    if t:
+                        txt_blocks.append(t)
+            resp_fb = "\n".join(txt_blocks)
+        resp_fb = str(resp_fb).strip()
+        _log_wa_ai_diag(
+            "nvidia-fallback", finish="", resp_len=len(resp_fb), continuacao=False
+        )
+        if resp_fb:
+            return resp_fb
+        raise ValueError(
+            "IA retornou resposta vazia (NVIDIA). Verifique a chave/modelo configurados."
         )
     if provider == "openai":
         if key.startswith("AIza"):
@@ -44384,6 +44538,7 @@ def api_ia_wa_cfg_get():
             "api_key": "",
             "has_api_key": bool((d.get("api_key") or "").strip()),
             "ollama_url": d.get("ollama_url", DEFAULT_OLLAMA_URL),
+            "nvidia_url": d.get("nvidia_url", "https://integrate.api.nvidia.com/v1"),
             "model": d["model"],
             "prompt": (d["prompt"] or DEFAULT_IA_WA_PROMPT),
             "temperature": d["temperature"],
@@ -44403,6 +44558,7 @@ def api_ia_wa_cfg_save():
     )
     provider = ai_provider_norm(d.get("provider", "gemini"))
     ollama_url = str(d.get("ollama_url", "") or "").strip() or DEFAULT_OLLAMA_URL
+    nvidia_url = str(d.get("nvidia_url", "") or "").strip() or "https://integrate.api.nvidia.com/v1"
     raw_model = str(d.get("model", "") or "").strip()
     model = (
         ai_model_norm(provider, raw_model)
@@ -44420,6 +44576,7 @@ def api_ia_wa_cfg_save():
     sc_cfg("ia_wa_enabled", enabled)
     sc_cfg("ia_wa_provider", provider)
     sc_cfg("ia_wa_ollama_url", ollama_url)
+    sc_cfg("ia_wa_nvidia_url", nvidia_url)
     if str(d.get("api_key_clear", "0")).strip().lower() in ("1", "true", "yes", "on"):
         sc_cfg("ia_wa_api_key", "")
     elif "api_key" in d and str(d.get("api_key", "")).strip():
@@ -44436,6 +44593,7 @@ def api_ia_wa_cfg_save():
             "ok": True,
             "provider": provider,
             "ollama_url": ollama_url,
+            "nvidia_url": nvidia_url,
             "model": model,
             "temperature": temp,
             "max_tokens": max_tokens,
