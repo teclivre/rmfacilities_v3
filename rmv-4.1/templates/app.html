@@ -5614,7 +5614,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         <span>Valores mensais do contrato</span>
         <button type="button" class="btn b-az b-sm" onclick="addContratoServicoRow()">+ Adicionar serviço</button>
       </div>
-      <div id="mc-lista-servicos" style="margin-top:8px;display:flex;flex-direction:column;gap:10px;padding:10px;background:#f8f9fa;border-radius:8px;border:1px solid #e9ecef"></div>
+      <div id="mc-lista-servicos" style="margin-top:8px;display:flex;flex-direction:column;gap:10px;padding:10px;background:var(--cinza-cl);border-radius:8px;border:1px solid var(--borda)"></div>
       <div id="mc-lista-servicos-vazio" class="hint" style="text-align:center;padding:10px">Nenhum serviço adicionado.</div>
       <!-- Campos ocultos para compatibilidade com o backend legado -->
       <input type="hidden" id="ml" value="0">
@@ -8553,7 +8553,7 @@ function addContratoServicoRow(data = {}) {
 
   const row = document.createElement('div');
   row.className = 'f-row';
-  row.style.cssText = 'display:flex;gap:8px;align-items:flex-end;background:#fff;padding:8px;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,0.05)';
+  row.style.cssText = 'display:flex;gap:8px;align-items:flex-end;background:var(--branco);padding:8px;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,0.05);border:1px solid var(--borda)';
 
   const typeF = document.createElement('div');
   typeF.className = 'f';
