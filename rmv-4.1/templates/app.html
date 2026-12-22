@@ -2618,7 +2618,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             <div class="f" style="margin-top:6px">
               <label>Endereço</label>
               <div style="display:flex;gap:6px">
-                <input id="rh-geo-endereco" placeholder="Ex.: Rua das Flores, 123, São Paulo" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();rhGeoBuscarEndereco();}">  
+                <input id="rh-geo-endereco" placeholder="Ex.: Rua das Flores, 123, São Paulo" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();rhGeoBuscarEndereco();}">
                 <button class="btn b-gh b-sm" type="button" onclick="rhGeoBuscarEndereco()" style="white-space:nowrap">🔍 Buscar</button>
               </div>
               <div id="rh-geo-sugestoes" style="display:none;border:1px solid var(--borda);border-radius:6px;background:var(--bg,#fff);max-height:160px;overflow-y:auto;margin-top:2px;z-index:10;position:relative"></div>
@@ -5178,7 +5178,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">
           <strong>Backup completo incluindo:</strong> Empresas, Clientes, Funcionários, Medições, Configurações, Chaves de API, Evolution WhatsApp, Conversas e Mensagens, Ordens de Compra, Documentos Operacionais, e todos os arquivos anexados.
         </p>
-        
+
         <div style="background:var(--azul-cc);border-left:4px solid var(--azul);padding:10px;margin-bottom:14px;border-radius:4px">
           <div style="font-size:12px;color:var(--azul)">
             <strong>⚠️ Importante:</strong> Use esta ferramenta regularmente para proteger seus dados. Em caso de problema ou atualização do sistema, terá tudo pronto para restaurar.
@@ -5272,7 +5272,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     <div class="mh"><span class="mt" id="mod-farq-tit">📁 Arquivos do funcionário</span><button class="btn b-ci b-sm" onclick="closeModal('farq')">Fechar ×</button></div>
     <div class="mb-body">
       <input type="hidden" id="farq-fid">
-      
+
       <!-- Upload Section com drag-and-drop -->
       <div id="farq-upload-box" style="background: linear-gradient(135deg, var(--azul-cc) 0%, var(--azul-cl) 100%); border: 2px dashed var(--azul); border-radius: 12px; padding: 16px; margin-bottom: 16px; transition: all 0.3s ease;">
         <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; align-items: flex-end;">
@@ -9421,16 +9421,16 @@ async function restaurarBackup(){
     showSt('bk-status','❌ Selecione um arquivo ZIP de backup.',true);
     return;
   }
-  
+
   if(!confirm('⚠️ Restauração substituirá TODOS os dados atuais da sua empresa.\n\nDeseja continuar?\n\n(Certifique-se de que fez backup dos dados atuais antes!)')){
     return;
   }
-  
+
   showSt('bk-status','⏳ Restaurando backup... Por favor aguarde (pode levar alguns minutos).',false);
-  
-  const fd=new FormData(); 
+
+  const fd=new FormData();
   fd.append('arquivo',f);
-  
+
   try {
     const r=await fetch('/api/backup/restore',{method:'POST',body:fd});
     const ct=(r.headers.get('content-type')||'').toLowerCase();
@@ -9447,29 +9447,29 @@ async function restaurarBackup(){
       showSt('bk-status',`❌ Erro na restauração: resposta inválida do servidor (não JSON). HTTP ${r.status}. ${prev}`,true);
       return;
     }
-    
+
     if(d.erro){
       showSt('bk-status','❌ Erro na restauração: '+d.erro,true);
       return;
     }
-    
+
     const rest=d.restaurado||{};
     const msg=`✅ Backup restaurado com sucesso!\n\n📊 Dados restaurados:\n• Empresas: ${rest.empresas||0}\n• Clientes: ${rest.clientes||0}\n• Funcionários: ${rest.funcionarios||0}\n• Medições: ${rest.medicoes||0}\n• Configurações: ${rest.configs||0}\n• WhatsApp conversas: ${rest.wa_conversas||0}\n• WhatsApp mensagens: ${rest.wa_mensagens||0}\n\nCarregando dados atualizados...`;
-    
+
     showSt('bk-status',msg.replace(/\n/g,'<br>'),false);
-    
+
     // Aguarda um pouco e recarrega
     await new Promise(r=>setTimeout(r,2000));
     await loadEmps();
     todos=await api('/api/clientes');
     funcs=await api('/api/funcionarios');
     await loadDash();
-    renderCli(); 
-    renderFuncionarios(); 
-    renderOrdensCompra(); 
-    renderOperDocs(); 
+    renderCli();
+    renderFuncionarios();
+    renderOrdensCompra();
+    renderOperDocs();
     fillSSTFuncionarios();
-    
+
     showSt('bk-status','✅ Backup restaurado com sucesso! Sistema atualizado.',false);
     document.getElementById('bk-restore').value='';
   } catch(e) {
@@ -9608,7 +9608,7 @@ async function rhFuncionarioEscalaCarregarNoModal(fid=null){
         data_fim:vigente.data_fim||'',
       };
       rhFuncionarioEscalaDefinirStatus(`Escala atual: ${vigente.escala_nome||('escala #'+vigente.escala_id)} (desde ${vigente.data_inicio||'—'}).`);
-      
+
       // Verificar se há escalas vigentes múltiplas (conflito)
       const vigentes=rhFuncionarioEscalasVigentes(fid);
       const wrapConflito=document.getElementById('fescala-conflitos-wrap');
@@ -9984,7 +9984,7 @@ function openModalFunc(modo,id){
   _rhFuncAutoLastHash=rhFuncionarioHashPayload(document.getElementById('fid').value||'',rhFuncionarioMontarPayload(false));
 }
 
-function preencherFormFuncionario(f,titulo='Editar funcionário'){ 
+function preencherFormFuncionario(f,titulo='Editar funcionário'){
   document.getElementById('mod-func-tit').textContent=titulo;
   document.getElementById('fid').value=f.id||'';
   document.getElementById('fre').value=f.re||'';
@@ -14262,6 +14262,15 @@ function fpSetupDropZone(editavel){
     draggable: '.fp-disp-item',
     animation: 150,
     ghostClass: 'fp-sortable-ghost',
+    onStart: () => {
+      window.getSelection()?.removeAllRanges();
+      document.body.classList.add('fp-sorting');
+    },
+    onEnd: () => {
+      document.body.classList.remove('fp-sorting');
+      window.getSelection()?.removeAllRanges();
+    },
+
     onAdd: async (evt) => {
       const el = evt.item;
       const fid = el?.dataset?.funcId ? parseInt(el.dataset.funcId, 10) : null;
@@ -15276,7 +15285,7 @@ function renderArquivoTree(categorias){
     tree.innerHTML='<div style="padding:20px;text-align:center;color:var(--preto);opacity:.7">📭 Nenhuma pasta criada. Anexe um arquivo para iniciar.</div>';
     return;
   }
-  
+
   const categoryEmojis={
     'holerite':'💼','aso':'🏥','atestado':'🩺','epi':'🦺','treinamento':'📚','folha_ponto':'⏰','recibo_ferias':'🏖️',
     'contrato_trabalho':'📋','vale_transporte':'🚌','requisicao_vale_transporte':'📝','uniforme':'👕','outros':'📦'
@@ -15327,7 +15336,7 @@ function renderArquivoTree(categorias){
   });
   html+='</div>';
   tree.innerHTML=html;
-  
+
   // Adiciona estilos de animação
   if(!document.getElementById('farq-animations')){
     const style=document.createElement('style');
@@ -15398,7 +15407,7 @@ function dragOver(e){
 function dropFile(e,cat,ano){
   e.preventDefault();
   e.target.closest('[draggable]').classList.remove('farq-drag-over');
-  
+
   if(draggedFileId && (draggedFromCat!==cat || draggedFromAno!==ano)){
     alert('Mover arquivo de '+draggedFromAno+'/'+draggedFromCat+' para '+ano+'/'+cat+'?');
   }
@@ -16592,7 +16601,7 @@ async function ferSalvar(){
   // converte YYYY-MM-DD -> DD/MM/YYYY para envio
   const [y,m,d]=data.split('-');
   const dataEnvio=`${d}/${m}/${y}`;
-  
+
   const payload={
     data:dataEnvio,
     descricao:desc,
@@ -16601,10 +16610,10 @@ async function ferSalvar(){
     estado,
     postos_operacionais:postos
   };
-  
+
   const method=idEdit?'PUT':'POST';
   const url=idEdit?`/api/feriados/${idEdit}`:'/api/feriados';
-  
+
   const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const j=await r.json();
   if(j.ok){
@@ -16640,7 +16649,7 @@ async function ferExcluir(id){
 async function ferEditar(id){
   const feriado=_feriadosData.find(f=>f.id===id);
   if(!feriado) return;
-  
+
   // Preenchendo o formulário com dados do feriado
   const [d,m,y]=feriado.data.split('/');
   document.getElementById('fer-data').value=`${y}-${m}-${d}`;
@@ -16649,7 +16658,7 @@ async function ferEditar(id){
   document.getElementById('fer-municipio').value=feriado.municipio||'';
   document.getElementById('fer-estado').value=feriado.estado||'';
   ferTipoChange(feriado.tipo||'municipal');
-  
+
   // Selecionar os postos
   const sel=document.getElementById('fer-posto');
   if(sel){
@@ -16658,18 +16667,18 @@ async function ferEditar(id){
       opt.selected=postos_selecionados.includes(opt.value);
     });
   }
-  
+
   // Armazenar ID do feriado em edição
   document.getElementById('fer-id-edit').value=id;
-  
+
   // Mudar rótulo do botão
   const btnSalvar=Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('Salvar feriado'));
   if(btnSalvar) btnSalvar.textContent='📝 Atualizar feriado';
-  
+
   // Expandir formulário
   const formNovo=document.getElementById('fer-form-novo');
   if(formNovo) formNovo.open=true;
-  
+
   // Focus no primeiro campo
   document.getElementById('fer-data').focus();
 }

@@ -879,6 +879,8 @@ html[data-theme='dark'] .public-check label{color:var(--preto)}
 .fp-sortable-ghost{opacity:.4;background:rgba(0,100,220,.10);border:2px dashed var(--azul) !important}
 .fp-sortable-drag{box-shadow:0 8px 22px rgba(0,0,0,.25);transform:rotate(-1deg);background:var(--branco)}
 #fp-drop-zone.sortable-over,#fp-drop-zone[data-over="1"]{border-color:var(--azul) !important;background:rgba(0,100,220,.04)}
+.fp-disp-item,#fp-drop-zone,.sortable-drag,.sortable-ghost{-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.fp-sorting,body.fp-sorting *{-webkit-user-select:none !important;-moz-user-select:none !important;-ms-user-select:none !important;user-select:none !important}
 
 /* ══════════════════════════════════════════════════════════════
    TOAST NOTIFICATION SYSTEM
