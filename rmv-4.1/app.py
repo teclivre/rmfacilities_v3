@@ -5297,6 +5297,28 @@ class FuncionarioArquivo(db.Model):
         d["criado_fmt"] = (
             self.criado_em.strftime("%d/%m/%Y %H:%M") if self.criado_em else ""
         )
+
+
+class FuncionarioHistorico(db.Model):
+    """Histórico de alterações de funcionários para auditoria e rastreabilidade."""
+    __tablename__ = "funcionario_historico"
+    id = db.Column(db.Integer, primary_key=True)
+    funcionario_id = db.Column(db.Integer, db.ForeignKey("funcionario.id"), nullable=False, index=True)
+    usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id"), nullable=True)
+    usuario_nome = db.Column(db.String(150))
+    campo = db.Column(db.String(80), nullable=False)  # nome do campo alterado
+    valor_anterior = db.Column(db.Text)  # valor antes da alteração
+    valor_novo = db.Column(db.Text)  # valor após a alteração
+    tipo_alteracao = db.Column(db.String(20), default="edicao")  # edicao, criacao, exclusao, auto_save
+    criado_em = db.Column(db.DateTime, default=utcnow, index=True)
+
+    funcionario = db.relationship("Funcionario", backref=db.backref("historico_alteracoes", cascade="all, delete-orphan"))
+    usuario = db.relationship("Usuario")
+
+    def to_dict(self):
+        d = {c.name: getattr(self, c.name) for c in self.__table__.columns}
+        d["criado_fmt"] = self.criado_em.strftime("%d/%m/%Y %H:%M") if self.criado_em else ""
+        return d
         d["ass_em_fmt"] = self.ass_em.strftime("%d/%m/%Y %H:%M") if self.ass_em else ""
         d["ass_enviado_fmt"] = (
             self.ass_enviado_em.strftime("%d/%m/%Y %H:%M")
@@ -7348,6 +7370,26 @@ def audit_event(
                 detalhe=detalhe,
             )
         )
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+
+def _funcionario_salvar_historico(funcionario_id, usuario_id, usuario_nome, alteracoes, tipo_alteracao="edicao"):
+    """Salva histórico de alterações de um funcionário."""
+    try:
+        for campo, vals in alteracoes.items():
+            if vals.get("anterior") != vals.get("novo"):
+                hist = FuncionarioHistorico(
+                    funcionario_id=funcionario_id,
+                    usuario_id=usuario_id,
+                    usuario_nome=usuario_nome,
+                    campo=campo,
+                    valor_anterior=str(vals.get("anterior", "")) if vals.get("anterior") is not None else None,
+                    valor_novo=str(vals.get("novo", "")) if vals.get("novo") is not None else None,
+                    tipo_alteracao=tipo_alteracao,
+                )
+                db.session.add(hist)
         db.session.commit()
     except Exception:
         db.session.rollback()
@@ -19137,8 +19179,60 @@ def api_atualizar_funcionario(id):
         f.areas = json.dumps(ars, ensure_ascii=False)
     _aplicar_regra_jornada_por_status(f)
     _aplicar_regra_posto_por_status(f)
+    
+    # Capturar alterações para histórico ANTES do commit
+    alteracoes = {}
+    campos_rastrear = [
+        "re", "nome", "cpf", "email", "telefone", "cargo", "funcao", "cbo", "setor",
+        "empresa_id", "data_admissao", "data_demissao", "tipo_contrato", "status",
+        "ferias_inicio", "ferias_fim", "ferias_obs", "ferias_dias", "faltas_ano",
+        "endereco", "endereco_numero", "endereco_complemento", "endereco_bairro",
+        "cidade", "estado", "cep", "banco_codigo", "banco_nome", "banco_agencia",
+        "banco_conta", "banco_tipo_conta", "banco_pix", "banco_pix_tipo",
+        "rg", "orgao_emissor", "pis", "ctps", "titulo_eleitor", "cert_reservista",
+        "cnh", "exame_admissional_data", "docs_admissao_obs", "obs",
+        "posto_operacional", "salario", "vale_refeicao", "vale_alimentacao",
+        "vale_transporte", "opta_vt", "opta_vr", "opta_va", "opta_premio_prod",
+        "opta_vale_gasolina", "opta_cesta_natal", "premio_produtividade",
+        "vale_gasolina", "cesta_natal", "data_nascimento", "areas"
+    ]
+    for k in campos_rastrear:
+        if k in d:
+            valor_anterior = getattr(f, k, None)
+            valor_novo = d.get(k)
+            # Normalizar para comparação
+            if k == "cpf" and valor_novo:
+                valor_novo = norm_cpf(valor_novo)
+            elif k == "re" and valor_novo:
+                valor_novo = to_num(valor_novo)
+            elif k == "telefone" and valor_novo:
+                valor_novo = wa_norm_number(valor_novo)
+            elif k == "email" and valor_novo:
+                valor_novo = (valor_novo or "").strip().lower()
+            elif k == "cep" and valor_novo:
+                valor_novo = norm_cep(valor_novo)
+            elif k == "estado" and valor_novo:
+                valor_novo = norm_uf(valor_novo)
+            elif k == "banco_codigo" and valor_novo:
+                valor_novo = norm_bank_code(valor_novo)
+            elif k in ("ferias_inicio", "ferias_fim") and valor_novo:
+                valor_novo = norm_data_iso(valor_novo)
+            
+            if str(valor_anterior) != str(valor_novo):
+                alteracoes[k] = {"anterior": valor_anterior, "novo": valor_novo}
+    
     try:
         db.session.commit()
+        # Salvar histórico de alterações
+        if alteracoes:
+            _funcionario_salvar_historico(
+                f.id,
+                session.get("uid"),
+                session.get("nome") or session.get("usuario") or "Sistema",
+                alteracoes,
+                tipo_alteracao="auto_save" if d.get("_auto_save") else "edicao"
+            )
+        
         # Sync imediato: se as datas de férias foram alteradas, recalcula o
         # status deste funcionário sem esperar o polling de 5min do GET.
         if "ferias_inicio" in d or "ferias_fim" in d:
@@ -19305,6 +19399,25 @@ def api_deletar_funcionario(id):
         info,
     )
     return jsonify({"ok": True})
+
+
+@app.route("/api/funcionarios/<int:id>/historico", methods=["GET"])
+@lr
+def api_funcionario_historico(id):
+    """Retorna o histórico de alterações de um funcionário."""
+    db.get_or_404(Funcionario, id)
+    page = max(1, int(request.args.get("page", 1) or 1))
+    per_page = min(50, max(1, int(request.args.get("per_page", 20) or 20)))
+    query = FuncionarioHistorico.query.filter_by(funcionario_id=id).order_by(FuncionarioHistorico.criado_em.desc())
+    total = query.count()
+    items = query.offset((page - 1) * per_page).limit(per_page).all()
+    return jsonify({
+        "items": [h.to_dict() for h in items],
+        "page": page,
+        "per_page": per_page,
+        "total": total,
+        "total_pages": (total + per_page - 1) // per_page
+    })
 
 
 @app.route("/api/funcionarios/<int:id>/arquivos", methods=["GET"])

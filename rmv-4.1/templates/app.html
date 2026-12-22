@@ -5333,7 +5333,10 @@ document.addEventListener('DOMContentLoaded',()=>{
     <div class="mh"><span class="mt" id="mod-func-tit">Novo funcionário</span><button class="btn b-ci b-sm" onclick="closeModal('func')">Fechar ×</button></div>
     <div class="mb-body">
       <input type="hidden" id="fid">
-      <div class="g4">
+      
+      <!-- Painel: Dados do Funcionário -->
+      <div id="func-pane-dados" style="display:block">
+        <div class="g4">
         <div class="f"><label>RE</label><input id="fre" type="number" min="1" step="1" placeholder="Automático"></div>
         <div class="f s2"><label>Nome *</label><input id="fnome"></div>
         <div class="f"><label>CPF</label><input id="fcpf" placeholder="000.000.000-00" oninput="maskCPF(this);rhFuncionarioPixSync()" onblur="buscarFuncionarioPorCPF()"><div id="fcpf-st" class="hint" style="display:none"></div></div>
@@ -5504,6 +5507,25 @@ document.addEventListener('DOMContentLoaded',()=>{
         <label>📍 Última localização do app</label>
         <div id="f-localizacao-info" style="font-size:13px;color:var(--text-muted)"></div>
       </div>
+      <!-- Abas do modal de funcionário -->
+      <div style="display:flex;gap:4px;border-bottom:1px solid var(--borda);margin-bottom:12px;padding-bottom:4px">
+        <button type="button" class="btn b-az b-sm" id="func-tab-dados" onclick="switchFuncTab('dados')" style="background:var(--azul);color:#fff">📋 Dados</button>
+        <button type="button" class="btn b-gh b-sm" id="func-tab-historico" onclick="switchFuncTab('historico')">🕐 Histórico</button>
+      </div>
+
+      <!-- Painel: Dados do Funcionário -->
+      <div id="func-pane-dados" style="display:block">
+        <!-- Conteúdo existente do formulário -->
+      </div>
+
+      <!-- Painel: Histórico de Alterações -->
+      <div id="func-pane-historico" style="display:none">
+        <div style="padding:12px;background:var(--cinza-cl);border-radius:8px;border:1px solid var(--borda);max-height:400px;overflow-y:auto" id="func-historico-lista">
+          <div style="text-align:center;color:var(--text-muted);padding:20px">Selecione um funcionário para ver o histórico</div>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px" id="func-historico-paginacao"></div>
+      </div>
+
       <div class="brow" style="margin-top:6px">
         <button class="btn b-ci" onclick="closeModal('func')">Cancelar</button>
         <button class="btn b-az" type="button" onclick="gerarAcessoAppFuncionario()">🔐 Gerar acesso ao app e enviar WhatsApp</button>
@@ -8473,6 +8495,8 @@ async function closeModal(t,force=false){
     // Ao fechar o modal de funcionário, tenta sincronizar o autosave antes de perguntar.
     await rhFuncionarioAutoSaveFlush(false,false);
     _modalDirty.func=rhFuncionarioHasUnsavedChanges();
+    // Resetar aba para dados
+    switchFuncTab('dados');
   }
   if(!force && MODAL_FORM_IDS.includes(t) && _modalDirty[t]){
     const ok=confirm('Existem alterações não salvas. Deseja fechar mesmo assim?');
@@ -10164,6 +10188,9 @@ function openModalFunc(modo,id){
       return;
     }
     preencherFormFuncionario(f,'Editar funcionário');
+    // Resetar para aba de dados e carregar histórico
+    switchFuncTab('dados');
+    carregarFuncionarioHistorico(id, 1);
   } else {
     document.getElementById('mod-func-tit').textContent='Novo funcionário';
     document.getElementById('fescala-data-ini').value=rhHojeISO();
@@ -10273,6 +10300,101 @@ function preencherFormFuncionario(f,titulo='Editar funcionário'){
   document.getElementById('fopta-cn').checked=!!f.opta_cesta_natal;
   rhBenefAberturaDiasSugestao();
   areaChecks(f.areas||[]);
+}
+
+// --- Tabs do Modal Funcionário ---
+function switchFuncTab(tab){
+  const paneDados = document.getElementById('func-pane-dados');
+  const paneHistorico = document.getElementById('func-pane-historico');
+  const btnDados = document.getElementById('func-tab-dados');
+  const btnHistorico = document.getElementById('func-tab-historico');
+  
+  if(tab === 'dados'){
+    if(paneDados) paneDados.style.display = 'block';
+    if(paneHistorico) paneHistorico.style.display = 'none';
+    if(btnDados){ btnDados.className = 'btn b-az b-sm'; btnDados.style.background = 'var(--azul)'; btnDados.style.color = '#fff'; }
+    if(btnHistorico){ btnHistorico.className = 'btn b-gh b-sm'; btnHistorico.style.background = ''; btnHistorico.style.color = ''; }
+  } else if(tab === 'historico'){
+    if(paneDados) paneDados.style.display = 'none';
+    if(paneHistorico) paneHistorico.style.display = 'block';
+    if(btnDados){ btnDados.className = 'btn b-gh b-sm'; btnDados.style.background = ''; btnDados.style.color = ''; }
+    if(btnHistorico){ btnHistorico.className = 'btn b-az b-sm'; btnHistorico.style.background = 'var(--azul)'; btnHistorico.style.color = '#fff'; }
+    // Carregar histórico se houver funcionário selecionado
+    const fid = document.getElementById('fid').value;
+    if(fid) carregarFuncionarioHistorico(fid, 1);
+  }
+}
+
+let _funcHistPage = 1;
+async function carregarFuncionarioHistorico(funcionarioId, page = 1){
+  _funcHistPage = page;
+  const lista = document.getElementById('func-historico-lista');
+  const pag = document.getElementById('func-historico-paginacao');
+  if(!lista) return;
+  
+  lista.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:20px">Carregando histórico...</div>';
+  if(pag) pag.innerHTML = '';
+  
+  try {
+    const resp = await api(`/api/funcionarios/${funcionarioId}/historico?page=${page}&per_page=20`);
+    if(!resp || resp.erro){
+      lista.innerHTML = `<div style="text-align:center;color:var(--verm);padding:20px">Erro ao carregar: ${resp?.erro || 'desconhecido'}</div>`;
+      return;
+    }
+    
+    if(!resp.items || !resp.items.length){
+      lista.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:20px">Nenhuma alteração registrada ainda.</div>';
+      if(pag) pag.innerHTML = '';
+      return;
+    }
+    
+    // Agrupar por data/hora para melhor visualização
+    let html = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:var(--azul);color:#fff"><th style="padding:6px 8px;text-align:left">Data/Hora</th><th style="padding:6px 8px;text-align:left">Usuário</th><th style="padding:6px 8px;text-align:left">Campo</th><th style="padding:6px 8px;text-align:left">Anterior</th><th style="padding:6px 8px;text-align:left">Novo</th><th style="padding:6px 8px;text-align:center">Tipo</th></tr></thead><tbody>';
+    
+    for(const item of resp.items){
+      const tipoClass = item.tipo_alteracao === 'auto_save' ? 'style="color:var(--azul);font-weight:600"' : 
+                        item.tipo_alteracao === 'edicao' ? 'style="color:var(--verde);font-weight:600"' : '';
+      const tipoLabel = item.tipo_alteracao === 'auto_save' ? '💾 Auto-save' :
+                        item.tipo_alteracao === 'edicao' ? '✏️ Edição' :
+                        item.tipo_alteracao === 'criacao' ? '➕ Criação' : item.tipo_alteracao;
+      
+      const ant = item.valor_anterior === '' || item.valor_anterior === null ? '<span style="color:var(--text-muted)">(vazio)</span>' : _escHtml(String(item.valor_anterior).substring(0, 100));
+      const novo = item.valor_novo === '' || item.valor_novo === null ? '<span style="color:var(--text-muted)">(vazio)</span>' : _escHtml(String(item.valor_novo).substring(0, 100));
+      
+      html += `<tr style="border-bottom:1px solid var(--borda)">
+        <td style="padding:6px 8px;white-space:nowrap">${item.criado_fmt || ''}</td>
+        <td style="padding:6px 8px">${_escHtml(item.usuario_nome || 'Sistema')}</td>
+        <td style="padding:6px 8px;font-weight:600;color:var(--azul)">${_escHtml(item.campo)}</td>
+        <td style="padding:6px 8px;color:var(--verm)">${ant}</td>
+        <td style="padding:6px 8px;color:var(--verde)">${novo}</td>
+        <td style="padding:6px 8px;text-align:center" ${tipoClass}>${tipoLabel}</td>
+      </tr>`;
+    }
+    html += '</tbody></table>';
+    lista.innerHTML = html;
+    
+    // Paginação
+    if(pag && resp.total_pages > 1){
+      let pgHtml = '';
+      if(page > 1){
+        pgHtml += `<button class="btn b-gh b-sm" onclick="carregarFuncionarioHistorico(${funcionarioId}, ${page-1})">‹ Anterior</button>`;
+      }
+      pgHtml += `<span style="padding:0 12px;color:var(--text-muted);font-size:12px">Página ${page} de ${resp.total_pages} (${resp.total} registros)</span>`;
+      if(page < resp.total_pages){
+        pgHtml += `<button class="btn b-gh b-sm" onclick="carregarFuncionarioHistorico(${funcionarioId}, ${page+1})">Próxima ›</button>`;
+      }
+      pag.innerHTML = pgHtml;
+    } else if(pag){
+      pag.innerHTML = '';
+    }
+  } catch(e) {
+    lista.innerHTML = `<div style="text-align:center;color:var(--verm);padding:20px">Erro: ${_escHtml(String(e))}</div>`;
+  }
+}
+
+// Fechar modal de funcionário - resetar aba
+function closeModalFuncHistorico(){
+  switchFuncTab('dados');
 }
 
 function rhBenefAberturaDiasSugestao(){
