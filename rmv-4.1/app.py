@@ -8966,6 +8966,7 @@ def ai_wa_cfg():
         "enabled": gc("ia_wa_enabled", "0"),
         "provider": (gc("ia_wa_provider", "gemini") or "gemini").strip().lower(),
         "api_key": gc("ia_wa_api_key", ""),
+        "whisper_api_key": gc("ia_wa_whisper_api_key", ""),
         "ollama_url": (gc("ia_wa_ollama_url", "") or DEFAULT_OLLAMA_URL).strip(),
         "ollama_whisper_url": (gc("ia_wa_ollama_whisper_url", "") or "").strip(),
         "nvidia_url": (gc("ia_wa_nvidia_url", "") or "https://integrate.api.nvidia.com/v1").strip(),
@@ -10198,9 +10199,11 @@ def _transcribe_audio_local(audio_bytes, filename=None):
                 pass
 
 
-def _transcribe_audio_remote(audio_bytes, mime, filename, key, provider_remote):
+def _transcribe_audio_remote(audio_bytes, mime, filename, key, provider_remote, whisper_key=None):
     """Transcreve áudio remotamente usando OpenAI Whisper API, Gemini generateContent ou endpoint compatível."""
-    if not audio_bytes or not key:
+    # Key para Whisper API (pode ser diferente da key do provider principal)
+    effective_whisper_key = whisper_key or key
+    if not audio_bytes or not effective_whisper_key:
         return ""
     mime_base = (mime or "audio/ogg").split(";")[0].strip().lower() or "audio/ogg"
     if provider_remote == "openai":
@@ -10223,7 +10226,7 @@ def _transcribe_audio_remote(audio_bytes, mime, filename, key, provider_remote):
                     "data": audio_bytes,
                 }
             ],
-            headers={"Authorization": f"Bearer {key}"},
+            headers={"Authorization": f"Bearer {effective_whisper_key}"},
             timeout=90,
         )
         return str(out.get("text") or out.get("transcript") or "").strip()
@@ -10293,7 +10296,7 @@ def _transcribe_audio_remote(audio_bytes, mime, filename, key, provider_remote):
                         "data": audio_bytes,
                     }
                 ],
-                headers={"Authorization": f"Bearer {key}"},
+                headers={"Authorization": f"Bearer {effective_whisper_key}"},
                 timeout=90,
             )
             return str(out.get("text") or out.get("transcript") or "").strip()
@@ -10361,7 +10364,7 @@ def _transcribe_audio_remote(audio_bytes, mime, filename, key, provider_remote):
                         "data": audio_bytes,
                     }
                 ],
-                headers={"Authorization": f"Bearer {key}"},
+                headers={"Authorization": f"Bearer {effective_whisper_key}"},
                 timeout=90,
             )
             return str(out.get("text") or out.get("transcript") or "").strip()
@@ -10414,6 +10417,8 @@ def wa_transcribe_audio(msg_data):
         return ""
     cfg = ai_wa_cfg()
     provider = ai_provider_norm(cfg.get("provider") or "gemini")
+    # Key dedicada para Whisper (pode ser diferente da key do provider principal)
+    whisper_key = (cfg.get("whisper_api_key") or "").strip()
     if provider == "ollama":
         local_text = _transcribe_audio_local(audio_bytes, filename)
         if local_text:
@@ -10430,6 +10435,8 @@ def wa_transcribe_audio(msg_data):
             or (gc("ia_openai_api_key", "") or "").strip()
             or (gc("ia_wa_api_key", "") or "").strip()
         )
+        # Se não tem whisper_key dedicada, usa fb_key como fallback
+        effective_whisper_key = whisper_key or fb_key
         if fb_key:
             if fb_key.startswith("sk-"):
                 fb_provider = "openai"
@@ -10445,7 +10452,7 @@ def wa_transcribe_audio(msg_data):
             )
             try:
                 remote_text = _transcribe_audio_remote(
-                    audio_bytes, mime, filename, fb_key, fb_provider
+                    audio_bytes, mime, filename, fb_key, fb_provider, effective_whisper_key
                 )
                 if remote_text:
                     app.logger.info(
@@ -44802,6 +44809,8 @@ def api_ia_wa_cfg_get():
             "provider": d["provider"],
             "api_key": "",
             "has_api_key": bool((d.get("api_key") or "").strip()),
+            "whisper_api_key": "",
+            "has_whisper_api_key": bool((d.get("whisper_api_key") or "").strip()),
             "ollama_url": d.get("ollama_url", DEFAULT_OLLAMA_URL),
             "ollama_whisper_url": d.get("ollama_whisper_url", ""),
             "nvidia_url": d.get("nvidia_url", "https://integrate.api.nvidia.com/v1"),
@@ -44852,6 +44861,10 @@ def api_ia_wa_cfg_save():
         sc_cfg("ia_wa_api_key", "")
     elif "api_key" in d and str(d.get("api_key", "")).strip():
         sc_cfg("ia_wa_api_key", str(d.get("api_key", "")).strip())
+    if str(d.get("whisper_api_key_clear", "0")).strip().lower() in ("1", "true", "yes", "on"):
+        sc_cfg("ia_wa_whisper_api_key", "")
+    elif "whisper_api_key" in d and str(d.get("whisper_api_key", "")).strip():
+        sc_cfg("ia_wa_whisper_api_key", str(d.get("whisper_api_key", "")).strip())
     sc_cfg("ia_wa_model", model)
     sc_cfg("ia_wa_prompt", str(d.get("prompt", "")))
     sc_cfg("ia_wa_temperature", str(temp))

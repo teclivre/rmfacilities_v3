@@ -3726,7 +3726,8 @@ document.addEventListener('DOMContentLoaded',()=>{
             <div class="f"><label>Modelo</label><input id="iawa-model" placeholder="gemini-1.5-flash, gpt-4o-mini, nvidia/nemotron-3.5-super-vl-120b-a12b (visão), gemma4:e4b"></div>
           </div>
           <div class="g2" id="iawa-cred-row">
-            <div class="f" id="iawa-api-key-box"><label>API Key da IA</label><input id="iawa-api-key" type="password" placeholder="••••••••••••"></div>
+            <div class="f" id="iawa-api-key-box"><label>API Key da IA (chat/visão)</label><input id="iawa-api-key" type="password" placeholder="••••••••••••"></div>
+            <div class="f" id="iawa-whisper-api-key-box"><label>API Key Whisper (transcrição áudio)</label><input id="iawa-whisper-api-key" type="password" placeholder="gsk_... (Groq) ou sk-... (OpenAI)"></div>
             <div class="f" id="iawa-ollama-url-box" style="display:none"><label>URL do Servidor Ollama (VPS)</label><input id="iawa-ollama-url" placeholder="https://maos-ollama.w4w5jj.easypanel.host"></div>
             <div class="f" id="iawa-ollama-whisper-url-box" style="display:none"><label>URL Whisper Ollama (transcrição áudio)</label><input id="iawa-ollama-whisper-url" placeholder="https://api.openai.com/v1/audio/transcriptions"></div>
             <div class="f" id="iawa-nvidia-url-box" style="display:none"><label>URL da API NVIDIA</label><input id="iawa-nvidia-url" placeholder="https://integrate.api.nvidia.com/v1"></div>
@@ -19241,6 +19242,7 @@ function iawaProviderChanged(){
   const boxNvidia=document.getElementById('iawa-nvidia-url-box');
   const boxNvidiaWhisper=document.getElementById('iawa-nvidia-whisper-url-box');
   const boxKey=document.getElementById('iawa-api-key-box');
+  const boxWhisperKey=document.getElementById('iawa-whisper-api-key-box');
   const modelInp=document.getElementById('iawa-model');
   const ollamaUrlInp=document.getElementById('iawa-ollama-url');
   const ollamaWhisperUrlInp=document.getElementById('iawa-ollama-whisper-url');
@@ -19253,6 +19255,7 @@ function iawaProviderChanged(){
     if(boxNvidia) boxNvidia.style.display='none';
     if(boxNvidiaWhisper) boxNvidiaWhisper.style.display='none';
     if(boxKey) boxKey.style.display='none';
+    if(boxWhisperKey) boxWhisperKey.style.display='';
     if(modelInp){
       modelInp.placeholder='gemma4:e4b';
       if(!modelInp.value || modelInp.value.startsWith('gemini') || modelInp.value.startsWith('gpt') || modelInp.value.startsWith('nvidia')){
@@ -19271,6 +19274,7 @@ function iawaProviderChanged(){
     if(boxNvidia) boxNvidia.style.display='';
     if(boxNvidiaWhisper) boxNvidiaWhisper.style.display='';
     if(boxKey) boxKey.style.display='';
+    if(boxWhisperKey) boxWhisperKey.style.display='';
     if(modelInp){
       modelInp.placeholder='nvidia/nemotron-3-ultra-550b-a55b';
       if(modelInp.value==='gemma4:e4b') modelInp.value='nvidia/nemotron-3-ultra-550b-a55b';
@@ -19287,6 +19291,7 @@ function iawaProviderChanged(){
     if(boxNvidia) boxNvidia.style.display='none';
     if(boxNvidiaWhisper) boxNvidiaWhisper.style.display='none';
     if(boxKey) boxKey.style.display='';
+    if(boxWhisperKey) boxWhisperKey.style.display='none';
     if(modelInp){
       if(prov==='openai'){
         modelInp.placeholder='gpt-4o-mini';
@@ -19304,6 +19309,7 @@ async function loadIAWAConfig(){
   document.getElementById('iawa-enabled').value=(d.enabled||'0').toString();
   document.getElementById('iawa-provider').value=d.provider||'gemini';
   document.getElementById('iawa-api-key').value=d.api_key||'';
+  document.getElementById('iawa-whisper-api-key').value=d.whisper_api_key||'';
   if(document.getElementById('iawa-ollama-url')){
     document.getElementById('iawa-ollama-url').value=d.ollama_url||'https://maos-ollama.w4w5jj.easypanel.host';
   }
@@ -19328,6 +19334,7 @@ async function salvarIAWAConfig(){
     enabled:document.getElementById('iawa-enabled').value,
     provider:document.getElementById('iawa-provider').value,
     api_key:document.getElementById('iawa-api-key').value,
+    whisper_api_key:document.getElementById('iawa-whisper-api-key').value,
     ollama_url:document.getElementById('iawa-ollama-url') ? document.getElementById('iawa-ollama-url').value : '',
     ollama_whisper_url:document.getElementById('iawa-ollama-whisper-url') ? document.getElementById('iawa-ollama-whisper-url').value : '',
     nvidia_url:document.getElementById('iawa-nvidia-url') ? document.getElementById('iawa-nvidia-url').value : '',
