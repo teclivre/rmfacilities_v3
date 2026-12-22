@@ -13808,6 +13808,8 @@ async function gerarProposta() {
       ${propostaId ? `<button class="btn b-sm" style="font-size:11px;background:#e8f5e9;color:#2e7d32;border:1px solid #2e7d32" onclick='pcAbrirModalEnvio(${propostaId}, ${JSON.stringify(numProposta)}, ${JSON.stringify(emailDest)}, ${JSON.stringify(telDest)})'>📨 Enviar ao cliente</button>` : ''}
       <button class="btn b-sm" style="font-size:11px;background:#e3f2fd;color:#1565c0;border:1px solid #1565c0" onclick="docsAbrirListaPropostas()">📋 Ver histórico</button>
     </div>`;
+    // Limpa o formulário após gerar a proposta com sucesso
+    pcLimparFormulario();
   } catch(e) {
     res.innerHTML=`<div style="background:var(--verm-cl);border:1px solid var(--verm);border-radius:8px;padding:10px 14px;color:var(--verm)">❌ ${esc(String(e))}</div>`;
   }
