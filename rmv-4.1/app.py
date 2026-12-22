@@ -8866,6 +8866,59 @@ DEFAULT_OLLAMA_URL = "https://maos-ollama.w4w5jj.easypanel.host"
 DEFAULT_OLLAMA_MODEL = "gemma4:e4b"
 
 
+# ── Camada configurável de IA (OpenAI compatível / Ollama) ──────────────────
+AI_PROVIDER = os.environ.get("AI_PROVIDER", "ollama").strip().lower()
+AI_BASE_URL = os.environ.get("AI_BASE_URL", "").strip().rstrip("/")
+AI_API_KEY = os.environ.get("AI_API_KEY", "").strip()
+AI_MODEL = os.environ.get("AI_MODEL", "").strip()
+try:
+    AI_TIMEOUT = int(os.environ.get("AI_TIMEOUT", "30"))
+except Exception:
+    AI_TIMEOUT = 30
+
+
+def _post_openai_chat(url, payload, headers=None, timeout=30):
+    """POST genérico para endpoint compatível com OpenAI /v1/chat/completions."""
+    import socket
+    h = {"Content-Type": "application/json"}
+    if headers:
+        h.update(headers)
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers=h,
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read().decode("utf-8", errors="ignore")
+            return json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as e:
+        detalhe = e.read().decode(errors="ignore")
+        raise ValueError(f"IA OpenAI erro HTTP {e.code}: {detalhe or e.reason}")
+    except (urllib.error.URLError, TimeoutError, socket.timeout) as e:
+        reason = getattr(e, "reason", None) or str(e)
+        if "timed out" in str(reason).lower() or isinstance(e, (TimeoutError, socket.timeout)):
+            raise ValueError(f"IA OpenAI timeout após {timeout}s: {reason}")
+        raise ValueError(f"IA OpenAI erro de conexão: {reason}")
+
+
+def _openai_content(out):
+    """Extrai texto de choices[0].message.content de uma resposta OpenAI."""
+    choice = (out.get("choices") or [{}])[0] or {}
+    msg = choice.get("message") or {}
+    resp = msg.get("content") or ""
+    if isinstance(resp, list):
+        txt_blocks = []
+        for b in resp:
+            if isinstance(b, dict):
+                t = (b.get("text") or "").strip()
+                if t:
+                    txt_blocks.append(t)
+        resp = "\n".join(txt_blocks)
+    return str(resp).strip()
+
+
 def ai_wa_cfg():
     return {
         "enabled": gc("ia_wa_enabled", "0"),
@@ -10000,23 +10053,12 @@ def _transcribe_audio_local(audio_bytes, filename=None):
         if not texto_bruto:
             return ""
 
-        # Refinamento opcional apenas via Ollama (sem chaves externas)
+        # Refinamento opcional via OpenAI (AI_PROVIDER=openai) ou Ollama (padrão)
         try:
-            cfg_ia = ai_wa_cfg() if callable(globals().get("ai_wa_cfg")) else {}
-            ollama_url = str(
-                (cfg_ia or {}).get("ollama_url")
-                or globals().get("DEFAULT_OLLAMA_URL")
-                or "http://127.0.0.1:11434"
-            ).strip().rstrip("/")
-            raw_model = str((cfg_ia or {}).get("model") or "").strip()
-            ollama_model = (
-                ai_model_norm("ollama", raw_model)
-                if callable(globals().get("ai_model_norm"))
-                else (raw_model or globals().get("DEFAULT_OLLAMA_MODEL") or "")
-            )
-            if ollama_url and ollama_model:
+            if AI_PROVIDER == "openai" and AI_BASE_URL and AI_API_KEY:
+                mdl = AI_MODEL or "gpt-4o-mini"
                 payload = {
-                    "model": ollama_model,
+                    "model": mdl,
                     "messages": [
                         {
                             "role": "system",
@@ -10028,25 +10070,64 @@ def _transcribe_audio_local(audio_bytes, filename=None):
                         },
                         {"role": "user", "content": texto_bruto},
                     ],
-                    "stream": False,
-                    "options": {"temperature": 0.0},
+                    "temperature": 0.0,
+                    "max_tokens": 4000,
                 }
-                req = _urlreq.Request(
-                    f"{ollama_url}/api/chat",
-                    data=_json.dumps(payload).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
+                out = _post_openai_chat(
+                    f"{AI_BASE_URL}/chat/completions",
+                    payload,
+                    headers={"Authorization": f"Bearer {AI_API_KEY}"},
+                    timeout=AI_TIMEOUT,
                 )
-                with _urlreq.urlopen(req, timeout=30) as resp:
-                    data = _json.loads(resp.read().decode("utf-8", errors="replace"))
-                refinado = str(
-                    ((data or {}).get("message") or {}).get("content") or ""
-                ).strip()
+                refinado = _openai_content(out).strip()
                 if refinado:
                     return refinado
+            else:
+                cfg_ia = ai_wa_cfg() if callable(globals().get("ai_wa_cfg")) else {}
+                ollama_url = str(
+                    (cfg_ia or {}).get("ollama_url")
+                    or globals().get("DEFAULT_OLLAMA_URL")
+                    or "http://127.0.0.1:11434"
+                ).strip().rstrip("/")
+                raw_model = str((cfg_ia or {}).get("model") or "").strip()
+                ollama_model = (
+                    ai_model_norm("ollama", raw_model)
+                    if callable(globals().get("ai_model_norm"))
+                    else (raw_model or globals().get("DEFAULT_OLLAMA_MODEL") or "")
+                )
+                if ollama_url and ollama_model:
+                    payload = {
+                        "model": ollama_model,
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": (
+                                    "Você corrige apenas pontuação, acentuação e erros óbvios de transcrição "
+                                    "em português do Brasil. Não resuma, não responda ao conteúdo e não "
+                                    "adicione nada além do texto corrigido."
+                                ),
+                            },
+                            {"role": "user", "content": texto_bruto},
+                        ],
+                        "stream": False,
+                        "options": {"temperature": 0.0},
+                    }
+                    req = _urlreq.Request(
+                        f"{ollama_url}/api/chat",
+                        data=_json.dumps(payload).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with _urlreq.urlopen(req, timeout=30) as resp:
+                        data = _json.loads(resp.read().decode("utf-8", errors="replace"))
+                    refinado = str(
+                        ((data or {}).get("message") or {}).get("content") or ""
+                    ).strip()
+                    if refinado:
+                        return refinado
         except Exception as o_err:
             app.logger.info(
-                "[wa-audio] Refinamento via Ollama ignorado (%s); usando transcrição direta.",
+                "[wa-audio] Refinamento via IA ignorado (%s); usando transcrição direta.",
                 o_err,
             )
 
@@ -11218,6 +11299,112 @@ def ai_wa_reply(
     hist = [
         m for m in (historico or []) if (m.conteudo or "").strip() and m.tipo != "erro"
     ]
+    # ── Camada OpenAI (AI_PROVIDER=openai) — substitui o Ollama na chamada de IA ──
+    if AI_PROVIDER == "openai":
+        if not AI_BASE_URL or not AI_API_KEY:
+            raise ValueError(
+                "AI_BASE_URL e AI_API_KEY são obrigatórios para AI_PROVIDER=openai."
+            )
+        mdl = AI_MODEL or model or "gpt-4o-mini"
+        url = f"{AI_BASE_URL}/chat/completions"
+        timeout = AI_TIMEOUT
+
+        msgs = _montar_mensagens_ollama(
+            system,
+            hist,
+            txt,
+            numero=numero,
+            img_b64=img_b64,
+        )
+        # OpenAI não aceita campo "images" dentro da mensagem; converte para image_url se houver imagem.
+        if img_b64:
+            for m in reversed(msgs):
+                if m.get("role") == "user" and isinstance(m.get("content"), str):
+                    old_c = m["content"]
+                    m["content"] = [
+                        {"type": "text", "text": old_c},
+                        {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": f"data:{img_mime or 'image/jpeg'};base64,{img_b64}"
+                            },
+                        },
+                    ]
+                    break
+
+        def _oa_call(payload_in, label):
+            out = _post_openai_chat(
+                url,
+                payload_in,
+                headers={"Authorization": f"Bearer {AI_API_KEY}"},
+                timeout=timeout,
+            )
+            resp = _openai_content(out)
+            finish = ((out.get("choices") or [{}])[0] or {}).get("finish_reason")
+            finish = (finish or "").strip().lower()
+            _log_wa_ai_diag(
+                label, finish=finish, resp_len=len(resp), continuacao=False
+            )
+            return resp, finish
+
+        resp, finish = _oa_call(
+            {
+                "model": mdl,
+                "messages": msgs,
+                "temperature": temp,
+                "max_tokens": max_tk,
+            },
+            "openai-primeira",
+        )
+        if resp and finish != "length":
+            return resp
+        if resp and finish == "length":
+            app.logger.warning(
+                "[wa-ai-diag] truncamento_detectado numero=%s provider=openai finish=%s",
+                numero_mask,
+                finish,
+            )
+            payload_cont = {
+                "model": mdl,
+                "messages": msgs
+                + [
+                    {"role": "assistant", "content": resp},
+                    {
+                        "role": "user",
+                        "content": "Continue exatamente de onde parou, sem repetir o texto anterior e sem reiniciar.",
+                    },
+                ],
+                "temperature": temp,
+                "max_tokens": max_tk,
+            }
+            resp_cont, finish_cont = _oa_call(payload_cont, "openai-continuacao")
+            if resp_cont:
+                return (resp.rstrip() + "\n" + resp_cont.lstrip()).strip()
+            return resp
+        fb_msgs = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": f"Número: {numero}\nMensagem: {txt}"},
+        ]
+        if img_b64:
+            fb_msgs[1]["content"] = [
+                {"type": "text", "text": fb_msgs[1]["content"]},
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": f"data:{img_mime or 'image/jpeg'};base64,{img_b64}"
+                    },
+                },
+            ]
+        resp_fb, _ = _oa_call(
+            {"model": mdl, "messages": fb_msgs, "temperature": temp, "max_tokens": max_tk},
+            "openai-fallback",
+        )
+        if resp_fb:
+            return resp_fb
+        raise ValueError(
+            "IA retornou resposta vazia (OpenAI). Verifique a chave/modelo configurados."
+        )
+
     if provider == "ollama":
         mdl = model or DEFAULT_OLLAMA_MODEL
         endpoint = _ollama_chat_endpoint(cfg.get("ollama_url"))
@@ -11636,6 +11823,30 @@ def _ia_gerar_texto(instrucao, system_prompt=None, max_tokens=4000):
         temp = float(cfg.get("temperature") or 0.3)
     except Exception:
         temp = 0.3
+    # ── Camada OpenAI (AI_PROVIDER=openai) para geração de texto livre ──
+    if AI_PROVIDER == "openai":
+        if not AI_BASE_URL or not AI_API_KEY:
+            raise ValueError(
+                "AI_BASE_URL e AI_API_KEY são obrigatórios para AI_PROVIDER=openai."
+            )
+        mdl = AI_MODEL or "gpt-4o-mini"
+        url = f"{AI_BASE_URL}/chat/completions"
+        out = _post_openai_chat(
+            url,
+            {
+                "model": mdl,
+                "messages": [
+                    {"role": "system", "content": sp},
+                    {"role": "user", "content": instrucao},
+                ],
+                "temperature": temp,
+                "max_tokens": max_tokens,
+            },
+            headers={"Authorization": f"Bearer {AI_API_KEY}"},
+            timeout=AI_TIMEOUT,
+        )
+        return _openai_content(out)
+
     if provider == "ollama":
         endpoint = _ollama_chat_endpoint(cfg.get("ollama_url"))
         mdl = model or DEFAULT_OLLAMA_MODEL
