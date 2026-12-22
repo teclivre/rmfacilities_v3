@@ -46188,6 +46188,7 @@ with app.app_context(), _StartupSchemaLock():
             "inter_retry_attempts INTEGER NOT NULL DEFAULT 0",
             'inter_retry_base_url VARCHAR(500) DEFAULT ""',
             "inter_retry_enviando BOOLEAN NOT NULL DEFAULT 0",
+            "vencimento_manual BOOLEAN DEFAULT 0",
         ],
     )
     ensure_cols(
@@ -46359,6 +46360,7 @@ with app.app_context(), _StartupSchemaLock():
             "whatsapp_faturamento BOOLEAN NOT NULL DEFAULT 0",
             "tipo_vencimento VARCHAR(10) DEFAULT 'dias'",
             "dia_vencimento INTEGER DEFAULT 0",
+            "servicos_json TEXT DEFAULT '[]'",
         ],
     )
     ensure_cols(
