@@ -3728,13 +3728,15 @@ document.addEventListener('DOMContentLoaded',()=>{
           <div class="g2" id="iawa-cred-row">
             <div class="f" id="iawa-api-key-box"><label>API Key da IA</label><input id="iawa-api-key" type="password" placeholder="••••••••••••"></div>
             <div class="f" id="iawa-ollama-url-box" style="display:none"><label>URL do Servidor Ollama (VPS)</label><input id="iawa-ollama-url" placeholder="https://maos-ollama.w4w5jj.easypanel.host"></div>
+            <div class="f" id="iawa-ollama-whisper-url-box" style="display:none"><label>URL Whisper Ollama (transcrição áudio)</label><input id="iawa-ollama-whisper-url" placeholder="https://api.openai.com/v1/audio/transcriptions"></div>
             <div class="f" id="iawa-nvidia-url-box" style="display:none"><label>URL da API NVIDIA</label><input id="iawa-nvidia-url" placeholder="https://integrate.api.nvidia.com/v1"></div>
-            <div class="f" id="iawa-nvidia-whisper-url-box" style="display:none"><label>URL Whisper (transcrição áudio)</label><input id="iawa-nvidia-whisper-url" placeholder="https://api.openai.com/v1/audio/transcriptions"></div>
+            <div class="f" id="iawa-nvidia-whisper-url-box" style="display:none"><label>URL Whisper NVIDIA (transcrição áudio)</label><input id="iawa-nvidia-whisper-url" placeholder="https://api.openai.com/v1/audio/transcriptions"></div>
             <div class="f"><label>Temperatura (0.0 a 1.0)</label><input id="iawa-temperature" type="number" min="0" max="1" step="0.1" placeholder="0.3"></div>
           </div>
           <p style="font-size:11px;color:var(--text-muted);margin:4px 0 0 0">
-            <strong>NVIDIA:</strong> Para transcrição de áudio, configure <em>URL Whisper</em> apontando para um endpoint OpenAI Whisper compatível (ex: OpenAI, Groq, Together.ai).
+            <strong>NVIDIA:</strong> Para transcrição de áudio, configure <em>URL Whisper NVIDIA</em> apontando para um endpoint OpenAI Whisper compatível (ex: OpenAI, Groq, Together.ai).
             Para análise de imagens/fotos, use modelo com visão: <code>nvidia/nemotron-3.5-super-vl-120b-a12b</code>.
+            <br><strong>Ollama:</strong> Para transcrição de áudio, configure <em>URL Whisper Ollama</em> (endpoint OpenAI Whisper compatível).
           </p>
           <div class="g2">
             <div class="f"><label>Máx. tokens</label><input id="iawa-max-tokens" type="number" min="50" max="2000" step="10" placeholder="350"></div>
@@ -19235,16 +19237,19 @@ async function restaurarWABackup(){
 function iawaProviderChanged(){
   const prov=(document.getElementById('iawa-provider').value||'gemini').toLowerCase();
   const boxOllama=document.getElementById('iawa-ollama-url-box');
+  const boxOllamaWhisper=document.getElementById('iawa-ollama-whisper-url-box');
   const boxNvidia=document.getElementById('iawa-nvidia-url-box');
   const boxNvidiaWhisper=document.getElementById('iawa-nvidia-whisper-url-box');
   const boxKey=document.getElementById('iawa-api-key-box');
   const modelInp=document.getElementById('iawa-model');
   const ollamaUrlInp=document.getElementById('iawa-ollama-url');
+  const ollamaWhisperUrlInp=document.getElementById('iawa-ollama-whisper-url');
   const nvidiaUrlInp=document.getElementById('iawa-nvidia-url');
   const nvidiaWhisperUrlInp=document.getElementById('iawa-nvidia-whisper-url');
 
   if(prov==='ollama'){
     if(boxOllama) boxOllama.style.display='';
+    if(boxOllamaWhisper) boxOllamaWhisper.style.display='';
     if(boxNvidia) boxNvidia.style.display='none';
     if(boxNvidiaWhisper) boxNvidiaWhisper.style.display='none';
     if(boxKey) boxKey.style.display='none';
@@ -19257,8 +19262,12 @@ function iawaProviderChanged(){
     if(ollamaUrlInp && !ollamaUrlInp.value){
       ollamaUrlInp.value='https://maos-ollama.w4w5jj.easypanel.host';
     }
+    if(ollamaWhisperUrlInp && !ollamaWhisperUrlInp.value){
+      ollamaWhisperUrlInp.value='https://api.openai.com/v1/audio/transcriptions';
+    }
   } else if(prov==='nvidia'){
     if(boxOllama) boxOllama.style.display='none';
+    if(boxOllamaWhisper) boxOllamaWhisper.style.display='none';
     if(boxNvidia) boxNvidia.style.display='';
     if(boxNvidiaWhisper) boxNvidiaWhisper.style.display='';
     if(boxKey) boxKey.style.display='';
@@ -19274,6 +19283,7 @@ function iawaProviderChanged(){
     }
   } else {
     if(boxOllama) boxOllama.style.display='none';
+    if(boxOllamaWhisper) boxOllamaWhisper.style.display='none';
     if(boxNvidia) boxNvidia.style.display='none';
     if(boxNvidiaWhisper) boxNvidiaWhisper.style.display='none';
     if(boxKey) boxKey.style.display='';
@@ -19297,6 +19307,9 @@ async function loadIAWAConfig(){
   if(document.getElementById('iawa-ollama-url')){
     document.getElementById('iawa-ollama-url').value=d.ollama_url||'https://maos-ollama.w4w5jj.easypanel.host';
   }
+  if(document.getElementById('iawa-ollama-whisper-url')){
+    document.getElementById('iawa-ollama-whisper-url').value=d.ollama_whisper_url||'https://api.openai.com/v1/audio/transcriptions';
+  }
   if(document.getElementById('iawa-nvidia-url')){
     document.getElementById('iawa-nvidia-url').value=d.nvidia_url||'https://integrate.api.nvidia.com/v1';
   }
@@ -19316,6 +19329,7 @@ async function salvarIAWAConfig(){
     provider:document.getElementById('iawa-provider').value,
     api_key:document.getElementById('iawa-api-key').value,
     ollama_url:document.getElementById('iawa-ollama-url') ? document.getElementById('iawa-ollama-url').value : '',
+    ollama_whisper_url:document.getElementById('iawa-ollama-whisper-url') ? document.getElementById('iawa-ollama-whisper-url').value : '',
     nvidia_url:document.getElementById('iawa-nvidia-url') ? document.getElementById('iawa-nvidia-url').value : '',
     nvidia_whisper_url:document.getElementById('iawa-nvidia-whisper-url') ? document.getElementById('iawa-nvidia-whisper-url').value : '',
     model:document.getElementById('iawa-model').value,
@@ -19328,6 +19342,7 @@ async function salvarIAWAConfig(){
     if(r.provider) document.getElementById('iawa-provider').value=r.provider;
     if(r.model) document.getElementById('iawa-model').value=r.model;
     if(r.ollama_url && document.getElementById('iawa-ollama-url')) document.getElementById('iawa-ollama-url').value=r.ollama_url;
+    if(r.ollama_whisper_url && document.getElementById('iawa-ollama-whisper-url')) document.getElementById('iawa-ollama-whisper-url').value=r.ollama_whisper_url;
     if(r.nvidia_url && document.getElementById('iawa-nvidia-url')) document.getElementById('iawa-nvidia-url').value=r.nvidia_url;
     if(r.nvidia_whisper_url && document.getElementById('iawa-nvidia-whisper-url')) document.getElementById('iawa-nvidia-whisper-url').value=r.nvidia_whisper_url;
     if(r.temperature!==undefined) document.getElementById('iawa-temperature').value=r.temperature;

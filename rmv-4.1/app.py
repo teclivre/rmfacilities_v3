@@ -8967,6 +8967,7 @@ def ai_wa_cfg():
         "provider": (gc("ia_wa_provider", "gemini") or "gemini").strip().lower(),
         "api_key": gc("ia_wa_api_key", ""),
         "ollama_url": (gc("ia_wa_ollama_url", "") or DEFAULT_OLLAMA_URL).strip(),
+        "ollama_whisper_url": (gc("ia_wa_ollama_whisper_url", "") or "").strip(),
         "nvidia_url": (gc("ia_wa_nvidia_url", "") or "https://integrate.api.nvidia.com/v1").strip(),
         "nvidia_whisper_url": (gc("ia_wa_nvidia_whisper_url", "") or "").strip(),
         "model": gc("ia_wa_model", ""),
@@ -10276,6 +10277,74 @@ def _transcribe_audio_remote(audio_bytes, mime, filename, key, provider_remote):
         # Se a key parece ser de OpenAI (sk-), usar OpenAI Whisper
         # Se for NVIDIA (nvapi-), tentar endpoint NVIDIA se tiver Whisper (não tem)
         # Por enquanto, usar OpenAI Whisper como fallback se tiver key OpenAI
+        if key.startswith("sk-") or "openai" in whisper_url.lower():
+            out = _post_multipart(
+                whisper_url,
+                fields={
+                    "model": "whisper-1",
+                    "language": "pt",
+                    "prompt": "Transcreva em portugues do Brasil.",
+                },
+                files=[
+                    {
+                        "field": "file",
+                        "filename": filename,
+                        "content_type": mime_base,
+                        "data": audio_bytes,
+                    }
+                ],
+                headers={"Authorization": f"Bearer {key}"},
+                timeout=90,
+            )
+            return str(out.get("text") or out.get("transcript") or "").strip()
+        # Se não tem key OpenAI, tentar Gemini se tiver key Gemini (AIza)
+        if key.startswith("AIza"):
+            # Reutilizar lógica do Gemini
+            raw_model = (gc("ia_wa_model", "") or "").strip()
+            model = ai_model_norm(
+                "gemini",
+                raw_model if "gemini" in raw_model.lower() else "gemini-2.5-flash",
+            )
+            base = (gc("ia_gemini_url", "") or "").strip()
+            url = (
+                base
+                or f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+            )
+            payload = {
+                "contents": [
+                    {
+                        "role": "user",
+                        "parts": [
+                            {
+                                "text": "Transcreva este audio em portugues do Brasil. Responda apenas com a transcricao, sem observacoes adicionais."
+                            },
+                            {
+                                "inline_data": {
+                                    "mime_type": mime_base,
+                                    "data": base64.b64encode(audio_bytes).decode(),
+                                }
+                            },
+                        ],
+                    }
+                ],
+                "generationConfig": {"temperature": 0.1, "maxOutputTokens": 700},
+            }
+            out = _post_json(url, payload, timeout=90)
+            cand = (out.get("candidates") or [{}])[0]
+            parts = (cand.get("content") or {}).get("parts") or []
+            return "\n".join(
+                (p.get("text") or "").strip() for p in parts if (p.get("text") or "").strip()
+            ).strip()
+    
+    if provider_remote == "ollama":
+        # Ollama não tem Whisper nativo - usar endpoint compatível OpenAI Whisper se configurado
+        # Fallback: usar endpoint OpenAI-compatível configurado para Whisper
+        whisper_url = (
+            gc("ia_wa_ollama_whisper_url", "")
+            or gc("ia_openai_audio_url", "")
+            or "https://api.openai.com/v1/audio/transcriptions"
+        ).strip()
+        # Se a key parece ser de OpenAI (sk-), usar OpenAI Whisper
         if key.startswith("sk-") or "openai" in whisper_url.lower():
             out = _post_multipart(
                 whisper_url,
@@ -44734,6 +44803,7 @@ def api_ia_wa_cfg_get():
             "api_key": "",
             "has_api_key": bool((d.get("api_key") or "").strip()),
             "ollama_url": d.get("ollama_url", DEFAULT_OLLAMA_URL),
+            "ollama_whisper_url": d.get("ollama_whisper_url", ""),
             "nvidia_url": d.get("nvidia_url", "https://integrate.api.nvidia.com/v1"),
             "nvidia_whisper_url": d.get("nvidia_whisper_url", ""),
             "model": d["model"],
@@ -44755,6 +44825,7 @@ def api_ia_wa_cfg_save():
     )
     provider = ai_provider_norm(d.get("provider", "gemini"))
     ollama_url = str(d.get("ollama_url", "") or "").strip() or DEFAULT_OLLAMA_URL
+    ollama_whisper_url = str(d.get("ollama_whisper_url", "") or "").strip()
     nvidia_url = str(d.get("nvidia_url", "") or "").strip() or "https://integrate.api.nvidia.com/v1"
     nvidia_whisper_url = str(d.get("nvidia_whisper_url", "") or "").strip()
     raw_model = str(d.get("model", "") or "").strip()
@@ -44774,6 +44845,7 @@ def api_ia_wa_cfg_save():
     sc_cfg("ia_wa_enabled", enabled)
     sc_cfg("ia_wa_provider", provider)
     sc_cfg("ia_wa_ollama_url", ollama_url)
+    sc_cfg("ia_wa_ollama_whisper_url", ollama_whisper_url)
     sc_cfg("ia_wa_nvidia_url", nvidia_url)
     sc_cfg("ia_wa_nvidia_whisper_url", nvidia_whisper_url)
     if str(d.get("api_key_clear", "0")).strip().lower() in ("1", "true", "yes", "on"):
@@ -44792,6 +44864,7 @@ def api_ia_wa_cfg_save():
             "ok": True,
             "provider": provider,
             "ollama_url": ollama_url,
+            "ollama_whisper_url": ollama_whisper_url,
             "nvidia_url": nvidia_url,
             "nvidia_whisper_url": nvidia_whisper_url,
             "model": model,
