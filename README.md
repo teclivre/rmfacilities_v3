@@ -226,7 +226,7 @@ Na primeira inicialização sem `DATABASE_URL`, o app tenta migrar automaticamen
 | Variável | Descrição |
 |---|---|
 | `SECRET_KEY` | Chave de sessão Flask (**obrigatória em produção**) |
-| `NFSE_SECRET_KEY` | Chave estável, com pelo menos 32 caracteres, para cifrar o certificado A1 e sua senha (se ausente, usa `SECRET_KEY` do ambiente) |
+| `SECRET_KEY` | Chave estável, com pelo menos 32 caracteres, para cifrar o certificado A1 e sua senha (se ausente, usa `SECRET_KEY` do ambiente) |
 | `PORT` | Porta de execução (padrão: 5000) |
 | `DATA_DIR` | Diretório persistente para banco, uploads e auxiliares |
 | `SENTRY_DSN` | DSN do Sentry para monitoramento de erros (opcional) |

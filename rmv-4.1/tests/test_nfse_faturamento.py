@@ -21,7 +21,8 @@ class NfseFaturamentoTests(unittest.TestCase):
         cls.pfx = test_nfse_dps.GeracaoDpsTests.pfx
 
     def setUp(self):
-        self.secret = patch.dict(os.environ, {"NFSE_SECRET_KEY": "test-key-not-for-production-123456789"})
+        self.secret = patch.dict(os.environ, {"SECRET_KEY": "test-key-not-for-production-123456789"})
+        self.secret.start()
         self.owner = patch.object(app_module, "is_owner_user", return_value=True)
         self.allow = patch.object(app_module, "can_access_request", return_value=True)
         self.secret.start()

@@ -16405,9 +16405,9 @@ def api_empresa(id):
 
 
 def _nfse_fernet():
-    segredo = (os.environ.get("NFSE_SECRET_KEY") or os.environ.get("SECRET_KEY") or "").strip()
+    segredo = os.environ.get("SECRET_KEY", "").strip()
     if not segredo or len(segredo) < 32:
-        raise ValueError("Configure NFSE_SECRET_KEY ou SECRET_KEY estável com pelo menos 32 caracteres.")
+        raise ValueError("Configure SECRET_KEY estável com pelo menos 32 caracteres.")
     return Fernet(base64.urlsafe_b64encode(hashlib.sha256(segredo.encode()).digest()))
 
 

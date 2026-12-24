@@ -13,15 +13,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Set working directory
 WORKDIR /app
 
-# Copy requirements file
-COPY requirements.txt .
+# Copy requirements file from rmv-4.1 directory
+COPY rmv-4.1/requirements.txt .
 
 # Install Python dependencies
 RUN pip install --upgrade pip && \
-    pip install -r requirements.txt
+    pip install -r rmv-4.1/requirements.txt
 
 # Copy application code
-COPY . .
+COPY rmv-4.1/ .
 
 # Create non-root user for security
 RUN useradd -m appuser && chown -R appuser:appuser /app

@@ -17,7 +17,7 @@ from cryptography.x509.oid import NameOID
 
 class NfseCompanyConfigTests(unittest.TestCase):
     def setUp(self):
-        self.secret = patch.dict(os.environ, {"NFSE_SECRET_KEY": "test-key-not-for-production-123456789"})
+        self.secret = patch.dict(os.environ, {"SECRET_KEY": "test-key-not-for-production-123456789"})
         self.secret.start()
         with app_module.app.app_context():
             company = app_module.Empresa(nome="Emissora", cnpj="39416796000101")
