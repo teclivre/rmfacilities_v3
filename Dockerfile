@@ -24,7 +24,9 @@ RUN pip install --upgrade pip && \
 COPY rmv-4.1/ .
 
 # Create non-root user for security
-RUN useradd -m appuser && chown -R appuser:appuser /app
+RUN useradd -m appuser && \
+    mkdir -p /data /data/uploads /data/wa_backups && \
+    chown -R appuser:appuser /app /data
 USER appuser
 
 # Expose port
