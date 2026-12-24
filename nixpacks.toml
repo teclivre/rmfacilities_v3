@@ -1,5 +1,5 @@
 [phases.setup]
-nixPkgs = ["python3", "gcc", "libffi-dev", "libssl-dev", "libxml2-dev", "libxslt1-dev", "pkg-config", "libpq-dev"]
+nixPkgs = ["python3", "gcc", "libffi", "openssl", "libxml2", "libxslt", "pkgconfig", "postgresql"]
 
 [phases.install]
 cmds = [
