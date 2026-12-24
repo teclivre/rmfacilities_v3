@@ -14,11 +14,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 # Copy requirements file from rmv-4.1 directory
-COPY rmv-4.1/requirements.txt .
+COPY rmv-4.1/requirements.txt ./requirements.txt
 
 # Install Python dependencies
 RUN pip install --upgrade pip && \
-    pip install -r rmv-4.1/requirements.txt
+    pip install -r requirements.txt
 
 # Copy application code
 COPY rmv-4.1/ .
