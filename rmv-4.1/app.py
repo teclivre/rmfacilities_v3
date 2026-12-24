@@ -277,7 +277,7 @@ _limiter = Limiter(
     app=app,
     key_func=get_remote_address,
     default_limits=[],
-    storage_uri=os.environ.get("REDIS_URL", "memory://"),
+    storage_uri="memory://",
 )
 
 # Compressão HTTP (Gzip/Brotli) — reduz app.html de ~700KB para ~80KB
