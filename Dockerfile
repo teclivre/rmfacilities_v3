@@ -36,4 +36,4 @@ ENV DATABASE_URL=sqlite:////data/rmfacilities.db
 ENV PORT=5000
 
 # Command to run the application
-CMD ["gunicorn", "--bind", "0.0.0.0:${PORT:-5000}", "--workers", "2", "--worker-class", "gevent", "--worker-connections", "500", "--timeout", "0", "app:app"]
+CMD gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 2 --worker-class gevent --worker-connections 500 --timeout 0 app:app
