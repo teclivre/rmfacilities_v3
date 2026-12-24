@@ -23,11 +23,14 @@ RUN pip install --upgrade pip && \
 # Copy application code
 COPY rmv-4.1/ .
 
-# Create non-root user for security
+# Create non-root user for security (used at runtime by entrypoint)
 RUN useradd -m appuser && \
     mkdir -p /data /data/uploads /data/wa_backups && \
     chown -R appuser:appuser /app /data
-USER appuser
+
+# Copy entrypoint script
+COPY docker-entrypoint.sh /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh
 
 # Expose port
 EXPOSE 5000
@@ -38,4 +41,4 @@ ENV DATABASE_URL=sqlite:////data/rmfacilities.db
 ENV PORT=5000
 
 # Command to run the application
-CMD gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 2 --worker-class gevent --worker-connections 500 --timeout 0 app:app
+ENTRYPOINT ["/docker-entrypoint.sh"]
