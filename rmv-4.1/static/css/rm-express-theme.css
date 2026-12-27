@@ -1,0 +1,390 @@
+/* ========================================================================
+   RM Express — Tema do toast / popup flutuante leve
+   Complementa o static/css/main.css (não o substitui).
+   
+   Aplicado nos portais Empresa, Profissional e Gestão/Admin (Gestão).
+   Mantém a paleta âmbar/laranja do RM Express (--laranja / --laranja-esc).
+   ======================================================================== */
+
+/* Variáveis do toast (reaproveitam tokens do tema principal quando existentes) */
+:root {
+  --rm-toast-z: 700;                                 /* acima do sidebar (200) e painéis (300) */
+  --rm-toast-width: 420px;
+  --rm-toast-radius: 16px;
+  --rm-toast-bg: #ffffff;                            /* fundo branco */
+  --rm-toast-border: var(--borda, #d3d3d3);          /* borda sutil */
+  --rm-toast-accent: var(--laranja, #f28e34);        /* âmbar/laranja RM Express */
+  --rm-toast-accent-esc: var(--laranja-esc, #b86820);
+  --rm-toast-accent-cl: var(--laranja-cl, #fff1e4);
+  --rm-toast-shadow: var(--shadow-md, 0 18px 38px rgba(2, 2, 2, 0.12)); /* sombra difusa */
+  --rm-toast-title: var(--preto, #020202);
+  --rm-toast-text: #475569;
+  --rm-toast-text-muted: var(--text-muted, #6e7f8f);
+  --rm-toast-close: #94a3b8;
+  --rm-toast-success: var(--verde, #168357);
+  --rm-toast-info: var(--azul, #205d8a);
+  --rm-toast-error: var(--verm, #bf2e2e);
+  --rm-toast-top: 60px;                              /* abaixo do header fixo (52px) */
+  --rm-toast-duration: 5000;
+}
+
+/* Container fixo: canto superior direito, abaixo do header, sem backdrop */
+.rm-toast-container {
+  position: fixed;
+  top: var(--rm-toast-top);
+  right: 12px;
+  z-index: var(--rm-toast-z);
+  display: flex;
+  flex-direction: column;        /* novo aviso insere-se no topo (primeiro filho) */
+  gap: 10px;
+  padding: 0;
+  width: var(--rm-toast-width);
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+}
+.rm-toast-container > * {
+  pointer-events: auto;
+}
+
+/* Cartão do toast */
+.rm-toast {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: var(--rm-toast-bg);
+  border: 1px solid var(--rm-toast-border);
+  border-left: 4px solid var(--rm-toast-accent);
+  border-radius: var(--rm-toast-radius);
+  box-shadow: var(--rm-toast-shadow);
+  padding: 12px 14px 12px 12px;
+  min-height: 64px;
+  width: 100%;
+  max-width: 100%;
+  animation: rmToastIn 240ms ease both;
+  will-change: transform, opacity;
+}
+.rm-toast.rm-toast--exit {
+  animation: rmToastOut 220ms ease both forwards;
+  pointer-events: none;
+}
+
+@keyframes rmToastIn {
+  from { opacity: 0; transform: translateX(22px) translateY(6px); }
+  to   { opacity: 1; transform: translateX(0) translateY(0); }
+}
+@keyframes rmToastOut {
+  to { opacity: 0; transform: translateX(22px) translateY(-6px); height: 0; margin: 0; padding: 0; border-width: 0; }
+}
+
+/* Ícone (âmbar por padrão) */
+.rm-toast-icon {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--rm-toast-accent-cl);
+  color: var(--rm-toast-accent-esc);
+  font-size: 16px;
+  line-height: 1;
+  box-shadow: 0 4px 10px rgba(242, 142, 52, 0.18);
+  margin-top: 2px;
+}
+.rm-toast-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Corpo (título + texto curto) */
+.rm-toast-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.rm-toast-title {
+  font-family: 'Space Grotesk', 'Manrope', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--rm-toast-title);
+  letter-spacing: 0.2px;
+  line-height: 1.25;
+}
+.rm-toast-message {
+  font-size: 12px;
+  color: var(--rm-toast-text);
+  line-height: 1.4;
+  letter-spacing: 0.1px;
+  word-break: break-word;
+}
+
+/* Link / CTA opcional */
+.rm-toast-cta {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--rm-toast-accent-esc);
+  text-decoration: none;
+  border: 1px solid var(--rm-toast-accent);
+  border-radius: 10px;
+  padding: 4px 10px;
+  line-height: 1;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.rm-toast-cta:hover {
+  background: var(--rm-toast-accent-cl);
+  color: var(--rm-toast-accent-esc);
+}
+
+/* Botão fechar × */
+.rm-toast-close {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  margin-top: 1px;
+  border: none;
+  background: transparent;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--rm-toast-close);
+  cursor: pointer;
+  padding: 0 6px;
+  border-radius: 8px;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.rm-toast-close:hover {
+  color: var(--preto, #020202);
+  background: rgba(2, 2, 2, 0.06);
+}
+
+/* Variantes de severidade (sempre dentro da paleta do projeto) */
+.rm-toast--warn { border-left-color: var(--rm-toast-accent); } /* âmbar padrão */
+.rm-toast--success {
+  border-left-color: var(--rm-toast-success);
+}
+.rm-toast--success .rm-toast-icon {
+  background: #ecfdf5;
+  color: var(--rm-toast-success);
+  box-shadow: 0 4px 10px rgba(22, 131, 87, 0.16);
+}
+.rm-toast--info {
+  border-left-color: var(--rm-toast-info);
+}
+.rm-toast--info .rm-toast-icon {
+  background: var(--azul-cl, #d0e4f0);
+  color: var(--rm-toast-info);
+}
+.rm-toast--error {
+  border-left-color: var(--rm-toast-error);
+}
+.rm-toast--error .rm-toast-icon {
+  background: #fdeeee;
+  color: var(--rm-toast-error);
+  box-shadow: 0 4px 10px rgba(191, 46, 46, 0.16);
+}
+
+/* Mobile: container abaixo do header com largura total */
+@media (max-width: 640px) {
+  .rm-toast-container {
+    top: var(--rm-toast-top);
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+  .rm-toast {
+    width: 100%;
+    border-radius: 14px;
+    padding: 12px 14px;
+  }
+  .rm-toast-title { font-size: 12.5px; }
+  .rm-toast-cta { white-space: nowrap; }
+}
+
+/* Reduz movimento (acessibilidade) */
+@media (prefers-reduced-motion: reduce) {
+  .rm-toast { animation: none; }
+  .rm-toast.rm-toast--exit { animation: none; opacity: 0; height: 0; padding: 0; border-width: 0; }
+}
+
+/* Utilitário: container oculto se o JS não estiver disponível */
+.no-js .rm-toast-container { display: none !important; }
+
+/* ========================================================================
+   Popup leve (window.showPopup) — anchor / center / corner
+   Sem backdrop bloqueante; cartão nas cores âmbar/laranja do RM Express.
+   ======================================================================== */
+.rm-popup-container {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: var(--rm-toast-z);
+  pointer-events: none;
+  padding: 12px;
+  box-sizing: border-box;
+}
+.rm-popup-container > * {
+  pointer-events: auto;
+}
+
+/* Cartão do popup */
+.rm-popup {
+  position: fixed;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: var(--rm-toast-bg);
+  border: 1px solid var(--rm-toast-border);
+  border-left: 4px solid var(--rm-toast-accent);
+  border-radius: var(--rm-toast-radius);
+  box-shadow: var(--rm-toast-shadow);
+  padding: 14px 16px;
+  min-height: 64px;
+  max-width: 420px;
+  width: 100%;
+  animation: rmPopupIn 260ms ease both;
+  will-change: transform, opacity;
+}
+
+@keyframes rmPopupIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* Posições */
+.rm-popup--center {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: var(--shadow-md, 0 18px 38px rgba(2, 2, 2, 0.12));
+}
+.rm-popup--corner {
+  top: var(--rm-toast-top, 60px);
+  right: 12px;
+  left: auto;
+  transform: none;
+}
+.rm-popup--anchor {
+  /* Posicionado pelo JS em relação ao elemento âncora */
+  transform: none;
+}
+
+/* Ícone e corpo (reusam tokens do toast) */
+.rm-popup .rm-popup-icon {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--rm-toast-accent-cl);
+  color: var(--rm-toast-accent-esc);
+  font-size: 16px;
+  line-height: 1;
+  box-shadow: 0 4px 10px rgba(242, 142, 52, 0.18);
+  margin-top: 2px;
+}
+.rm-popup .rm-popup-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rm-popup-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.rm-popup-title {
+  font-family: 'Space Grotesk', 'Manrope', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--rm-toast-title);
+  letter-spacing: 0.2px;
+  line-height: 1.25;
+}
+.rm-popup-message {
+  font-size: 12px;
+  color: var(--rm-toast-text);
+  line-height: 1.4;
+  letter-spacing: 0.1px;
+  word-break: break-word;
+}
+.rm-popup-cta {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--rm-toast-accent-esc);
+  text-decoration: none;
+  border: 1px solid var(--rm-toast-accent);
+  border-radius: 10px;
+  padding: 4px 10px;
+  line-height: 1;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.rm-popup-cta:hover {
+  background: var(--rm-toast-accent-cl);
+  color: var(--rm-toast-accent-esc);
+}
+.rm-popup-close {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  margin-top: 1px;
+  border: none;
+  background: transparent;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--rm-toast-close);
+  cursor: pointer;
+  padding: 0 6px;
+  border-radius: 8px;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.rm-popup-close:hover {
+  color: var(--preto, #020202);
+  background: rgba(2, 2, 2, 0.06);
+}
+
+/* Mobile para popups */
+@media (max-width: 640px) {
+  .rm-popup--center,
+  .rm-popup--corner {
+    top: 76px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    transform: none;
+    border-radius: 14px;
+  }
+  .rm-popup--corner { top: var(--rm-toast-top, 60px); left: 12px; right: 12px; }
+}
+
+/* Saída animada */
+.rm-popup--exit {
+  animation: rmPopupOut 200ms ease forwards;
+  pointer-events: none;
+}
+@keyframes rmPopupOut {
+  to { opacity: 0; transform: scale(0.9); }
+}

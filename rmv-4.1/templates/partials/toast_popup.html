@@ -1,0 +1,53 @@
+{# ========================================================================
+   RM Express — Toast / popup flutuante leve (partial compartilhado)
+   Portais: Empresa, Profissional e Gestão/Admin (Gestão)
+
+   Renderiza os containers fixos em que toasts e popups são injetados por
+   JavaScript (static/js/rm-toast.js e static/js/rm-popup.js) e os
+   <template> com a estrutura dos cartões, reutilizados pelos scripts.
+
+   Características:
+   - Cartão branco, borda sutil, shadow difusa, border-radius: 16px
+   - Ícone, título, texto curto, link/CTA opcional e botão ×
+   - Sem backdrop bloqueante
+   - Cores âmbar/laranja do RM Express (--laranja / --laranja-esc)
+   - Responsivo em mobile (largura total abaixo do header)
+   ======================================================================== #}
+
+<!-- Toasts flutuantes no canto superior direito, abaixo do header -->
+<div id="rm-toast-container"
+     class="rm-toast-container"
+     role="region"
+     aria-label="Avisos e notificações"
+     aria-live="polite"></div>
+
+<!-- Container para popups (anchor / center / corner) -->
+<div id="rm-popup-container"
+     class="rm-popup-container"
+     role="region"
+     aria-label="Popups e avisos"
+     aria-hidden="true"></div>
+
+<template id="rm-toast-template">
+  <div class="rm-toast" role="alert" aria-live="polite">
+    <button type="button" class="rm-toast-close" aria-label="Fechar aviso">&times;</button>
+    <div class="rm-toast-icon" aria-hidden="true"></div>
+    <div class="rm-toast-body">
+      <div class="rm-toast-title"></div>
+      <div class="rm-toast-message"></div>
+    </div>
+    <a href="#" class="rm-toast-cta" style="display:none"></a>
+  </div>
+</template>
+
+<template id="rm-popup-template">
+  <div class="rm-popup" role="dialog" aria-modal="true" aria-label="Aviso">
+    <button type="button" class="rm-popup-close" aria-label="Fechar">&times;</button>
+    <div class="rm-popup-icon" aria-hidden="true"></div>
+    <div class="rm-popup-body">
+      <div class="rm-popup-title"></div>
+      <div class="rm-popup-message"></div>
+    </div>
+    <a href="#" class="rm-popup-cta" style="display:none"></a>
+  </div>
+</template>
