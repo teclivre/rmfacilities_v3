@@ -1192,6 +1192,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 <link rel="stylesheet" href="/static/css/rm-express-theme.css?v=toast-1">
 <link rel="stylesheet" href="/static/css/rm-base.css?v=base-1">
 <link rel="stylesheet" href="/static/css/rm-popup.css?v=popup-1">
+<link rel="stylesheet" href="/static/css/rm-mobile.css?v=mobile-1">
 <script src="/static/vendor/pdfjs/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
@@ -5281,6 +5282,15 @@ document.addEventListener('DOMContentLoaded',()=>{
 
   </main>
 </div>
+
+<!-- Bottom nav mobile (apenas telas <= 768px; oculto no desktop via CSS) -->
+<nav id="rm-bottom-nav" class="rm-bottom-nav" aria-label="Navegação rápida">
+  <a class="rm-bn-item on" href="#" data-nav="dashboard" onclick="rmMobileBottomNavClick(this, event)" aria-label="Dashboard, atual" aria-current="page"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg><span>Dashboard</span></a>
+  <a class="rm-bn-item" href="#" data-nav="rh" onclick="rmMobileBottomNavClick(this, event)" aria-label="RH"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg><span>RH</span></a>
+  <a class="rm-bn-item" href="#" data-nav="controle-ponto" onclick="rmMobileBottomNavClick(this, event)" aria-label="Controle de Ponto"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg><span>Ponto</span></a>
+  <a class="rm-bn-item" href="#" data-nav="financeiro" onclick="rmMobileBottomNavClick(this, event)" aria-label="Faturamento"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Financeiro</span></a>
+  <a class="rm-bn-item" href="#" data-nav="assinaturas" onclick="rmMobileBottomNavClick(this, event)" aria-label="Assinaturas"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8-11 8-11-8z"/><polyline points="12 2 12 8"/></svg><span>Assinaturas</span></a>
+</nav>
 
 <!-- MODAL ARQUIVOS FUNCIONARIO (MELHORADO) -->
 <div id="mod-farq" class="mb" onclick="if(event.target===this)closeModal('farq')">
@@ -20428,5 +20438,6 @@ if ("serviceWorker" in navigator) {
 {% include 'partials/toast_popup.html' %}
 <script src="/static/js/rm-toast.js" defer></script>
 <script src="/static/js/rm-popup.js" defer></script>
+<script src="/static/js/rm-mobile.js" defer></script>
 </body>
 </html>

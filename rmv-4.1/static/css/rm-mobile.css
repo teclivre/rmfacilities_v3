@@ -1,0 +1,319 @@
+/* ========================================================================
+   RM Facilities v3 — Aplicação exclusiva MOBILE (telas até 768px)
+   
+   Todas as regras estão dentro de @media (max-width: 768px) e portanto NÃO
+   alteram o layout desktop (>= 769px).
+   
+   Escopo:
+   - Cabeçalho mobile compacto + barra inferior fixa (bottom nav)
+   - Botões/alvos de toque (44–48px), gap, estados active/disabled
+   - Tabelas densas: rolagem horizontal controlada
+   - Popups mobile: anchor com clamp seguro, center como bottom-sheet leve,
+     corner abaixo do header sem cobrir a bottom nav
+   - Teclados virtuais: 100dvh + env(safe-area-inset-*)
+   ======================================================================== */
+
+/* Desktop (>=769px): bottom nav totalmente oculto (não afeta o desktop) */
+.rm-bottom-nav { display: none; }
+
+@media (max-width: 768px) {
+  :root {
+    --rm-m-hh: 56px;            /* altura do header mobile */
+    --rm-m-bn: 56px;            /* altura da bottom nav */
+    --rm-m-sb: env(safe-area-inset-bottom);
+    --rm-m-st: env(safe-area-inset-top);
+    --rm-m-sl: env(safe-area-inset-left);
+    --rm-m-sr: env(safe-area-inset-right);
+  }
+
+  /* ── 0. Sem corte horizontal ─────────────────────────────────────────── */
+  html, body {
+    overflow-x: hidden !important;
+    position: relative;
+  }
+
+  /* ── 1. Cabeçalho mobile compacto (header fixo) ──────────────────────── */
+  nav.sidebar {
+    height: var(--rm-m-hh) !important;
+    min-height: var(--rm-m-hh) !important;
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 200;
+  }
+  body.mobile-menu-open nav.sidebar {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+  }
+
+  /* Conteúdo respeita header + bottom nav, sem esconder atrás do teclado */
+  .rm-shell {
+    padding-top: var(--rm-m-hh) !important;
+    padding-bottom: var(--rm-m-bn) !important;
+    min-height: 100dvh;
+    min-height: -webkit-fill-available;
+  }
+
+  /* ── 2. Barra inferior fixa (bottom nav) ─────────────────────────────── */
+  .rm-bottom-nav {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: var(--rm-m-bn);
+    display: flex;
+    align-items: stretch;
+    background: var(--branco);
+    border-top: 1px solid var(--borda);
+    z-index: 600;
+    padding-bottom: var(--rm-m-sb);
+    box-shadow: 0 -4px 12px rgba(2, 2, 2, 0.06);
+  }
+  html[data-theme='dark'] .rm-bottom-nav {
+    background: var(--rm-surface);
+    border-top-color: var(--rm-border);
+    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.35);
+  }
+  .rm-bottom-nav .rm-bn-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 7px 4px 3px;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--text-muted);
+    text-decoration: none;
+    min-height: 48px;
+    border-radius: 0;
+    transition: color 0.15s ease, background 0.15s ease;
+    touch-action: manipulation;
+  }
+  .rm-bottom-nav .rm-bn-item.on,
+  .rm-bottom-nav .rm-bn-item:active {
+    color: var(--azul);
+    background: rgba(32, 93, 138, 0.06);
+  }
+  html[data-theme='dark'] .rm-bottom-nav .rm-bn-item.on,
+  html[data-theme='dark'] .rm-bottom-nav .rm-bn-item:active {
+    color: var(--rm-brand);
+    background: rgba(103, 184, 255, 0.10);
+  }
+  .rm-bottom-nav .rm-bn-item svg {
+    width: 22px; height: 22px; display: block;
+  }
+
+  /* ── 3. Botões e alvos de toque (44–48px) ────────────────────────────── */
+  .btn, .rm-btn {
+    min-height: 44px;
+    height: auto;
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: 800;
+    border-radius: 10px;
+    touch-action: manipulation;
+  }
+  .btn.b-sm, .rm-btn--sm {
+    min-height: 40px;
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+  .btn:active, .rm-btn:active {
+    transform: scale(0.985);
+    opacity: 0.9;
+  }
+  .btn:disabled, .rm-btn:disabled,
+  button:disabled, input:disabled, select:disabled, textarea:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none !important;
+    filter: none !important;
+  }
+  .btn[disabled], .rm-btn[disabled] {
+    pointer-events: none;
+  }
+
+  /* Checkbox / rádio / controles de tabela com área de toque mínima */
+  input[type='checkbox'],
+  input[type='radio'] {
+    min-width: 44px;
+    min-height: 44px;
+    width: 24px;
+    height: 24px;
+    cursor: pointer;
+    margin: 4px 0;
+  }
+  label {
+    cursor: pointer;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  /* Links de ação em linha */
+  .arow .btn, .brow .btn {
+    min-height: 44px;
+    margin: 4px 2px;
+  }
+
+  /* ── 4. Tabelas densas (folha, escalas, faturamento, auditoria) ──────── */
+  .tbl-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    margin-bottom: 12px;
+  }
+  .tbl-wrap::-webkit-scrollbar {
+    display: none;
+  }
+  .tbl {
+    min-width: 640px;
+    font-size: 13px;
+  }
+  .tbl th, .tbl td {
+    padding: 10px 12px;
+    min-height: 44px;
+  }
+  .tbl td .btn, .tbl td .rm-btn {
+    min-height: 40px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  /* Visualização alternativa em cards compactos para telas muito estreitas */
+  .rm-table-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border: 1px solid var(--borda);
+    border-radius: var(--r2);
+    padding: 12px;
+    margin-bottom: 10px;
+    background: var(--branco);
+  }
+  .rm-table-card .rm-tc-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 14px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--surface-cl, #f3f4f6);
+    padding-bottom: 8px;
+  }
+  .rm-table-card .rm-tc-row .lbl {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  html[data-theme='dark'] .rm-table-card {
+    background: var(--rm-bg-card);
+    border-color: var(--rm-border);
+  }
+  html[data-theme='dark'] .rm-table-card .rm-tc-row {
+    border-bottom-color: var(--rm-border);
+  }
+
+  /* ── 5. Popups mobile (reaproveita rm-popup.js) ──────────────────────── */
+  /* Center = bottom-sheet leve, sem tela escura pesada */
+  .rm-popup--center {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    transform: none !important;
+    margin: 0 !important;
+    top: auto !important;
+    border-radius: var(--r2) var(--r2) 0 0;
+    max-height: 78vh;
+    overflow-y: auto;
+    padding-bottom: calc(var(--rm-m-sb) + 14px);
+    box-shadow: var(--rm-shadow-md);
+    animation: rmBottomSheetIn var(--rm-popup-duration, 180ms) ease forwards;
+  }
+  .rm-popup-backdrop {
+    background: rgba(2, 2, 2, 0.28) !important; /* leve, não bloqueante */
+    backdrop-filter: blur(2px);
+  }
+  html[data-theme='dark'] .rm-popup-backdrop {
+    background: rgba(2, 2, 2, 0.45) !important;
+  }
+  @keyframes rmBottomSheetIn {
+    from { transform: translateY(100%); opacity: 0; }
+    to   { transform: translateY(0);   opacity: 1; }
+  }
+
+  /* Anchor: clamp seguro dentro da viewport, não cobre o bottom nav */
+  .rm-popup--anchor {
+    max-height: calc(100dvh - var(--rm-m-hh) - var(--rm-m-bn) - 16px);
+    overflow-y: auto;
+  }
+  .rm-popup--anchor::after {
+    /* seta apenas se houver espaço; senão oculta */
+    display: none;
+  }
+
+  /* Corner: abaixo do header, espaço para a bottom nav */
+  .rm-popup-corner {
+    top: calc(var(--rm-m-hh) + 10px) !important;
+    bottom: calc(var(--rm-m-bn) + 12px) !important;
+    right: var(--rm-m-sr) !important;
+    left: var(--rm-m-sl) !important;
+    width: auto !important;
+    max-width: none !important;
+    align-items: flex-end;
+  }
+  .rm-popup--corner {
+    width: 100%;
+    max-width: 100%;
+    margin-bottom: 8px;
+  }
+
+  /* Botão × e CTA com área de toque */
+  .rm-popup-close {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px;
+    font-size: 24px;
+  }
+  .rm-popup-cta {
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  /* ── 6. Teclados virtuais ────────────────────────────────────────────── */
+  /* Inputs nunca ficam atrás do teclado: scroll do body respeita 100dvh */
+  .rm-field input:focus,
+  .rm-field textarea:focus,
+  input:focus, textarea:focus, select:focus {
+    outline: 2px solid var(--azul);
+    outline-offset: 2px;
+  }
+  form {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+  .content {
+    overflow-y: auto;
+  }
+
+  /* Foco visível em elementos interativos (navegação por teclado mobile) */
+  .rm-bn-item:focus-visible,
+  .btn:focus-visible,
+  .rm-btn:focus-visible,
+  .nav-item:focus-visible,
+  .module-toggle:focus-visible,
+  button:focus-visible, a:focus-visible {
+    outline: 3px solid var(--azul);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  /* Drawer: fechar por toque fora já tratado pelo JS do shell; garantir
+     que não haja corte e o backdrop seja sutil */
+  body.mobile-menu-open {
+    overflow: hidden;
+  }
+}
+
+/* ========================================================================
+   FIM rm-mobile.css
+   ======================================================================== */
