@@ -1,0 +1,19 @@
+{# ========================================================================
+   RM Facilities v3 — Popup / popover dinâmico e contextual (partial)
+   Incluído no template base (app.html).
+   
+   Renderiza os containers raiz (ânncora/centro) e de canto (avisos de
+   sistema / flash). Os cartões são injetados por static/js/rm-popup.js
+   via window.showPopup(opts) ou atributos data-popup.
+   
+   Características:
+   - Cartão claro, borda sutil, shadow difusa, raio 14px
+   - Ícone, título curto, conteúdo objetivo, CTA opcional, botão ×
+   - Modos: âncora (clique), centro (decisão/detalhe), canto (sistema/flash)
+   - Sem backdrop pesado no modo centro (apenas superfície leve)
+   ======================================================================== #}
+
+<div id="rm-popup-root" class="rm-popup-root" aria-hidden="true"></div>
+
+<div id="rm-popup-corner" class="rm-popup-corner"
+     role="region" aria-label="Avisos do sistema" aria-live="polite"></div>

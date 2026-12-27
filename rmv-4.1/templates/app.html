@@ -1189,11 +1189,16 @@ document.addEventListener('DOMContentLoaded',()=>{
 <link rel="icon" type="image/svg+xml" href="/static/img/pwa-icon.svg">
 <link rel="apple-touch-icon" href="/static/img/pwa-icon.svg">
 <link rel="stylesheet" href="/static/css/main.css?v=folha-ux-1">
+<link rel="stylesheet" href="/static/css/rm-express-theme.css?v=toast-1">
+<link rel="stylesheet" href="/static/css/rm-base.css?v=base-1">
+<link rel="stylesheet" href="/static/css/rm-popup.css?v=popup-1">
 <script src="/static/vendor/pdfjs/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.2/dist/htmx.min.js"></script>
 </head>
 <body>
+{% include 'partials/popup.html' %}
 
 <div id="autosave-global-badge" class="autosave-global-badge state-ok" aria-live="polite" title="Sincronizado">
   <span class="dot"></span>
@@ -1231,7 +1236,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 <div class="layout">
 
   <!-- SIDEBAR -->
-  <nav class="sidebar" id="sidebar" aria-label="Navegação principal">
+  <nav class="sidebar rm-app-header" id="sidebar" aria-label="Navegação principal">
     <div class="sidebar-top">
       <button type="button" class="sidebar-collapse" onclick="toggleMobileMenu()" title="Fechar menu" aria-label="Fechar menu">✕</button>
       <div class="sidebar-brand">
@@ -1372,7 +1377,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   </nav>
 
   <!-- CONTEÚDO -->
-  <main class="content">
+  <main class="content rm-shell">
 
     <!-- ══ DASHBOARD ══ -->
     <div id="pg-dashboard" class="pg on">
@@ -20419,5 +20424,9 @@ if ("serviceWorker" in navigator) {
   });
 }
 </script>
+
+{% include 'partials/toast_popup.html' %}
+<script src="/static/js/rm-toast.js" defer></script>
+<script src="/static/js/rm-popup.js" defer></script>
 </body>
 </html>

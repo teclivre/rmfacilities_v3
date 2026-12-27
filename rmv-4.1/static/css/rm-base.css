@@ -1,0 +1,360 @@
+/* ========================================================================
+   RM Facilities v3 — Tema base compartilhado (variáveis + componentes)
+   
+   Extrai/canoniciza a paleta atual da marca dos templates CSS/HTML em um
+   único stylesheet base, aplicado em todas as telas do shell (app.html):
+   folha, escalas, cadastro, faturamento/boletos, RH, benefícios e demais
+   módulos.
+   
+   Regras de ouro deste arquivo:
+   - Valores idênticos aos já em uso (zero mudança visual / zero impacto
+     em regras de negócio, rotas, nomes de input, ids JS ou uploads).
+   - Só ADICIONA classes utilitárias (.rm-*) e tokens; não redefine as
+     classes existentes (.card, .tbl, .f, .btn, .metric...) nem o DOM.
+   ======================================================================== */
+
+/* ────────────────────────────────────────────────────────────────────
+   1. TOKENS — cores primárias da marca (mesma paleta de main.css)
+   ──────────────────────────────────────────────────────────────────── */
+:root {
+  /* Primária da marca (azul RM) */
+  --rm-brand: #205d8a;
+  --rm-brand-esc: #154060;
+  --rm-brand-cl: #d0e4f0;
+  --rm-brand-cc: #e8f2f9;
+  /* Acento da marca (RM Express — laranja/âmbar) */
+  --rm-accent: #f28e34;
+  --rm-accent-esc: #b86820;
+  --rm-accent-cl: #fff1e4;
+  /* Superfícies neutras */
+  --rm-surface: #f5f0f6;
+  --rm-surface-cl: #f9f6fa;
+  --rm-bg: #ffffff;
+  --rm-bg-card: #f5f0f6;
+  /* Bordas suaves */
+  --rm-border: #d3d3d3;
+  --rm-border-brand: #205d8a;
+  /* Textos */
+  --rm-ink: #020202;
+  --rm-ink-muted: #6e7f8f;
+  /* Cores semânticas de status / alertas */
+  --rm-ok: #168357;
+  --rm-ok-cl: #d9f3e8;
+  --rm-warn: #f28e34;
+  --rm-warn-cl: #fff1e4;
+  --rm-bad: #bf2e2e;
+  --rm-bad-cl: #fde7e7;
+  --rm-info: #205d8a;
+  --rm-info-cl: #d0e4f0;
+  /* Raio de borda (12–16px) e sombras leves */
+  --rm-r: 12px;
+  --rm-r2: 16px;
+  --rm-shadow-sm: 0 10px 24px rgba(2, 2, 2, 0.08);
+  --rm-shadow-md: 0 18px 38px rgba(2, 2, 2, 0.12);
+  --rm-shadow: 0 18px 38px rgba(2, 2, 2, 0.12);
+  --rm-shadow-glow: 0 0 0 1px rgba(32, 93, 138, 0.22), 0 16px 36px rgba(32, 93, 138, 0.20);
+  /* Métricas padronizadas de botão */
+  --rm-btn-height: 34px;
+  --rm-btn-sm-height: 28px;
+  --rm-btn-lg-height: 42px;
+  --rm-btn-font: 700 12px 'Manrope', sans-serif;
+  /* Cabeçalho fixo compacto */
+  --rm-header-height: 52px;
+  /* Escala z-index do shell */
+  --rm-z-sidebar: 200;
+  --rm-z-popup: 600;
+  --rm-z-modal: 3000;
+}
+
+/* Tema escuro — mesma paleta adaptada (espelha main.css) */
+html[data-theme='dark'] {
+  --rm-brand: #67b8ff;
+  --rm-brand-esc: #071a2d;
+  --rm-brand-cl: #1a3a58;
+  --rm-brand-cc: #10253a;
+  --rm-accent: #ff9f4a;
+  --rm-accent-esc: #ffbe84;
+  --rm-accent-cl: #352314;
+  --rm-surface: #08111d;
+  --rm-surface-cl: #101b29;
+  --rm-bg: #0f1c2e;
+  --rm-bg-card: #08111d;
+  --rm-border: #21374d;
+  --rm-border-brand: #67b8ff;
+  --rm-ink: #e6eef7;
+  --rm-ink-muted: #94a3b8;
+  --rm-ok: #36d09a;
+  --rm-ok-cl: #103729;
+  --rm-warn: #ff9f4a;
+  --rm-warn-cl: #352314;
+  --rm-bad: #f57575;
+  --rm-bad-cl: #3a1a1a;
+  --rm-info: #67b8ff;
+  --rm-info-cl: #1a3a58;
+  --rm-shadow-sm: 0 14px 28px rgba(0, 0, 0, 0.35);
+  --rm-shadow-md: 0 22px 44px rgba(0, 0, 0, 0.45);
+  --rm-shadow: 0 22px 44px rgba(0, 0, 0, 0.55);
+  --rm-shadow-glow: 0 0 0 1px rgba(103, 184, 255, 0.25), 0 18px 40px rgba(6, 24, 44, 0.55);
+}
+
+/* ────────────────────────────────────────────────────────────────────
+   2. ALIASES de compatibilidade (tokens históricos --azul, --borda etc.
+      apontam para os tokens canônicos acima — mesmo valor, um só lugar)
+   ──────────────────────────────────────────────────────────────────── */
+:root {
+  --azul: var(--rm-brand);
+  --azul-esc: var(--rm-brand-esc);
+  --azul-cl: var(--rm-brand-cl);
+  --azul-cc: var(--rm-brand-cc);
+  --azul-borda: var(--rm-border-brand);
+  --laranja: var(--rm-accent);
+  --laranja-esc: var(--rm-accent-esc);
+  --laranja-cl: var(--rm-accent-cl);
+  --branco: var(--rm-surface);
+  --cinza: #d3d3d3;
+  --cinza-cl: var(--rm-surface-cl);
+  --preto: var(--rm-ink);
+  --text-muted: var(--rm-ink-muted);
+  --borda: var(--rm-border);
+  --verde: var(--rm-ok);
+  --verde-cl: var(--rm-ok-cl);
+  --verm: var(--rm-bad);
+  --verm-cl: var(--rm-bad-cl);
+  --bg: var(--rm-bg);
+  --bg-card: var(--rm-bg-card);
+  --r: var(--rm-r);
+  --r2: var(--rm-r2);
+  --shadow-sm: var(--rm-shadow-sm);
+  --shadow-md: var(--rm-shadow-md);
+  --shadow: var(--rm-shadow);
+}
+html[data-theme='dark'] {
+  --cinza: #172538;
+}
+
+/* ────────────────────────────────────────────────────────────────────
+   3. LAYOUT — cabeçalho fixo compacto + concha de conteúdo
+   ──────────────────────────────────────────────────────────────────── */
+.layout {
+  padding-top: var(--rm-header-height, 52px);
+}
+.sidebar,
+.rm-app-header {
+  height: var(--rm-header-height, 52px);
+  z-index: var(--rm-z-sidebar);
+}
+.rm-shell {
+  padding: 20px 22px;
+  min-height: calc(100vh - var(--rm-header-height, 52px));
+}
+
+/* ────────────────────────────────────────────────────────────────────
+   4. CARDS (padrão unificado)
+   ──────────────────────────────────────────────────────────────────── */
+.rm-card {
+  background: var(--rm-surface);
+  border: 1px solid var(--rm-border);
+  border-radius: var(--rm-r2);
+  box-shadow: var(--rm-shadow-sm);
+  padding: 18px 20px;
+  margin-bottom: 14px;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.rm-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--rm-shadow-md);
+  border-color: rgba(32, 93, 138, 0.28);
+}
+html[data-theme='dark'] .rm-card:hover {
+  border-color: rgba(103, 184, 255, 0.28);
+}
+.rm-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--rm-brand-cl);
+  gap: 10px;
+  flex-wrap: wrap;
+}
+html[data-theme='dark'] .rm-card-header {
+  border-bottom-color: var(--rm-brand-cl);
+}
+.rm-card-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--rm-brand);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+.rm-card-body {
+  margin-top: 10px;
+}
+
+/* ────────────────────────────────────────────────────────────────────
+   5. TABELAS (padrão unificado)
+   ──────────────────────────────────────────────────────────────────── */
+.rm-table-wrap {
+  overflow-x: auto;
+}
+.rm-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 500px;
+}
+.rm-table th {
+  background: linear-gradient(90deg, var(--rm-brand-esc), var(--rm-brand));
+  color: #fff;
+  padding: 9px 11px;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+.rm-table td {
+  padding: 9px 11px;
+  border-bottom: 0.5px solid var(--rm-border);
+  font-size: 12px;
+  vertical-align: middle;
+}
+.rm-table tbody tr:hover td {
+  background: var(--rm-brand-cc);
+}
+
+/* ────────────────────────────────────────────────────────────────────
+   6. FORMULÁRIOS (padrão unificado)
+   ──────────────────────────────────────────────────────────────────── */
+.rm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: relative;
+}
+.rm-field label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--rm-ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.rm-field input,
+.rm-field select,
+.rm-field textarea {
+  border: 1.5px solid var(--rm-border);
+  border-radius: var(--rm-r);
+  padding: 8px 10px;
+  font-size: 13px;
+  font-family: 'Manrope', sans-serif;
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--rm-ink);
+  transition: all 0.2s ease;
+  width: 100%;
+}
+html[data-theme='dark'] .rm-field input,
+html[data-theme='dark'] .rm-field select,
+html[data-theme='dark'] .rm-field textarea {
+  background: #101d2f;
+}
+.rm-field input:focus,
+.rm-field select:focus,
+.rm-field textarea:focus {
+  outline: none;
+  border-color: var(--rm-brand);
+  box-shadow: var(--rm-shadow-glow, 0 0 0 1px rgba(32, 93, 138, 0.22));
+  transform: translateY(-1px);
+}
+.rm-field input[readonly] {
+  background: var(--rm-surface-cl);
+  color: var(--rm-ink-muted);
+  cursor: not-allowed;
+  border-style: dashed;
+}
+.rm-hint {
+  font-size: 11px;
+  color: var(--rm-ink-muted);
+  margin-top: 2px;
+}
+
+/* ────────────────────────────────────────────────────────────────────
+   7. BOTÕES (altura/largura padronizadas)
+   ──────────────────────────────────────────────────────────────────── */
+.rm-btn {
+  border: none;
+  border-radius: var(--rm-r);
+  height: var(--rm-btn-height);
+  min-height: var(--rm-btn-height);
+  padding: 0 16px;
+  font: var(--rm-btn-font);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+.rm-btn:hover {
+  filter: brightness(1.03);
+  transform: translateY(-1px);
+}
+.rm-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+.rm-btn--sm {
+  height: var(--rm-btn-sm-height);
+  min-height: var(--rm-btn-sm-height);
+  padding: 0 10px;
+  font-size: 11px;
+}
+.rm-btn--lg {
+  height: var(--rm-btn-lg-height);
+  min-height: var(--rm-btn-lg-height);
+  padding: 0 22px;
+  font-size: 14px;
+}
+
+/* Cores de preenchimento herdadas da paleta (utilitárias) */
+.rm-btn--brand { background: var(--rm-brand); color: #fff; }
+.rm-btn--accent { background: var(--rm-accent); color: #fff; }
+.rm-btn--ok { background: var(--rm-ok); color: #fff; }
+.rm-btn--bad { background: var(--rm-bad); color: #fff; }
+.rm-btn--ghost { background: var(--rm-brand-cc); color: var(--rm-brand); }
+.rm-btn--ghost:hover { filter: brightness(1); }
+
+/* ────────────────────────────────────────────────────────────────────
+   8. OUTROS COMPONENTES LEVES
+   ──────────────────────────────────────────────────────────────────── */
+.rm-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.rm-pill-ok { background: var(--rm-ok-cl); color: var(--rm-ok); }
+.rm-pill-bad { background: var(--rm-bad-cl); color: var(--rm-bad); }
+.rm-pill-warn { background: var(--rm-warn-cl); color: var(--rm-warn); }
+.rm-pill-info { background: var(--rm-info-cl); color: var(--rm-info); }
+
+/* Aviso de status (sucesso/erro/info) — substitui alertas inline */
+.rm-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: var(--rm-r);
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.rm-status--ok { background: var(--rm-ok-cl); color: var(--rm-ok); }
+.rm-status--bad { background: var(--rm-bad-cl); color: var(--rm-bad); }
+.rm-status--info { background: var(--rm-info-cl); color: var(--rm-info); }
+
+/* ========================================================================
+   FIM rm-base.css
+   ======================================================================== */

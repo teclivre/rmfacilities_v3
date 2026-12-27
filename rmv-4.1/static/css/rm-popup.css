@@ -1,0 +1,311 @@
+/* ========================================================================
+   RM Facilities v3 — Popups / popovers dinâmicos e contextuais
+   
+   Componente reutilizável (âncoras no clique, centrais leves e avisos de
+   canto). Incluído no template base (app.html) via partial popup.html e
+   controlado por static/js/rm-popup.js através de window.showPopup(opts)
+   e atributos data-popup.
+   
+   Sem posição fixa única: âncora recalcula com getBoundingClientRect() +
+   flip/clamp; central abre em superfície leve; canto (corner) aceita
+   no máximo 1–2 ativos para não empilhar.
+   ======================================================================== */
+
+/* ─── Tokens do popup (herdam o tema base) ─── */
+:root {
+  --rm-popup-z: var(--rm-z-popup);
+  --rm-popup-radius: 14px;
+  --rm-popup-bg: var(--rm-surface);
+  --rm-popup-border: var(--rm-border);
+  --rm-popup-shadow: var(--rm-shadow-md);
+  --rm-popup-ink: var(--rm-ink);
+  --rm-popup-text: #374151;
+  --rm-popup-muted: var(--rm-ink-muted);
+  --rm-popup-close: #94a3b8;
+  --rm-popup-arrow: 8px;
+  --rm-popup-gap: 8px;
+  --rm-popup-duration: 180ms;
+  --rm-popup-max-w: 380px;
+  --rm-popup-pad: 12px 14px;
+}
+html[data-theme='dark'] {
+  --rm-popup-text: #c9d6e2;
+}
+
+/* ─── Root e camada de posicionamento ─── */
+.rm-popup-root {
+  position: fixed;
+  inset: 0;
+  z-index: var(--rm-popup-z);
+  pointer-events: none;
+  width: 100vw;
+  height: 100vh;
+}
+
+/* ─── Cartão base do popup ─── */
+.rm-popup {
+  position: fixed;
+  z-index: var(--rm-popup-z);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  background: var(--rm-popup-bg);
+  border: 1px solid var(--rm-popup-border);
+  border-radius: var(--rm-popup-radius);
+  box-shadow: var(--rm-popup-shadow);
+  padding: var(--rm-popup-pad);
+  min-width: 220px;
+  max-width: var(--rm-popup-max-w);
+  width: auto;
+  color: var(--rm-popup-ink);
+  font-family: 'Manrope', sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  pointer-events: auto;
+  opacity: 0;
+  transform: scale(0.88);
+  will-change: transform, opacity;
+  outline: none;
+}
+.rm-popup.rm-popup--exit {
+  animation: rmPopupOut 160ms ease forwards;
+  pointer-events: none;
+}
+
+/* Animação de entrada por modo (transform separado por modo para não
+   colidir com o centralização via margin:auto do modo centro) */
+.rm-popup--anchor { animation: rmPopupIn var(--rm-popup-duration) ease forwards; }
+.rm-popup--center { animation: rmPopupIn var(--rm-popup-duration) ease forwards; }
+.rm-popup--corner { animation: rmPopupCornerIn var(--rm-popup-duration) ease forwards; }
+
+/* ─── Modo âncora (padrão) ─── */
+.rm-popup--anchor {
+  transform-origin: var(--rm-popup-origin-x, 0%) var(--rm-popup-origin-y, 0%);
+}
+.rm-popup--anchor::after {
+  content: '';
+  position: absolute;
+  width: var(--rm-popup-arrow);
+  height: var(--rm-popup-arrow);
+  background: var(--rm-popup-bg);
+  border: 1px solid var(--rm-popup-border);
+  display: none; /* seta desenhada via JS quando há espaço */
+}
+
+/* ─── Modo central (decisões/detalhes rápidos) ─── */
+.rm-popup--center {
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: auto; /* centraliza vertical e horizontalmente sem translate */
+  transform-origin: 50% 50%;
+  max-width: min(var(--rm-popup-max-w), 92vw);
+  max-height: min(85vh, 520px);
+  overflow-y: auto;
+}
+.rm-popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--rm-popup-z) - 1);
+  background: rgba(2, 2, 2, 0.10);
+  backdrop-filter: blur(2px);
+  animation: rmBackdropIn var(--rm-popup-duration) ease forwards;
+  pointer-events: auto;
+  cursor: default;
+}
+html[data-theme='dark'] .rm-popup-backdrop {
+  background: rgba(2, 2, 2, 0.30);
+}
+
+/* ─── Modo canto (avisos de sistema / flash) ─── */
+.rm-popup-corner {
+  position: fixed;
+  top: calc(var(--rm-header-height, 52px) + 12px);
+  right: 12px;
+  left: 12px;
+  z-index: var(--rm-popup-z);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+  width: var(--rm-popup-max-w);
+  max-width: calc(100vw - 24px);
+}
+.rm-popup-corner > * {
+  pointer-events: auto;
+}
+.rm-popup--corner {
+  position: fixed;
+  width: 100%;
+  max-width: 100%;
+  animation: rmPopupCornerIn var(--rm-popup-duration) ease forwards;
+}
+@media (max-width: 640px) {
+  .rm-popup-corner {
+    top: calc(var(--rm-header-height, 52px) + 10px);
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
+}
+
+/* ─── Partes do cartão ─── */
+.rm-popup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.rm-popup-icon {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  line-height: 1;
+  margin-top: 1px;
+  box-shadow: 0 4px 10px rgba(2, 2, 2, 0.10);
+}
+html[data-theme='dark'] .rm-popup-icon {
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+.rm-popup-body {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.rm-popup-title {
+  font-family: 'Space Grotesk', 'Manrope', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--rm-popup-ink);
+  letter-spacing: 0.2px;
+  line-height: 1.25;
+}
+.rm-popup-content {
+  font-size: 12.5px;
+  color: var(--rm-popup-text);
+  line-height: 1.45;
+  word-break: break-word;
+}
+.rm-popup-content p {
+  margin: 0 0 6px 0;
+}
+.rm-popup-content p:last-child {
+  margin-bottom: 0;
+}
+
+/* CTA opcional */
+.rm-popup-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  width: 100%;
+}
+.rm-popup-cta {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--rm-accent-esc, var(--laranja-esc, #b86820));
+  text-decoration: none;
+  border: 1px solid var(--rm-accent, var(--laranja, #f28e34));
+  border-radius: 10px;
+  padding: 4px 10px;
+  line-height: 1;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.rm-popup-cta:hover {
+  background: var(--rm-accent-cl, var(--laranja-cl, #fff1e4));
+}
+
+/* Botão fechar × */
+.rm-popup-close {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  margin-top: 1px;
+  border: none;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--rm-popup-close);
+  cursor: pointer;
+  padding: 0 6px;
+  border-radius: 8px;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.rm-popup-close:hover {
+  color: var(--rm-popup-ink);
+  background: rgba(2, 2, 2, 0.06);
+}
+html[data-theme='dark'] .rm-popup-close:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* ─── Animações ─── */
+@keyframes rmPopupIn {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes rmPopupOut {
+  to {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+}
+@keyframes rmPopupCornerIn {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes rmBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Reduz movimento (acessibilidade) */
+@media (prefers-reduced-motion: reduce) {
+  .rm-popup,
+  .rm-popup--center,
+  .rm-popup--corner,
+  .rm-popup-backdrop {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .rm-popup.rm-popup--exit {
+    animation: none;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* ========================================================================
+   FIM rm-popup.css
+   ======================================================================== */
