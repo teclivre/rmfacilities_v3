@@ -959,6 +959,23 @@ def _to_float_safe(v, default=0.0):
         return default
 
 
+def _resp_toast(payload, status=200, toast=None):
+    """Resposta JSON com cabeçalho HX-Trigger: showToast.
+
+    Dispara o toast leve (popup flutuante) no cliente:
+    - requisições htmx processam o cabeçalho nativamente;
+    - chamadas via fetch são cobertas pelo interceptador global em
+      static/js/rm-toast.js.
+    `toast` é um dicionário com: type, title, message, cta, ctaUrl, duration, key.
+    Mantém ids/hx-target e o contrato JSON dos endpoints inalterados.
+    """
+    resposta = jsonify(payload)
+    resposta.status_code = status
+    if toast is not None:
+        resposta.headers["HX-Trigger"] = json.dumps({"showToast": toast})
+    return resposta
+
+
 def _build_despesas_query(args):
     categoria = (args.get("categoria") or "").strip()
     periodo = (args.get("periodo") or "").strip()  # YYYY-MM
@@ -1353,7 +1370,18 @@ def api_medicao_criar():
     db.session.add(m)
     db.session.commit()
     audit_event("medicao_criada", "usuario", session.get("uid"), "medicao", m.id, True, {"numero": m.numero, "valor": valor_bruto, "impostos": impostos})
-    return jsonify({"ok": True, "id": m.id, "medicao": m.to_dict()}), 201
+    return _resp_toast(
+        {"ok": True, "id": m.id, "medicao": m.to_dict()},
+        status=201,
+        toast={
+            "type": "success",
+            "title": "Publicação concluída",
+            "message": "A medição de serviços foi registrada com sucesso.",
+            "cta": "Acompanhar faturamento",
+            "ctaUrl": "#",
+            "key": "medicao-criada",
+        },
+    )
 
 
 def _build_faturamento_query(args):
@@ -4547,7 +4575,17 @@ def api_cobranca_faturamento_cancelar(id):
         item.status = "cancelado"
         db.session.commit()
         audit_event("boleto_cancelado_inter", "usuario", session.get("uid"), "faturamento_envio", item.id, True, {"inter_codigo": item.inter_codigo})
-        return jsonify({"ok": True, "item": item.to_dict(), "resposta": resposta})
+        return _resp_toast(
+            {"ok": True, "item": item.to_dict(), "resposta": resposta},
+            toast={
+                "type": "warn",
+                "title": "Cancelamento concluído",
+                "message": "O boleto foi cancelado. Cancelamentos com menos de 30 minutos de antecedência podem estar sujeitos à taxa de carência prevista em contrato.",
+                "cta": "Ver boletos",
+                "ctaUrl": "#",
+                "key": "faturamento-cancelado",
+            },
+        )
     except Exception as ex:
         item.inter_erro = str(ex)[:500]
         db.session.commit()
@@ -18193,11 +18231,22 @@ def api_assinatura_confirmar(token):
                 f"Falha ao enviar OTP de confirmação: {str(ex)}", 400
             )
         db.session.commit()
-        return _assinatura_json_otp(
+        _resposta_otp = _assinatura_json_otp(
             mensagem=f"Código OTP enviado via {envio.get('canal', 'canal')} para {envio.get('destino', 'destino mascarado')}",
             canal=envio.get("canal", ""),
             destino=envio.get("destino", ""),
         )
+        _resposta_otp.headers["HX-Trigger"] = json.dumps(
+            {
+                "showToast": {
+                    "type": "info",
+                    "title": "Aceite recebido",
+                    "message": "Confirme o código OTP enviado para concluir a assinatura do documento.",
+                    "key": "assinatura-aceite",
+                }
+            }
+        )
+        return _resposta_otp
 
     if not (m.assinatura_otp_hash or "").strip() or not m.assinatura_otp_expira_em:
         return _assinatura_json_erro(
@@ -27034,7 +27083,18 @@ def api_gestor_lancamento_criar():
         True,
         {"tipo": tipo, "status": status, "valor": float(novo.valor or 0)},
     )
-    return jsonify({"ok": True, "item": novo.to_dict()}), 201
+    return _resp_toast(
+        {"ok": True, "item": novo.to_dict()},
+        status=201,
+        toast={
+            "type": "success",
+            "title": "Alerta da gestão",
+            "message": "O lançamento financeiro foi salvo com sucesso.",
+            "cta": "Ver lançamentos",
+            "ctaUrl": "#",
+            "key": "gestor-lancamento-criado",
+        },
+    )
 
 
 @app.route("/api/gestor/lancamentos/<int:lid>", methods=["PUT"])
@@ -42278,12 +42338,58 @@ def _err_500(exc):
         f"[500] rid={getattr(g, 'request_id', '')} path={request.path} error={exc}",
         exc_info=True,
     )
-    return jsonify(
-        {
-            "erro": "Erro interno do servidor",
-            "request_id": getattr(g, "request_id", ""),
-        }
-    ), 500
+    # Nunca depende de renderização de template (inclui partials/toast_popup.html)
+    # para evitar loop de erro na rota /. Fallback JSON/API primeiro.
+    if request.path.startswith("/api/") or (
+        request.headers.get("Accept") or ""
+    ).find("application/json") >= 0:
+        return jsonify(
+            {
+                "erro": "Erro interno do servidor",
+                "request_id": getattr(g, "request_id", ""),
+            }
+        ), 500
+    # Fallback HTML estático simples para navegação (sem template Jinja2)
+    return (
+        "<!DOCTYPE html><html lang='pt-BR'><head><meta charset='UTF-8'>"
+        "<title>RM Facilities — Erro interno</title>"
+        "<style>body{font-family:sans-serif;background:#f5f0f6;color:#020202;"
+        "display:flex;align-items:center;justify-content:center;height:100vh;"
+        "margin:0}</style></head><body><div style='text-align:center;padding:40px;"
+        "border:1px solid #d3d3d3;border-radius:16px;background:#fff;box-shadow:"
+        "0 18px 38px rgba(2,2,2,0.12);max-width:420px'>"
+        "<h2 style='color:#bf2e2e;margin-bottom:12px'>Erro interno do servidor</h2>"
+        "<p style='color:#6e7f8f;margin-bottom:20px'>Não foi possível processar a"
+        " requisição. Tente novamente em instantes.</p>"
+        "<button onclick='location.reload()' style='background:#205d8a;color:#fff;"
+        "border:none;border-radius:8px;padding:10px 20px;font-weight:700;cursor:"
+        "pointer'>Recarregar página</button></div></body></html>",
+        500,
+        {"Content-Type": "text/html; charset=utf-8"},
+    )
+
+
+@app.context_processor
+def _inject_template_defaults():
+    """Garante que session/g/variáveis de tela existam no contexto Jinja2,
+    evitando UndefinedError (e portanto 500) em GET / quando a sessão está
+    incompleta. Não altera rotas, modelos nem regras de negócio."""
+    import json as _json
+    try:
+        from flask import session as _s, g as _g
+    except Exception:
+        _s = None
+        _g = None
+    return dict(
+        session=_s if _s is not None else {},
+        g=_g if _g is not None else type("G", (), {})(),
+        nome=(_s.get("nome") if _s else "") or "",
+        perfil=(_s.get("perfil") if _s else "") or "",
+        areas=_json.dumps((_s.get("areas") if _s else []) or [], ensure_ascii=False),
+        permissoes=_json.dumps(
+            (_s.get("permissoes") if _s else {}) or {}, ensure_ascii=False
+        ),
+    )
 
 
 @app.errorhandler(429)
