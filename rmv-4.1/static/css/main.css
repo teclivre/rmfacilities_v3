@@ -28,15 +28,15 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;ba
 .mobile-nav-btn{border:1.5px solid var(--borda);background:var(--branco);color:var(--preto);border-radius:999px;padding:8px 14px;font-size:12px;font-weight:700;font-family:'Manrope',sans-serif;white-space:nowrap;cursor:pointer;transition:all .15s;flex:0 0 auto}
 .mobile-nav-btn.on{background:var(--azul);border-color:var(--azul);color:#fff;box-shadow:0 6px 16px rgba(32,93,138,.18)}
 .mobile-nav-btn:active{transform:scale(.98)}
-.sidebar{width:100%;background:linear-gradient(90deg,#0a2037 0%,#0b2844 100%);flex-shrink:0;display:flex;flex-direction:column;align-items:stretch;position:fixed;top:0;left:0;right:0;height:auto;overflow:visible;border-right:none;border-bottom:1px solid rgba(126,194,255,.18);box-shadow:0 2px 16px rgba(0,0,0,.25);z-index:200;padding:0 10px}
+.sidebar{width:100%;background:linear-gradient(90deg,#0a2037 0%,#0b2844 100%);flex-shrink:0;display:flex;flex-direction:column;align-items:stretch;position:fixed;top:0;left:0;right:0;min-height:52px;height:auto;overflow:visible;border-right:none;border-bottom:1px solid rgba(126,194,255,.18);box-shadow:0 2px 16px rgba(0,0,0,.25);z-index:200;padding:0 10px}
 
 /* LINHA 1 — Barra superior: logo à esquerda, controles de usuário à direita */
-.header-top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;flex-shrink:0}
+.header-top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;flex-shrink:0;min-height:44px}
 .header-top-left{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .header-top-right{display:flex;align-items:center;gap:10px;flex-shrink:0}
 
 /* LINHA 2 — Barra de navegação horizontal: todos os módulos lado a lado, sem quebrar */
-.header-nav{width:100%;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:4px 0;flex-shrink:0;-webkit-overflow-scrolling:touch}
+.header-nav{width:100%;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:6px 0;flex-shrink:0;min-height:44px;-webkit-overflow-scrolling:scroll}
 .header-nav::-webkit-scrollbar{height:6px}
 .header-nav::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:3px}
 
@@ -51,7 +51,8 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;ba
 .mod-icon{display:none}
 
 /* Módulos na linha de navegação: compactos, lado a lado, sem altura fixa que empilhe */
-.header-nav .module-toggle{margin:0;padding:5px 10px;font-size:10.5px;height:34px}
+.header-nav .nav-item,
+.header-nav .module-toggle{width:auto!important;margin:0!important;padding:5px 10px!important;font-size:10.5px!important;height:34px!important;flex:0 0 auto!important}
 .header-nav .module-toggle.on{background:rgba(255,255,255,.18);color:#fff}
 
 /* topbar-user: nome em cima, data/hora embaixo (bloco da direita mantido) */
