@@ -1252,16 +1252,10 @@ document.addEventListener('DOMContentLoaded',()=>{
       <button class="nav-item module-toggle" type="button" onclick="nav('financeiro',this)" title="Financeiro">💰 Financeiro</button>
       <button class="nav-item module-toggle" type="button" onclick="nav('controle-ponto',this)" title="Controle de Ponto">⏱️ Controle de Ponto</button>
       <button class="nav-item module-toggle" type="button" onclick="nav('documentos',this)" title="Documentos">📄 Documentos</button>
-
-      <div class="module-mais" aria-haspopup="true">
-        <button class="nav-item module-toggle module-toggle--mais" type="button" onclick="toggleMaisMenu(event)" aria-expanded="false" aria-label="Mais módulos">⋯ Mais ▾</button>
-        <div class="module-mais-menu" id="module-mais-menu">
-          <a class="module-mais-item nav-item" href="javascript:void(0)" onclick="nav('rh-digital',this)">💬 Comunicação</a>
-          <a class="module-mais-item nav-item" href="javascript:void(0)" onclick="nav('assinaturas',this)">✍️ Assinaturas</a>
-          <a class="module-mais-item nav-item" href="javascript:void(0)" onclick="nav('operacional',this)">🏭 Operacional</a>
-          <a class="module-mais-item nav-item" href="javascript:void(0)" onclick="nav('empresas',this)">⚙️ Administração</a>
-        </div>
-      </div>
+      <button class="nav-item module-toggle" type="button" onclick="nav('rh-digital',this)" title="Comunicação">💬 Comunicação</button>
+      <button class="nav-item module-toggle" type="button" onclick="nav('assinaturas',this)" title="Assinaturas">✍️ Assinaturas</button>
+      <button class="nav-item module-toggle" type="button" onclick="nav('operacional',this)" title="Operacional">🏭 Operacional</button>
+      <button class="nav-item module-toggle" type="button" onclick="nav('empresas',this)" title="Administração">⚙️ Administração</button>
     </div>
 
     <div class="header-right">
@@ -4642,19 +4636,6 @@ document.addEventListener('DOMContentLoaded',()=>{
             <button class="metric metric-btn gh" type="button" onclick="abrirControlePonto('auditoria-ponto')">
               <div class="l">Auditoria de ponto <span class="metric-go">Abrir</span></div>
             </button>
-          </div>
-
-          <div class="card-header" style="margin-top:18px"><span class="card-title">Atalhos rápidos</span></div>
-          <div class="hint" style="margin:6px 0 12px 0">Use essa aba como ponto de entrada para as configurações operacionais do controle de ponto.</div>
-          <div class="brow" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">
-            <button class="btn b-az b-sm" type="button" onclick="abrirControlePonto('gestao-facil')">Gestão Fácil</button>
-            <button class="btn b-ghv b-sm" type="button" onclick="abrirControlePonto('ponto')">Pontos do dia</button>
-            <button class="btn b-gh b-sm" type="button" onclick="abrirControlePonto('ciclo-assinatura')">Fechar ciclo e assinar ponto</button>
-            <button class="btn b-gh b-sm" type="button" onclick="abrirControlePonto('escalas')">Escalas</button>
-            <button class="btn b-ghv b-sm" type="button" onclick="abrirControlePonto('feriados')">Feriados</button>
-            <button class="btn b-vd b-sm" type="button" onclick="abrirControlePonto('painel-dia')">Gestão de pontos por funcionário</button>
-            <button class="btn b-ghv b-sm" type="button" onclick="abrirControlePonto('he-autorizacao')">Autorização de hora extra</button>
-            <button class="btn b-gh b-sm" type="button" onclick="abrirControlePonto('auditoria-ponto')">Auditoria de ponto</button>
           </div>
         </div>
       </div>

@@ -28,26 +28,25 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;ba
 .mobile-nav-btn{border:1.5px solid var(--borda);background:var(--branco);color:var(--preto);border-radius:999px;padding:8px 14px;font-size:12px;font-weight:700;font-family:'Manrope',sans-serif;white-space:nowrap;cursor:pointer;transition:all .15s;flex:0 0 auto}
 .mobile-nav-btn.on{background:var(--azul);border-color:var(--azul);color:#fff;box-shadow:0 6px 16px rgba(32,93,138,.18)}
 .mobile-nav-btn:active{transform:scale(.98)}
-.sidebar{width:100%;background:linear-gradient(90deg,#0a2037 0%,#0b2844 100%);flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px;position:fixed;top:0;left:0;right:0;height:52px;overflow:visible;border-right:none;border-bottom:1px solid rgba(126,194,255,.18);box-shadow:0 2px 16px rgba(0,0,0,.25);z-index:200;padding:0 10px}
+.sidebar{width:100%;background:linear-gradient(90deg,#0a2037 0%,#0b2844 100%);flex-shrink:0;display:flex;align-items:center;justify-content:flex-start;gap:10px;position:fixed;top:0;left:0;right:0;min-height:52px;height:auto;overflow:visible;border-right:none;border-bottom:1px solid rgba(126,194,255,.18);box-shadow:0 2px 16px rgba(0,0,0,.25);z-index:200;padding:0 10px}
 .sidebar-top{display:flex;align-items:center;justify-content:center;gap:8px;width:76px;min-width:76px;max-width:76px;padding:0 8px;border-bottom:none;border-right:1px solid rgba(126,194,255,.2);flex-shrink:0}
 .sidebar-brand{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 8px;min-width:56px;width:100%;flex-shrink:0}
 .sidebar-brand img{height:30px;width:auto;object-fit:contain;flex:0 0 auto;min-width:28px}
 .header-left{display:flex;align-items:center;gap:8px;flex-shrink:0}
-.header-center{flex:1;min-width:0;overflow:visible;display:flex;align-items:center;gap:12px}
-.header-right{flex-shrink:0;display:flex;align-items:center;gap:10px;position:relative;z-index:30}
+.header-center{overflow:visible;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px}
+.header-right{flex-shrink:0;margin-left:auto;display:flex;align-items:center;gap:10px;position:relative;z-index:30}
 .brand-label{font-family:'Space Grotesk',sans-serif;color:#fff;font-weight:700;letter-spacing:.2px;white-space:nowrap}
 .sidebar-collapse{display:none}
 .module-toggle{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;background:rgba(255,255,255,.06);border:1px solid transparent;border-radius:999px;color:rgba(255,255,255,.9);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.2px;white-space:nowrap;cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s;min-width:0}
 .module-toggle:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.22)}
 .module-toggle:active{background:rgba(255,255,255,.2)}
 .module-toggle--mais{padding:6px 10px}
-.module-mais{position:relative;display:inline-flex;align-items:center;z-index:10}
-.module-mais-menu{display:none;position:absolute;top:calc(100% + 6px);left:0;min-width:170px;background:linear-gradient(180deg,#0d2640,#0b2844);border:1px solid rgba(126,194,255,.2);border-radius:0 0 10px 10px;box-shadow:0 14px 36px rgba(0,0,0,.4);z-index:300;overflow:visible}
-.module-mais-menu a.module-mais-item{display:block;padding:8px 12px;color:rgba(255,255,255,.85);text-decoration:none;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background .2s}
-.module-mais-menu a.module-mais-item:hover{background:rgba(255,255,255,.1);color:#fff}
-.module-mais.open .module-mais-menu{display:block}
-.module-mais.open .module-toggle--mais{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.22)}
 .mod-icon{display:none}
+
+/* Garante que dropdowns/submenus do header (RH, Financeiro, etc.) nunca sejam recortados
+   e fiquem sempre acima do conteúdo, mesmo quando a barra de navegação quebrar de linha. */
+.sidebar,.header-center,.header-right{overflow:visible}
+.module-panel,.module-mais-menu,[role="menu"],.dropdown-menu{position:relative;z-index:600;overflow:visible}
 .module-panel{display:none;padding:8px;position:absolute;top:100%;left:0;min-width:210px;background:linear-gradient(180deg,#0d2640,#0b2844);border:1px solid rgba(126,194,255,.2);border-top:none;border-radius:0 0 12px 12px;box-shadow:0 14px 36px rgba(0,0,0,.4);z-index:300}
 .nav-module:hover .module-panel,.nav-module.open .module-panel{display:block}
 .subnav-lv3{margin-top:2px;padding-left:8px;border-left:1px dashed rgba(134,190,242,.3);margin-left:10px}
