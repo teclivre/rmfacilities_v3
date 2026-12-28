@@ -42787,22 +42787,30 @@ def api_dashboard():
                 }
             )
 
-    # Faturamento últimos 12 meses
-    fat_por_mes = {}
-    for _m in Medicao.query.filter(Medicao.status != "cancelada").all():
-        if _m.mes_ref:
-            fat_por_mes[_m.mes_ref] = fat_por_mes.get(_m.mes_ref, 0) + float(
-                _m.valor_bruto or 0
-            )
-    fat_mensal = []
+    # Faturamento últimos 12 meses — agrega no banco, nao carrega tudo na memoria
+    meses_ultimos_12 = []
     for _i in range(11, -1, -1):
         _yr = hoje.year
         _mo = hoje.month - _i
         while _mo <= 0:
             _mo += 12
             _yr -= 1
-        _k = f"{_yr}-{_mo:02d}"
-        fat_mensal.append({"mes": _k, "total": round(fat_por_mes.get(_k, 0), 2)})
+        meses_ultimos_12.append(f"{_yr}-{_mo:02d}")
+
+    fat_por_mes = dict(
+        db.session.query(
+            Medicao.mes_ref, db.func.sum(Medicao.valor_bruto)
+        ).filter(
+            Medicao.status != "cancelada",
+            Medicao.mes_ref.in_(meses_ultimos_12),
+        ).group_by(Medicao.mes_ref).all()
+    )
+
+    fat_mensal = []
+    for _k in meses_ultimos_12:
+        fat_mensal.append(
+            {"mes": _k, "total": round(float(fat_por_mes.get(_k, 0) or 0), 2)}
+        )
 
     # faturas vencidas
     venc_itens = []
