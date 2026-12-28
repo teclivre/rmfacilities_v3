@@ -10,7 +10,9 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;ba
 .topbar-brand img{height:34px;width:auto;object-fit:contain}
 .topbar-brand h1{font-family:'Space Grotesk',sans-serif;font-size:15px;font-weight:700;letter-spacing:.2px;opacity:.97}
 .topbar-right{display:flex;align-items:center;gap:10px}
-.topbar-user{display:flex;flex-direction:row;align-items:center;gap:6px;margin:0;font-size:11px;opacity:.8;text-align:right;line-height:1.3;color:rgba(255,255,255,.86);white-space:nowrap}
+.topbar-user{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;text-align:right;margin:0;font-size:11px;opacity:.85;color:rgba(255,255,255,.86)}
+.topbar-user .relogio-linha{font-size:12px;font-weight:700;opacity:.95;white-space:nowrap}
+.topbar-user .usuario-linha{font-size:11px;font-weight:600;opacity:0.85;white-space:nowrap}
 .btn-top{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:999px;padding:6px 13px;font-size:12px;font-weight:700;cursor:pointer;text-decoration:none;transition:all .25s ease;white-space:nowrap}
 .btn-top:hover{background:rgba(255,255,255,.24);transform:translateY(-1px)}
 .navbar-icon-wrap{position:relative;display:flex;align-items:center;justify-content:center}
@@ -32,17 +34,17 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;ba
 .sidebar-brand img{height:30px;width:auto;object-fit:contain;flex:0 0 auto;min-width:28px}
 .brand-label{font-family:'Space Grotesk',sans-serif;color:#fff;font-weight:700;letter-spacing:.2px;white-space:nowrap}
 .sidebar-collapse{display:none}
-.sidebar-main{flex:1;min-width:0;overflow:visible;padding:0 16px 0 0;display:flex;flex-direction:row;align-items:stretch;justify-content:flex-start;scrollbar-width:none}
+.sidebar-main{flex:1;min-width:0;overflow:hidden;padding:0 12px 0 0;margin-right:12px;display:flex;flex-direction:row;align-items:stretch;justify-content:flex-start;gap:4px;scrollbar-width:none}
 .sidebar-main::-webkit-scrollbar{display:none}
-.sidebar-bottom{display:flex;flex-direction:row;align-items:center;gap:8px;padding:0 10px;border-top:none;border-left:1px solid rgba(126,194,255,.2);flex-shrink:0;min-width:max-content;flex-wrap:nowrap}
+.sidebar-bottom{position:relative;z-index:20;display:flex;flex-direction:row;align-items:center;gap:8px;padding:0 10px;border-top:none;border-left:1px solid rgba(126,194,255,.2);flex-shrink:0;min-width:max-content;flex-wrap:nowrap}
 .sidebar-bottom>*{align-self:center}
 .nav-module{margin-bottom:0;border:none;border-radius:0;background:transparent;overflow:visible;position:relative;display:flex;align-items:stretch}
 .nav-module.active{border-color:transparent;box-shadow:none}
-.module-toggle{width:auto;height:100%;display:flex;align-items:center;gap:4px;padding:0 10px;background:transparent;color:rgba(255,255,255,.9);border:none;border-bottom:3px solid transparent;cursor:pointer;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.35px;white-space:nowrap;transition:background .2s,border-color .2s}
-.module-toggle:hover,.nav-module:hover .module-toggle,.nav-module.open .module-toggle{background:rgba(255,255,255,.1);border-bottom-color:var(--laranja)}
+.module-toggle{width:auto;height:100%;display:inline-flex;align-items:center;gap:4px;padding:6px 11px;background:rgba(255,255,255,.06);border:1px solid transparent;border-radius:999px;color:rgba(255,255,255,.9);cursor:pointer;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.2px;white-space:nowrap;transition:background .2s,border-color .2s,box-shadow .2s;min-width:0}
+.module-toggle .module-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.module-toggle .module-caret{font-size:10px;opacity:.7}
+.module-toggle:hover,.nav-module:hover .module-toggle,.nav-module.open .module-toggle{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.22);box-shadow:none}
 .mod-icon{display:none}
-.module-label{flex:1;text-align:left;white-space:nowrap}
-.module-caret{font-size:10px;opacity:.72;transition:transform .2s ease}
 .nav-module.open .module-caret{transform:rotate(180deg)}
 .module-panel{display:none;padding:8px;position:absolute;top:100%;left:0;min-width:210px;background:linear-gradient(180deg,#0d2640,#0b2844);border:1px solid rgba(126,194,255,.2);border-top:none;border-radius:0 0 12px 12px;box-shadow:0 14px 36px rgba(0,0,0,.4);z-index:300}
 .nav-module:hover .module-panel,.nav-module.open .module-panel{display:block}

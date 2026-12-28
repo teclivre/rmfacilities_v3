@@ -1370,8 +1370,8 @@ document.addEventListener('DOMContentLoaded',()=>{
         </div>
       </div>
       <div class="topbar-user">
-        <div style="font-weight:700">{{ nome }}</div>
-        <div id="relogio"></div>
+        <div id="relogio" class="relogio-linha"></div>
+        <div class="usuario-linha">{{ nome }}</div>
       </div>
       <a href="/logout" class="btn-top">Sair</a>
     </div>
@@ -6694,7 +6694,7 @@ function tick(){
   const n=new Date();
   const rel=document.getElementById('relogio');
   if(rel){
-    rel.innerHTML=n.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'})+'<br>'+n.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    rel.innerHTML=n.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'})+' '+n.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
   }
 }
 
