@@ -42422,10 +42422,19 @@ def api_dashboard_ponto_dia():
     inicio_dia = datetime.combine(hoje, __import__("datetime").time.min)
     fim_dia = datetime.combine(hoje, __import__("datetime").time.max)
 
-    # Funcionários ativos
+    # Paginação: limite padrão de 200, configurável via query param ?limit= e ?offset=
+    limit = min(max(int(request.args.get("limit") or 200), 1), 1000)
+    offset = max(int(request.args.get("offset") or 0), 0)
+
+    # Funcionários ativos — com limite para não carregar tudo na memória
     funcs_ativos = (
-        Funcionario.query.filter_by(status="Ativo").order_by(Funcionario.nome).all()
+        Funcionario.query.filter_by(status="Ativo")
+        .order_by(Funcionario.nome)
+        .limit(limit)
+        .offset(offset)
+        .all()
     )
+    total_ativos = Funcionario.query.filter_by(status="Ativo").count()
     emps_map = {e.id: e.nome for e in Empresa.query.all()}
 
     # Quem bateu ponto hoje e quantas marcações
@@ -42475,6 +42484,9 @@ def api_dashboard_ponto_dia():
         {
             "ok": True,
             "data": hoje.strftime("%d/%m/%Y"),
+            "total": total_ativos,
+            "limit": limit,
+            "offset": offset,
             "bateram": bateram,
             "nao_bateram": nao_bateram,
         }
@@ -42710,26 +42722,41 @@ def api_dashboard():
 
     funcs_ativos = {f.id: f for f in Funcionario.query.filter_by(status="Ativo").all()}
 
-    lancados_benef = set(
-        b.funcionario_id
-        for b in BeneficioMensal.query.filter_by(competencia=mes).all()
-        if b.funcionario_id
+    # Funcionários ativos sem benefício lançado neste mês.
+    # Query única com LEFT JOIN evita N+1 e não carrega todos os funcionários
+    # nem todos os benefícios na memória do Python.
+    funcs_sem_benef = (
+        db.session.query(
+            Funcionario.id, Funcionario.nome, Funcionario.matricula,
+            Funcionario.empresa_id,
+        )
+        .outerjoin(
+            BeneficioMensal,
+            db.and_(
+                BeneficioMensal.funcionario_id == Funcionario.id,
+                BeneficioMensal.competencia == mes,
+            ),
+        )
+        .filter(
+            Funcionario.status == "Ativo",
+            BeneficioMensal.id.is_(None),
+        )
+        .order_by(Funcionario.nome)
+        .all()
     )
-    alertas_benef_pend = []
-    for f in sorted(funcs_ativos.values(), key=lambda x: (x.nome or "").lower()):
-        if f.id not in lancados_benef:
-            alertas_benef_pend.append(
-                {
-                    "funcionario_id": f.id,
-                    "matricula": f.matricula or "",
-                    "funcionario_nome": f.nome or "",
-                    "empresa_nome": (
-                        emps_all.get(f.empresa_id).nome
-                        if emps_all.get(f.empresa_id)
-                        else "Sem empresa"
-                    ),
-                }
-            )
+    alertas_benef_pend = [
+        {
+            "funcionario_id": f.id,
+            "matricula": f.matricula or "",
+            "funcionario_nome": f.nome or "",
+            "empresa_nome": (
+                emps_all.get(f.empresa_id).nome
+                if emps_all.get(f.empresa_id)
+                else "Sem empresa"
+            ),
+        }
+        for f in funcs_sem_benef
+    ]
 
     alertas_aso = []
     for fid, meta in aso_por_func.items():
@@ -42844,12 +42871,16 @@ def api_dashboard():
     # alertas contratos vencendo (30 dias)
     alertas_contratos = []
     limite_cont = hoje + timedelta(days=30)
-    for _c in ativos:
-        _dtv = getattr(_c, "dt_contrato_vencimento", None) or ""
-        if not _dtv:
-            continue
+    # Só clientes com dt_contrato_vencimento preenchido — evita percorrer
+    # todos os clientes ativos em Python quando a maioria não tem data.
+    clientes_com_vencimento = [
+        c for c in ativos
+        if getattr(c, "dt_contrato_vencimento", None) or ""
+    ]
+    for _c in clientes_com_vencimento:
+        _dtv = (_c.dt_contrato_vencimento or "").strip()
         try:
-            _dv = datetime.strptime(_dtv.strip(), "%Y-%m-%d").date()
+            _dv = datetime.strptime(_dtv, "%Y-%m-%d").date()
         except Exception:
             continue
         if hoje <= _dv <= limite_cont:
