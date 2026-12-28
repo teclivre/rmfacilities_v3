@@ -6683,6 +6683,16 @@ function filtrarSSTFuncionarios(){
   if(atual && Array.from(el.options).some(o=>o.value===atual)) el.value=atual;
 }
 
+function escapeHtml(texto){
+  if(texto==null) return '';
+  return String(texto)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 async function loadDash(){
   _pontoDiaData = null; // invalidar cache ao recarregar dashboard
   const d=await api('/api/dashboard');
@@ -6746,25 +6756,25 @@ async function loadDash(){
     const contratos=d.alerta_contratos||{qtd:0,itens:[]};
     const fatHoje=d.alerta_faturamento_dia||{qtd:0,itens:[]};
     const calcItens=(calc.itens||[]).length
-      ? calc.itens.map(it=>`<div style="padding:6px 0;border-bottom:1px dashed var(--borda)"><div style="font-size:12px;font-weight:700">${it.titulo||'—'}</div><div style="font-size:11px;color:var(--text-muted)">${it.descricao||''}</div></div>`).join('')
+      ? calc.itens.map(it=>`<div style="padding:6px 0;border-bottom:1px dashed var(--borda)"><div style="font-size:12px;font-weight:700">${escapeHtml(it.titulo)||'—'}</div><div style="font-size:11px;color:var(--text-muted)">${escapeHtml(it.descricao)||''}</div></div>`).join('')
       : '';
     const benPendItens=(benPend.itens||[]).length
-      ? benPend.itens.map(it=>`<div style="padding:6px 0;border-bottom:1px dashed var(--borda)"><div style="font-size:12px;font-weight:700">${it.funcionario_nome||'—'} ${it.matricula?`<span style="opacity:.7">(${it.matricula})</span>`:''}</div><div style="font-size:11px;color:var(--text-muted)">${it.empresa_nome||'Sem empresa'}</div></div>`).join('')
+      ? benPend.itens.map(it=>`<div style="padding:6px 0;border-bottom:1px dashed var(--borda)"><div style="font-size:12px;font-weight:700">${escapeHtml(it.funcionario_nome)||'—'} ${it.matricula?`<span style="opacity:.7">(${escapeHtml(it.matricula)})</span>`:''}</div><div style="font-size:11px;color:var(--text-muted)">${escapeHtml(it.empresa_nome)||'Sem empresa'}</div></div>`).join('')
       : '';
     const asoInvalItens=(asoInval.itens||[]).length
-      ? asoInval.itens.map(it=>`<div style="padding:6px 0;border-bottom:1px dashed var(--borda)"><div style="font-size:12px;font-weight:700">${it.funcionario_nome||'—'} ${it.matricula?`<span style="opacity:.7">(${it.matricula})</span>`:''}</div><div style="font-size:11px;color:var(--text-muted)">${it.status||'Sem ASO válido'}${it.validade&&it.validade!=='—'?` · validade ${it.validade}`:''}${it.dias_vencido!==null&&it.dias_vencido!==undefined?` · vencido há ${it.dias_vencido} dia(s)`:''}</div></div>`).join('')
+      ? asoInval.itens.map(it=>`<div style="padding:6px 0;border-bottom:1px dashed var(--borda)"><div style="font-size:12px;font-weight:700">${escapeHtml(it.funcionario_nome)||'—'} ${it.matricula?`<span style="opacity:.7">(${escapeHtml(it.matricula)})</span>`:''}</div><div style="font-size:11px;color:var(--text-muted)">${escapeHtml(it.status)||'Sem ASO válido'}${it.validade&&it.validade!=='—'?` · validade ${escapeHtml(it.validade)}`:''}${it.dias_vencido!==null&&it.dias_vencido!==undefined?` · vencido há ${it.dias_vencido} dia(s)`:''}</div></div>`).join('')
       : '';
     const asoItens=(aso.itens||[]).length
-      ? aso.itens.map(it=>`<div style="padding:6px 0;border-bottom:1px dashed var(--borda)"><div style="font-size:12px;font-weight:700">${it.funcionario_nome||'—'} ${it.matricula?`<span style="opacity:.7">(${it.matricula})</span>`:''}</div><div style="font-size:11px;color:var(--text-muted)">Vence em ${it.validade||'—'} · faltam ${it.dias_restantes} dia(s)</div></div>`).join('')
+      ? aso.itens.map(it=>`<div style="padding:6px 0;border-bottom:1px dashed var(--borda)"><div style="font-size:12px;font-weight:700">${escapeHtml(it.funcionario_nome)||'—'} ${it.matricula?`<span style="opacity:.7">(${escapeHtml(it.matricula)})</span>`:''}</div><div style="font-size:11px;color:var(--text-muted)">Vence em ${escapeHtml(it.validade)||'—'} · faltam ${it.dias_restantes} dia(s)</div></div>`).join('')
       : '';
     const certItens=(certs.itens||[]).length
-      ? certs.itens.map(it=>`<div style="padding:6px 0;border-bottom:1px dashed var(--borda)"><div style="font-size:12px;font-weight:700">${it.nome||'—'} <span style="opacity:.7">(${it.origem||it.tipo||'certificado'})</span></div><div style="font-size:11px;color:var(--text-muted)">Vence em ${it.validade||'—'} · faltam ${it.dias_restantes} dia(s)</div></div>`).join('')
+      ? certs.itens.map(it=>`<div style="padding:6px 0;border-bottom:1px dashed var(--borda)"><div style="font-size:12px;font-weight:700">${escapeHtml(it.nome)||'—'} <span style="opacity:.7">(${escapeHtml(it.origem)||escapeHtml(it.tipo)||'certificado'})</span></div><div style="font-size:11px;color:var(--text-muted)">Vence em ${escapeHtml(it.validade)||'—'} · faltam ${it.dias_restantes} dia(s)</div></div>`).join('')
       : '';
     const contratosItens=(contratos.itens||[]).length
-      ? contratos.itens.map(it=>`<div style="padding:6px 0;border-bottom:1px dashed var(--borda)"><div style="font-size:12px;font-weight:700">${it.cliente_nome||'—'}</div><div style="font-size:11px;color:var(--text-muted)">${it.vencido?'Vencido em':'Vence em'} ${it.vencimento||'—'} · ${it.vencido?'vencido há '+Math.abs(it.dias)+' dia(s)':'faltam '+it.dias+' dia(s)'}</div></div>`).join('')
+      ? contratos.itens.map(it=>`<div style="padding:6px 0;border-bottom:1px dashed var(--borda)"><div style="font-size:12px;font-weight:700">${escapeHtml(it.cliente_nome)||'—'}</div><div style="font-size:11px;color:var(--text-muted)">${it.vencido?'Vencido em':'Vence em'} ${escapeHtml(it.vencimento)||'—'} · ${it.vencido?'vencido há '+Math.abs(it.dias)+' dia(s)':'faltam '+it.dias+' dia(s)'}</div></div>`).join('')
       : '';
     const fatHojeItens=(fatHoje.itens||[]).length
-      ? fatHoje.itens.map(it=>`<div style="padding:6px 0;border-bottom:1px dashed var(--borda)"><div style="font-size:12px;font-weight:700">${it.cliente_nome||'—'}</div><div style="font-size:11px;color:var(--text-muted)">Valor sugerido: ${brl(it.valor)} · ${it.status||'pendente'}</div></div>`).join('')
+      ? fatHoje.itens.map(it=>`<div style="padding:6px 0;border-bottom:1px dashed var(--borda)"><div style="font-size:12px;font-weight:700">${escapeHtml(it.cliente_nome)||'—'}</div><div style="font-size:11px;color:var(--text-muted)">Valor sugerido: ${brl(it.valor)} · ${escapeHtml(it.status)||'pendente'}</div></div>`).join('')
       : '';
     if((fatHoje.itens||[]).length || (aso.itens||[]).length || (calc.itens||[]).length || (benPend.itens||[]).length || (asoInval.itens||[]).length || (certs.itens||[]).length || (contratos.itens||[]).length){
       al.style.display='grid';
@@ -6807,7 +6817,7 @@ async function loadDash(){
   }
   const de=document.getElementById('dash-empresas');
   if(d.empresas && d.empresas.length){
-    de.innerHTML=d.empresas.map(e=>`<button type="button" class="card dash-company-btn" style="margin-bottom:0" onclick="abrirDashboardDestino('clientes',${e.id})"><div style="font-size:13px;font-weight:700;color:var(--azul);margin-bottom:8px">${e.nome}</div><div style="font-size:24px;font-weight:700;color:var(--laranja)">${e.cli}</div><div style="font-size:11px;color:var(--text-muted)">clientes ativos · tocar para abrir</div></button>`).join('');
+    de.innerHTML=d.empresas.map(e=>`<button type="button" class="card dash-company-btn" style="margin-bottom:0" onclick="abrirDashboardDestino('clientes',${e.id})"><div style="font-size:13px;font-weight:700;color:var(--azul);margin-bottom:8px">${escapeHtml(e.nome)}</div><div style="font-size:24px;font-weight:700;color:var(--laranja)">${escapeHtml(e.cli)}</div><div style="font-size:11px;color:var(--text-muted)">clientes ativos · tocar para abrir</div></button>`).join('');
   } else {
     de.innerHTML='';
   }
