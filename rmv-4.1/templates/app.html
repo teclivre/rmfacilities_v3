@@ -1443,6 +1443,14 @@ document.addEventListener('DOMContentLoaded',()=>{
           <div class="rm-dash-valor" id="d-correcoes-ponto">—</div>
           <div class="rm-dash-label">Correções de ponto</div>
         </div>
+        <div class="rm-dash-card rm-dash-card--bad" role="button" tabindex="0" onclick="nav('rh',document.querySelector('.nav-item[data-nav=\'rh\']'))" aria-label="Funcionários afastados" onkeypress="if(event.key==='Enter'||event.key===' ')nav('rh',document.querySelector('.nav-item[data-nav=\'rh\']'))">
+          <div class="rm-dash-head">
+            <svg class="rm-dash-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span class="rm-dash-tendencia rm-dash-tendencia--neutral">—</span>
+          </div>
+          <div class="rm-dash-valor" id="d-afastados">—</div>
+          <div class="rm-dash-label">Afastados</div>
+        </div>
         <div class="rm-dash-card rm-dash-card--info" role="button" tabindex="0" onclick="nav('rh',document.querySelector('.nav-item[data-nav=\'rh\']'))" aria-label="Cálculo de benefícios pendente" onkeypress="if(event.key==='Enter'||event.key===' ')nav('rh',document.querySelector('.nav-item[data-nav=\'rh\']'))">
           <div class="rm-dash-head">
             <svg class="rm-dash-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2L2 7l10 5 10-5-10-5Z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
@@ -6803,6 +6811,8 @@ async function loadDash(){
   }
   const elCalcBenef=document.getElementById('d-calc-benef');
   if(elCalcBenef) elCalcBenef.textContent=(d.alerta_calculo_beneficios?.qtd??0);
+  const elAfastados=document.getElementById('d-afastados');
+  if(elAfastados) elAfastados.textContent=d.funcionarios_afastados??'—';
   // Resumo colaboradores
   const rAtivos=document.getElementById('dash-resumo-ativos');
   if(rAtivos) rAtivos.textContent=d.funcionarios_ativos??'—';

@@ -42989,10 +42989,6 @@ def api_dashboard():
             "correcoes_ponto_pendentes": PontoCorrecaoSolicitacao.query.filter_by(
                 status="pendente"
             ).count(),
-            # he_pendentes: placeholder — módulo de HE ainda não implementado
-            "he_pendentes": 0,
-            # alerta_certificados: placeholder — módulo de certificados ainda não implementado
-            "alerta_certificados": {"qtd": 0, "itens": []},
             "total_cli": Cliente.query.count(),
             "proximo_num": prox_num(),
             # BUG-FIX: evitar N+1 queries — pré-calcular contagem com uma só query
