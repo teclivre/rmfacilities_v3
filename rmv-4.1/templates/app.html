@@ -6948,9 +6948,18 @@ function _destroyGrafico(ref){
 
 function renderGraficosDashboard(d){
   d = d || {};
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   Chart.defaults.color = getComputedStyle(document.documentElement).getPropertyValue('--rm-ink-muted') || '#6e7f8f';
   Chart.defaults.font.family = "'Manrope', sans-serif";
   Chart.defaults.font.size = 11;
+  // Cores de alto contraste em ambos os temas
+  const brand   = getComputedStyle(document.documentElement).getPropertyValue('--rm-brand')   || '#205d8a';
+  const brandCl = getComputedStyle(document.documentElement).getPropertyValue('--rm-brand-cl') || (isDark ? 'rgba(103,184,255,0.16)' : 'rgba(32,93,138,0.12)');
+  const warn    = getComputedStyle(document.documentElement).getPropertyValue('--rm-warn')    || '#f28e34';
+  const ok      = getComputedStyle(document.documentElement).getPropertyValue('--rm-ok')      || '#168357';
+  const bad     = getComputedStyle(document.documentElement).getPropertyValue('--rm-bad')     || '#bf2e2e';
+  const surface = getComputedStyle(document.documentElement).getPropertyValue('--rm-bg-card') || (isDark ? '#08111d' : '#f5f0f6');
+  const muted   = getComputedStyle(document.documentElement).getPropertyValue('--rm-ink-muted') || '#6e7f8f';
 
   // ── 1. Faturamento mensal (linha) ──
   const fat = (d.faturamento_mensal || []).slice();
@@ -6959,10 +6968,9 @@ function renderGraficosDashboard(d){
   _destroyGrafico(_grafFaturamento);
   const cf = document.getElementById('graf-faturamento-mensal');
   if(cf && fatLabels.length){
-    _grafFaturamento = new Chart(cf.getContext('2d'),{
-      type:'line',
-      data:{labels:fatLabels,datasets:[{label:'Faturamento (R$)',data:fatData,borderColor:'var(--rm-brand)',backgroundColor:'rgba(32,93,138,0.12)',fill:true,tension:0.4,pointRadius:3,pointHoverRadius:5}]},
-      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false}},scales:{x:{grid:{display:false}},y:{grid:{color:'rgba(0,0,0,0.06)'},ticks:{callback:v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}}}}});
+    const fatDataSet = {label:'Faturamento (R$)',data:fatData,borderColor:brand,backgroundColor:brandCl,borderWidth:3,fill:true,tension:0.4,pointRadius:4,pointHoverRadius:7,pointBackgroundColor:brand,pointBorderColor:surface};
+    const fatOptions = {responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,backgroundColor:'rgba(0,0,0,0.75)',titleColor:'#fff',bodyColor:'#fff'}},scales:{x:{grid:{display:false},ticks:{color:muted}},y:{grid:{color:'rgba(255,255,255,0.06)'},ticks:{callback:v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),color:muted}}}};
+    _grafFaturamento = new Chart(cf.getContext('2d'),{type:'line',data:{labels:fatLabels,datasets:[fatDataSet]},options:fatOptions});
   }
 
   // ── 2. Inadimplência (barra horizontal, top 8) ──
@@ -6973,10 +6981,9 @@ function renderGraficosDashboard(d){
   _destroyGrafico(_grafInadimplencia);
   const ci = document.getElementById('graf-inadimplencia');
   if(ci && inadLabels.length){
-    _grafInadimplencia = new Chart(ci.getContext('2d'),{
-      type:'bar',
-      data:{labels:inadLabels,datasets:[{label:'Valor atrasado (R$)',data:inadData,backgroundColor:'var(--rm-warn)',borderRadius:4}]},
-      options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{callback:v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0})}},y:{grid:{display:false}}}}});
+    const inadDataSet = {label:'Valor atrasado (R$)',data:inadData,backgroundColor:warn,borderColor:surface,borderWidth:2,borderRadius:4};
+    const inadOptions = {indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false,labels:{color:muted}}},scales:{x:{grid:{display:false},ticks:{callback:v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0}),color:muted}},y:{grid:{display:false},ticks:{color:muted}}}};
+    _grafInadimplencia = new Chart(ci.getContext('2d'),{type:'bar',data:{labels:inadLabels,datasets:[inadDataSet]},options:inadOptions});
   }
 
   // ── 3. Ponto do dia (rosca/donut) ──
@@ -6985,10 +6992,9 @@ function renderGraficosDashboard(d){
   _destroyGrafico(_grafPontoDia);
   const cp = document.getElementById('graf-ponto-dia');
   if(cp && (bateram+falta)>0){
-    _grafPontoDia = new Chart(cp.getContext('2d'),{
-      type:'doughnut',
-      data:{labels:['Bateram ponto','Sem registro'],datasets:[{data:[bateram,falta],backgroundColor:['var(--rm-ok)','var(--rm-bad)'],borderWidth:0,hoverOffset:24}]},
-      options:{responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{position:'bottom',labels:{padding:20}},tooltip:{callbacks:{label:ctx=>ctx.label+': '+ctx.parsed+' '+((ctx.parsed===1&&ctx.datasetIndex===0)?'funcionário(s)':'funcionário(s)')}}}}});
+    const pontoDataSet = {data:[bateram,falta],backgroundColor:[ok,bad],borderColor:[surface,surface],borderWidth:4,hoverOffset:24};
+    const pontoOptions = {responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{position:'bottom',labels:{padding:24,font:{weight:700},color:muted}},tooltip:{backgroundColor:'rgba(0,0,0,0.75)',titleColor:'#fff',bodyColor:'#fff',callbacks:{label:ctx=>ctx.label+': '+ctx.parsed+' funcionário(s)'}}}};
+    _grafPontoDia = new Chart(cp.getContext('2d'),{type:'doughnut',data:{labels:['Bateram ponto','Sem registro'],datasets:[pontoDataSet]},options:pontoOptions});
   }else if(cp){
     cp.getContext('2d').clearRect(0,0,cp.width,cp.height);
   }

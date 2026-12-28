@@ -32,7 +32,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;ba
 .sidebar-brand img{height:30px;width:auto;object-fit:contain;flex:0 0 auto;min-width:28px}
 .brand-label{font-family:'Space Grotesk',sans-serif;color:#fff;font-weight:700;letter-spacing:.2px;white-space:nowrap}
 .sidebar-collapse{display:none}
-.sidebar-main{flex:1;min-width:0;overflow:visible;padding:0;display:flex;flex-direction:row;align-items:stretch;justify-content:flex-start;scrollbar-width:none}
+.sidebar-main{flex:1;min-width:0;overflow:visible;padding:0 16px 0 0;display:flex;flex-direction:row;align-items:stretch;justify-content:flex-start;scrollbar-width:none}
 .sidebar-main::-webkit-scrollbar{display:none}
 .sidebar-bottom{display:flex;flex-direction:row;align-items:center;gap:8px;padding:0 10px;border-top:none;border-left:1px solid rgba(126,194,255,.2);flex-shrink:0;min-width:max-content;flex-wrap:nowrap}
 .sidebar-bottom>*{align-self:center}
