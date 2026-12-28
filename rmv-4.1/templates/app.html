@@ -1,1182 +1,3 @@
-<!-- ════ MODAIS UTILITÁRIOS ════════════════════════════════════════════ -->
-<!-- Modal Enviar Proposta Comercial -->
-<div id="modal-enviar-proposta" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:4000;align-items:center;justify-content:center;padding:16px">
-  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:520px;width:100%;padding:28px 24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
-      <span style="font-size:16px;font-weight:700">📨 Enviar Proposta</span>
-      <button class="btn b-sm" style="background:transparent;font-size:18px;padding:0 8px" onclick="pcFecharModalEnvio()">✕</button>
-    </div>
-    <div id="mep-numero" style="background:#f0f6ff;border:1px solid #c5d9f0;border-radius:6px;padding:8px 12px;font-size:13px;margin-bottom:16px;font-weight:600;color:#205d8a"></div>
-
-    <!-- Canal -->
-    <div class="f" style="margin-bottom:14px">
-      <label>Canal de envio</label>
-      <div style="display:flex;gap:10px;margin-top:6px;flex-wrap:wrap">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px">
-          <input type="radio" name="mep-canal" value="email" checked onchange="_mepToggleCanal(this.value)"> 📧 E-mail
-        </label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px">
-          <input type="radio" name="mep-canal" value="whatsapp" onchange="_mepToggleCanal(this.value)"> 💬 WhatsApp
-        </label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px">
-          <input type="radio" name="mep-canal" value="ambos" onchange="_mepToggleCanal(this.value)"> E-mail + WhatsApp
-        </label>
-      </div>
-    </div>
-
-    <!-- Campos Email -->
-    <div id="mep-campos-email">
-      <div class="f" style="margin-bottom:12px">
-        <label>Para (separe vários e-mails por vírgula)</label>
-        <input id="mep-email" type="text" class="inp" placeholder="contato@empresa.com.br, financeiro@empresa.com.br" style="width:100%">
-      </div>
-    </div>
-    <!-- Campos WhatsApp -->
-    <div id="mep-campos-whatsapp" style="display:none">
-      <div class="f" style="margin-bottom:12px">
-        <label>WhatsApp do destinatário (com DDD e código do país)</label>
-        <input id="mep-telefone" type="tel" class="inp" placeholder="5511912345678" style="width:100%">
-        <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Formato internacional: 55 + DDD + número. Ex: 5511912345678</div>
-      </div>
-    </div>
-
-    <!-- Mensagem personalizada -->
-    <div class="f" style="margin-bottom:18px">
-      <label>Mensagem personalizada (opcional)</label>
-      <textarea id="mep-mensagem" class="inp" rows="4" placeholder="Escreva uma mensagem personalizada para o cliente…" style="width:100%;resize:vertical"></textarea>
-    </div>
-
-    <div id="mep-feedback" style="display:none;margin-bottom:12px"></div>
-
-    <div style="display:flex;gap:10px;justify-content:flex-end">
-      <button class="btn b-gh b-sm" onclick="pcFecharModalEnvio()">Cancelar</button>
-      <button id="mep-btn-enviar" class="btn b-sm" style="background:#205d8a;color:#fff" onclick="pcEnviarProposta()">Enviar</button>
-    </div>
-  </div>
-</div>
-<div id="modal-fat-agendado" role="status" aria-live="polite" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:4000;align-items:center;justify-content:center;padding:16px">
-  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:440px;width:100%;padding:24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-      <strong>Faturamento agendado</strong>
-      <button type="button" class="btn b-ci b-sm" onclick="fatFecharAgendamento()" aria-label="Fechar aviso">×</button>
-    </div>
-    <div id="modal-fat-agendado-msg" style="font-size:14px;line-height:1.5;margin-top:12px"></div>
-  </div>
-</div>
-<div id="modal-rm-aviso" role="status" aria-live="polite" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:11000;align-items:center;justify-content:center;padding:16px">
-  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:440px;width:100%;padding:24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-      <strong>Aviso</strong>
-      <button type="button" class="btn b-ci b-sm" onclick="rmFecharAviso()" aria-label="Fechar aviso">×</button>
-    </div>
-    <div id="modal-rm-aviso-msg" style="font-size:14px;line-height:1.5;margin-top:12px;white-space:pre-wrap;max-height:60vh;overflow-y:auto"></div>
-  </div>
-</div>
-<!-- Modal Confirmação Genérica -->
-<div id="modal-rm-confirm" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:3000;align-items:center;justify-content:center;padding:16px">
-  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:420px;width:100%;padding:28px 24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
-    <div id="modal-rm-confirm-titulo" style="font-size:16px;font-weight:700;margin-bottom:10px"></div>
-    <div id="modal-rm-confirm-msg" style="font-size:14px;margin-bottom:24px;line-height:1.5;opacity:.85"></div>
-    <div style="display:flex;gap:10px;justify-content:flex-end">
-      <button id="modal-rm-confirm-cancel" class="btn b-gh b-sm">Cancelar</button>
-      <button id="modal-rm-confirm-ok" class="btn b-ci b-sm">Confirmar</button>
-    </div>
-  </div>
-</div>
-<!-- Modal Marcar como Paga -->
-<div id="modal-marcar-paga" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:3000;align-items:center;justify-content:center;padding:16px">
-  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:380px;width:100%;padding:28px 24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
-    <div id="modal-paga-titulo" style="font-size:16px;font-weight:700;margin-bottom:20px">Confirmar Pagamento</div>
-    <div style="margin-bottom:14px">
-      <label style="font-size:13px;font-weight:600;display:block;margin-bottom:5px">Data do pagamento</label>
-      <input type="date" id="modal-paga-dt" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px">
-    </div>
-    <div style="margin-bottom:24px">
-      <label style="font-size:13px;font-weight:600;display:block;margin-bottom:5px">Forma de pagamento</label>
-      <input type="text" id="modal-paga-forma" placeholder="PIX, Transferência, Boleto..." style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px">
-    </div>
-    <div style="display:flex;gap:10px;justify-content:flex-end">
-      <button id="modal-paga-cancel" class="btn b-gh b-sm">Cancelar</button>
-      <button id="modal-paga-ok" class="btn b-sm" style="background:var(--verde);color:#fff">✓ Confirmar pagamento</button>
-    </div>
-  </div>
-</div>
-<!-- Modal Enviar por E-mail -->
-<div id="modal-enviar-email-fat" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:3000;align-items:center;justify-content:center;padding:16px">
-  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:380px;width:100%;padding:28px 24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
-    <div style="font-size:16px;font-weight:700;margin-bottom:8px">Enviar Fatura por E-mail</div>
-    <div id="modal-email-fat-sub" style="font-size:13px;opacity:.6;margin-bottom:20px"></div>
-    <div style="margin-bottom:24px">
-      <label style="font-size:13px;font-weight:600;display:block;margin-bottom:5px">E-mail do destinatário</label>
-      <input type="email" id="modal-email-fat-input" placeholder="Deixe em branco para usar o e-mail do cliente" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px">
-    </div>
-    <div style="display:flex;gap:10px;justify-content:flex-end">
-      <button id="modal-email-fat-cancel" class="btn b-gh b-sm">Cancelar</button>
-      <button id="modal-email-fat-ok" class="btn b-az b-sm">✉ Enviar</button>
-    </div>
-  </div>
-</div>
-<!-- Modal Editar Despesa -->
-<div id="modal-editar-desp" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:3000;align-items:center;justify-content:center;padding:16px">
-  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:440px;width:100%;padding:28px 24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
-    <div style="font-size:16px;font-weight:700;margin-bottom:20px">Editar Despesa</div>
-    <div style="display:grid;gap:12px">
-      <div>
-        <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Descrição *</label>
-        <input type="text" id="desp-edit-descricao" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px">
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <div>
-          <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Valor *</label>
-          <input type="text" id="desp-edit-valor" placeholder="0.00" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px">
-        </div>
-        <div>
-          <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Data</label>
-          <input type="date" id="desp-edit-data" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px">
-        </div>
-      </div>
-      <div>
-        <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Categoria</label>
-        <input type="text" id="desp-edit-categoria" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px">
-      </div>
-      <div>
-        <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Observações</label>
-        <textarea id="desp-edit-obs" rows="2" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px;resize:vertical"></textarea>
-      </div>
-    </div>
-    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px">
-      <button id="desp-edit-cancel" class="btn b-gh b-sm">Cancelar</button>
-      <button id="desp-edit-ok" class="btn b-az b-sm">Salvar alterações</button>
-    </div>
-  </div>
-</div>
-<!-- Modal Vincular Conciliação -->
-<div id="modal-vincular-conc" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:3000;align-items:center;justify-content:center;padding:16px">
-  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:380px;width:100%;padding:28px 24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
-    <div id="modal-vinc-titulo" style="font-size:16px;font-weight:700;margin-bottom:8px">Vincular Fatura</div>
-    <div id="modal-vinc-subtitle" style="font-size:13px;opacity:.6;margin-bottom:18px"></div>
-    <div style="margin-bottom:24px">
-      <label style="font-size:13px;font-weight:600;display:block;margin-bottom:5px">Nº da Fatura</label>
-      <input type="text" id="modal-vinc-num" placeholder="Ex: FAT-2025-001" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px">
-    </div>
-    <div style="display:flex;gap:10px;justify-content:flex-end">
-      <button id="modal-vinc-cancel" class="btn b-gh b-sm">Cancelar</button>
-      <button id="modal-vinc-ok" class="btn b-az b-sm">Vincular</button>
-    </div>
-  </div>
-</div>
-<!-- ════ FIM MODAIS UTILITÁRIOS ═══════════════════════════════════════ -->
-<!-- Modal Ponto do Dia (centralizado, com backdrop) -->
-<div class="rm-modal-overlay" id="modal-ponto-dia" onclick="if(event.target===this)fecharModalPontoDia()">
-  <div class="rm-modal">
-    <div class="rm-modal-header">
-      <div>
-        <div class="rm-modal-title" id="modal-ponto-titulo">Ponto do dia</div>
-        <div class="rm-modal-subtitle" id="modal-ponto-subtitulo"></div>
-      </div>
-      <button type="button" class="rm-modal-close" onclick="fecharModalPontoDia()">&times;</button>
-    </div>
-    <div style="padding:4px 12px 8px;border-bottom:1px solid var(--rm-border)">
-      <input type="text" id="modal-ponto-busca" placeholder="Buscar por nome, posto ou empresa..." oninput="_pontoDiaFiltrar()" style="width:100%;margin:10px 0;box-sizing:border-box;background:var(--cinza-cl);color:var(--preto);border:1px solid var(--rm-border);border-radius:var(--r);padding:8px 10px;font-size:13px">
-    </div>
-    <div class="rm-modal-body" id="modal-ponto-body">Carregando...</div>
-  </div>
-</div>
-
-<!-- Modal Correções de Ponto (Solicitações do App) -->
-<div id="modal-correcoes-ponto" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1100;overflow-y:auto;padding:24px 16px">
-  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:720px;margin:40px auto;padding:0;position:relative;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--borda)">
-      <div>
-        <div style="font-size:16px;font-weight:700;color:var(--preto)">📋 Solicitações de Correção de Ponto</div>
-        <div style="font-size:12px;opacity:.55;color:var(--preto);margin-top:2px" id="modal-correcoes-subtitulo">Enviadas pelo app pelos funcionários</div>
-      </div>
-      <button type="button" onclick="document.getElementById('modal-correcoes-ponto').style.display='none'" style="background:none;border:none;font-size:22px;cursor:pointer;opacity:.5;color:var(--preto);line-height:1">&times;</button>
-    </div>
-    <div style="padding:12px 20px;border-bottom:1px solid var(--borda);display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      <select id="modal-correcoes-filtro" onchange="renderCorrecoesPonto()" style="font-size:13px;padding:4px 8px;border:1px solid var(--borda);border-radius:var(--r);background:var(--branco);color:var(--preto)">
-        <option value="pendente">Pendentes</option>
-        <option value="todas">Todas</option>
-      </select>
-      <button class="btn b-gh b-sm" onclick="carregarCorrecoesPonto()">🔄 Atualizar</button>
-      <span id="modal-correcoes-count" style="font-size:12px;opacity:.6"></span>
-    </div>
-    <div id="modal-correcoes-body" style="padding:12px 20px 24px;max-height:65vh;overflow-y:auto">Carregando...</div>
-    <div id="st-correcoes-ponto" class="st" style="margin:0 20px 16px"></div>
-  </div>
-</div>
-<div id="modal-fat-detalhe" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;overflow-y:auto;padding:24px 16px">
-  <div style="background:var(--branco);color:var(--preto);border-radius:10px;max-width:600px;margin:40px auto;padding:24px;position:relative">
-    <span class="close" style="color:var(--text-muted)" onclick="fecharModalFatDetalhe()">&times;</span>
-    <div id="fat-detalhe-body">Carregando...</div>
-  </div>
-</div>
-<script nonce="{{ g.csp_nonce }}">
-// ── Funções utilitárias de modal (substitutos de prompt/confirm) ──────────────
-let _rmAvisoTimer=null,_rmAvisoAtual='',_rmAvisosPendentes=[];
-function rmMostrarAviso(mensagem){
-  const texto=String(mensagem||'').trim();
-  if(!texto||texto===_rmAvisoAtual||_rmAvisosPendentes.includes(texto))return;
-  _rmAvisosPendentes.push(texto);
-  if(!_rmAvisoAtual)rmProximoAviso();
-}
-function rmProximoAviso(){
-  _rmAvisoAtual=_rmAvisosPendentes.shift()||'';
-  const modal=document.getElementById('modal-rm-aviso');
-  if(!_rmAvisoAtual){modal.style.display='none';return;}
-  document.getElementById('modal-rm-aviso-msg').textContent=_rmAvisoAtual;
-  modal.style.display='flex';
-  _rmAvisoTimer=setTimeout(rmFecharAviso,5000);
-}
-function rmFecharAviso(){
-  clearTimeout(_rmAvisoTimer);
-  _rmAvisoTimer=null;
-  _rmAvisoAtual='';
-  rmProximoAviso();
-}
-document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&document.getElementById('modal-rm-aviso').style.display==='flex'){
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    rmFecharAviso();
-  }
-});
-function _rmConfirm(titulo, msg, {okLabel='Confirmar', okStyle='background:var(--verm);color:#fff'}={}) {
-  return new Promise(resolve => {
-    const modal = document.getElementById('modal-rm-confirm');
-    document.getElementById('modal-rm-confirm-titulo').textContent = titulo;
-    document.getElementById('modal-rm-confirm-msg').textContent = msg;
-    const okBtn = document.getElementById('modal-rm-confirm-ok');
-    okBtn.textContent = okLabel;
-    okBtn.style.cssText = okStyle;
-    modal.style.display = 'flex';
-    function onOk()  { modal.style.display='none'; resolve(true);  }
-    function onCan() { modal.style.display='none'; resolve(false); }
-    okBtn.addEventListener('click', onOk, {once:true});
-    document.getElementById('modal-rm-confirm-cancel').addEventListener('click', onCan, {once:true});
-  });
-}
-function _rmMarcarPaga(numero) {
-  return new Promise((resolve, reject) => {
-    const modal = document.getElementById('modal-marcar-paga');
-    document.getElementById('modal-paga-titulo').textContent = 'Confirmar pagamento — ' + numero;
-    document.getElementById('modal-paga-dt').value = new Date().toISOString().split('T')[0];
-    document.getElementById('modal-paga-forma').value = 'PIX';
-    modal.style.display = 'flex';
-    function onOk() {
-      const dt = document.getElementById('modal-paga-dt').value;
-      const forma = document.getElementById('modal-paga-forma').value || '';
-      if (!dt) return;
-      modal.style.display = 'none';
-      resolve({dt, forma});
-    }
-    function onCan() { modal.style.display='none'; reject(); }
-    document.getElementById('modal-paga-ok').addEventListener('click', onOk, {once:true});
-    document.getElementById('modal-paga-cancel').addEventListener('click', onCan, {once:true});
-  });
-}
-function _rmEnviarEmail(numero) {
-  return new Promise((resolve, reject) => {
-    const modal = document.getElementById('modal-enviar-email-fat');
-    document.getElementById('modal-email-fat-sub').textContent = 'Fatura ' + numero;
-    document.getElementById('modal-email-fat-input').value = '';
-    modal.style.display = 'flex';
-    setTimeout(()=>document.getElementById('modal-email-fat-input').focus(), 80);
-    function onOk()  { modal.style.display='none'; resolve(document.getElementById('modal-email-fat-input').value.trim()); }
-    function onCan() { modal.style.display='none'; reject(); }
-    document.getElementById('modal-email-fat-ok').addEventListener('click', onOk, {once:true});
-    document.getElementById('modal-email-fat-cancel').addEventListener('click', onCan, {once:true});
-  });
-}
-function _rmEditarDespesa(d) {
-  return new Promise((resolve, reject) => {
-    const modal = document.getElementById('modal-editar-desp');
-    document.getElementById('desp-edit-descricao').value = d.descricao||'';
-    document.getElementById('desp-edit-valor').value = d.valor??'';
-    document.getElementById('desp-edit-data').value = d.data||'';
-    document.getElementById('desp-edit-categoria').value = d.categoria||'Outras';
-    document.getElementById('desp-edit-obs').value = d.observacoes||'';
-    modal.style.display = 'flex';
-    setTimeout(()=>document.getElementById('desp-edit-descricao').focus(), 80);
-    function onOk() {
-      const descricao = document.getElementById('desp-edit-descricao').value.trim();
-      if (!descricao) { alert('Descrição é obrigatória.'); return; }
-      const valorTxt = document.getElementById('desp-edit-valor').value.trim();
-      const valor = parseFloat(valorTxt.replace(',','.'));
-      if (!isFinite(valor) || valor < 0) { alert('Valor inválido.'); return; }
-      const categoria = document.getElementById('desp-edit-categoria').value.trim()||'Outras';
-      const data = document.getElementById('desp-edit-data').value.trim();
-      const observacoes = document.getElementById('desp-edit-obs').value.trim();
-      modal.style.display = 'none';
-      resolve({descricao, valor, categoria, data, observacoes});
-    }
-    function onCan() { modal.style.display='none'; reject(); }
-    document.getElementById('desp-edit-ok').addEventListener('click', onOk, {once:true});
-    document.getElementById('desp-edit-cancel').addEventListener('click', onCan, {once:true});
-  });
-}
-function _rmVincularConc(valor) {
-  return new Promise((resolve, reject) => {
-    const modal = document.getElementById('modal-vincular-conc');
-    document.getElementById('modal-vinc-titulo').textContent = 'Vincular Fatura';
-    document.getElementById('modal-vinc-subtitle').textContent = 'Transação de ' + (typeof brl==='function'?brl(valor):valor);
-    document.getElementById('modal-vinc-num').value = '';
-    modal.style.display = 'flex';
-    setTimeout(()=>document.getElementById('modal-vinc-num').focus(), 80);
-    function onOk()  { const v=document.getElementById('modal-vinc-num').value.trim(); if(!v)return; modal.style.display='none'; resolve(v); }
-    function onCan() { modal.style.display='none'; reject(); }
-    document.getElementById('modal-vinc-ok').addEventListener('click', onOk, {once:true});
-    document.getElementById('modal-vinc-cancel').addEventListener('click', onCan, {once:true});
-  });
-}
-// ─────────────────────────────────────────────────────────────────────────────
-const FAT_STATE={page:1,per_page:20,order_by:'dt_emissao',order_dir:'desc'};
-
-function _fatQueryString(includePage=true){
-  const mes=document.getElementById('fat-filtro-mes')?.value||'';
-  const cliente=(document.getElementById('fat-filtro-cliente')?.value||'').trim();
-  const status=document.getElementById('fat-filtro-status')?.value||'';
-  const p=new URLSearchParams();
-  if(mes) p.set('mes_ref',mes);
-  if(cliente) p.set('cliente',cliente);
-  if(status) p.set('status',status);
-  p.set('order_by',FAT_STATE.order_by);
-  p.set('order_dir',FAT_STATE.order_dir);
-  if(includePage){
-    p.set('page',String(FAT_STATE.page));
-    p.set('per_page',String(FAT_STATE.per_page));
-  }
-  return p.toString();
-}
-
-function abrirModalFatDetalhe(id){
-  const modal=document.getElementById('modal-fat-detalhe');
-  const body=document.getElementById('fat-detalhe-body');
-  modal.style.display='block';
-  body.innerHTML='Carregando...';
-  api('/api/medicoes/'+id).then(m=>{
-    let html=`<div style='font-size:18px;font-weight:700;margin-bottom:8px'>Fatura Nº ${m.numero||''}</div>`;
-    html+=`<div><b>Cliente:</b> ${m.cliente_nome||''} (${fmtDoc(m.cliente_cnpj)||''})</div>`;
-    const _empNome=(m.empresa_nome&&!m.empresa_nome.toLowerCase().startsWith('selecione'))?m.empresa_nome:'';
-    html+=`<div><b>Empresa:</b> ${_empNome||'—'}</div>`;
-    html+=`<div><b>Mês Ref.:</b> ${m.mes_ref||''}</div>`;
-    html+=`<div><b>Emissão:</b> ${m.dt_emissao||''} <b>Vencimento:</b> ${m.dt_vencimento||''}</div>`;
-    html+=`<div><b>Valor:</b> <span style='color:var(--verde);font-weight:700'>${brl(m.valor_bruto)}</span></div>`;
-    html+=`<div><b>Status:</b> <span class='pill'>${m.status||''}</span></div>`;
-    if(m.dt_pagamento){html+=`<div><b>Pago em:</b> ${m.dt_pagamento} ${m.forma_pagamento?'('+m.forma_pagamento+')':''}</div>`;}
-    if(m.svcs&&m.svcs.length){
-      html+='<div style="margin-top:10px"><b>Serviços:</b><ul style="margin:0 0 0 18px">'+m.svcs.map(s=>`<li>${(s&&s.desc)||''} ${(s&&s.vtot)?'— '+brl(s.vtot):''}</li>`).join('')+'</ul></div>';
-    }
-    if(m.observacoes){html+=`<div style='margin-top:10px'><b>Observações:</b> ${m.observacoes}</div>`;}
-    html+=`<div style='margin-top:14px;display:flex;flex-wrap:wrap;gap:6px'>
-      <button class='btn b-az b-sm' onclick='editarFatura(${m.id})'>Editar</button>
-      <button class='btn b-sm' style='background:var(--verde);color:#fff' onclick='marcarComoPaga(${m.id},"${(m.numero||'').replace(/"/g,"&quot;")}")' ${(m.status==='paga'||m.status==='cancelada')?'disabled':''}>✓ Marcar como paga</button>
-      <button class='btn b-gh b-sm' onclick='enviarFaturaPorEmail(${m.id},"${(m.numero||'').replace(/"/g,"&quot;")}")'>✉ Enviar por e-mail</button>
-      <button class='btn b-sm' style='background:var(--laranja);color:#fff' onclick='verEncargos(${m.id},"${(m.numero||'').replace(/"/g,"&quot;")}")' ${(m.status==='paga'||m.status==='cancelada')?'disabled':''}>⚡ Encargos/Multa</button>
-      <button class='btn b-ci b-sm' onclick='cancelarFatura(${m.id},"${(m.numero||'').replace(/"/g,"&quot;")}")' ${m.status==='cancelada'?'disabled':''}>Cancelar Fatura</button>
-    </div>`;
-    body.innerHTML=html;
-  });
-}
-function fecharModalFatDetalhe(){document.getElementById('modal-fat-detalhe').style.display='none';}
-function editarFatura(id){fecharModalFatDetalhe();abrirMedicao(id);}
-async function cancelarFatura(id,numero){
-  const ok = await _rmConfirm('Cancelar Fatura', 'Cancelar a fatura '+numero+'? Ela ficará marcada como cancelada.', {okLabel:'Cancelar Fatura'});
-  if(!ok)return;
-  const r=await api('/api/medicoes/'+id+'/status','PUT',{status:'cancelada'});
-  if(r&&r.erro){alert(r.erro);return;}
-  fecharModalFatDetalhe();
-  carregarFaturamento();
-}
-async function marcarComoPaga(id,numero){
-  let dt, forma;
-  try { const r = await _rmMarcarPaga(numero); dt=r.dt; forma=r.forma; } catch(e){ return; }
-  const r=await api('/api/medicoes/'+id+'/status','PUT',{status:'paga',dt_pagamento:dt,forma_pagamento:forma});
-  if(r&&r.erro){alert(r.erro);return;}
-  fecharModalFatDetalhe();
-  renderHist();
-  if(typeof carregarFaturamento==='function') carregarFaturamento();
-  loadDash();
-  toast('Fatura '+numero+' marcada como paga!','ok');
-}
-async function enviarFaturaPorEmail(id,numero){
-  let email;
-  try { email = await _rmEnviarEmail(numero); } catch(e){ return; }
-  const body2=email?{email}:{};
-  const r=await api('/api/medicoes/'+id+'/enviar-email','POST',body2);
-  if(r&&r.erro){alert('Erro: '+r.erro);return;}
-  toast('Fatura '+numero+' enviada para '+(r.enviado_para||'o cliente')+'!','ok');
-}
-document.getElementById('modal-fat-detalhe').addEventListener('click',function(e){if(e.target===this)fecharModalFatDetalhe();});
-
-// ============================================================
-// ENCARGOS / JUROS / MULTA
-// ============================================================
-async function verEncargos(id,numero){
-  const r=await api('/api/medicoes/'+id+'/calcular-encargos','POST',{});
-  if(!r||r.erro){alert(r&&r.erro?r.erro:'Erro ao calcular encargos');return;}
-  const msg=`Fatura ${numero} — ${r.dias_atraso} dia(s) de atraso\n`+
-    `Multa: ${brl(r.valor_multa)}\nJuros: ${brl(r.valor_juros)}\n`+
-    `Total encargos: ${brl(r.total_encargos)}\nTotal com encargos: ${brl(r.total_com_encargos)}\n\n`+
-    `Deseja aplicar os encargos à fatura?`;
-  if(!confirm(msg))return;
-  const r2=await api('/api/medicoes/'+id+'/calcular-encargos','POST',{aplicar:true});
-  if(r2&&r2.ok!==false) toast('Encargos aplicados!','ok');
-  else if(r2&&r2.erro) alert(r2.erro);
-}
-
-// ============================================================
-// CONCILIAÇÃO BANCÁRIA OFX
-// ============================================================
-let _concPage=1,_concLoteId='';
-async function concInicializar(){
-  const sel=document.getElementById('conc-empresa');
-  if(sel&&!sel.options.length){
-    const emps=await api('/api/empresas');
-    sel.innerHTML='';
-    const lista=Array.isArray(emps)?emps:[];
-    if(!lista.length){
-      const o=document.createElement('option');
-      o.value='';
-      o.textContent=(emps&&emps.erro)?('Sem acesso: '+emps.erro):'Nenhuma empresa ativa encontrada';
-      sel.appendChild(o);
-    }else{
-      lista.forEach(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=e.nome;sel.appendChild(o);});
-    }
-  }
-  const lotes=await api('/api/conciliacao/lotes');
-  const sl=document.getElementById('conc-filtro-lote');
-  if(sl){
-    while(sl.options.length>1)sl.remove(1);
-    (lotes||[]).forEach(l=>{const o=document.createElement('option');o.value=l.id;o.textContent=l.arquivo_nome+' ('+l.importado_fmt+')';sl.appendChild(o);});
-  }
-  concCarregar();
-}
-async function concImportar(){
-  const f=document.getElementById('conc-arquivo');
-  if(!f||!f.files.length){alert('Selecione um arquivo OFX');return;}
-  const empId=document.getElementById('conc-empresa').value||'';
-  const fd=new FormData();
-  fd.append('arquivo',f.files[0]);
-  fd.append('empresa_id',empId);
-  const resp=await fetch('/api/conciliacao/importar',{method:'POST',body:fd});
-  const r=await resp.json();
-  if(r.erro){alert('Erro: '+r.erro);return;}
-  toast('Importado! '+r.total+' transações.','ok');
-  f.value='';
-  concInicializar();
-}
-async function concCarregar(page){
-  page=page||1; _concPage=page;
-  const lote=document.getElementById('conc-filtro-lote')?.value||'';
-  const status=document.getElementById('conc-filtro-status')?.value||'';
-  const qs=new URLSearchParams({page:page,per_page:50});
-  if(lote)qs.set('lote_id',lote);
-  if(status)qs.set('status',status);
-  const r=await api('/api/conciliacao/transacoes?'+qs);
-  const tb=document.getElementById('tb-conciliacao');
-  if(!tb)return;
-  if(!r||!r.items||!r.items.length){tb.innerHTML='<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--text-muted)">Nenhuma transação.</td></tr>';concRenderPag(0,1,50);return;}
-  tb.innerHTML=r.items.map(t=>{
-    const pago=t.medicao_id?`<span style='color:var(--verde)'>✓ ${t.medicao_numero} — ${t.medicao_cliente}</span>`:'<span style="color:var(--text-muted)">—</span>';
-    const btnConc=t.medicao_id?
-      `<button class='btn b-sm' style='background:var(--verm);color:#fff;padding:2px 7px' onclick='concDesvincular(${t.id})'>Desvincular</button>`:
-      `<button class='btn b-az b-sm' style='padding:2px 7px' onclick='concVincular(${t.id},${t.valor})'>Vincular</button>`;
-    return `<tr>
-      <td>${t.data_mov||''}</td>
-      <td style='max-width:200px;overflow:hidden;text-overflow:ellipsis'>${t.historico||''}</td>
-      <td>${t.num_doc||''}</td>
-      <td><span class='pill ${t.tipo==='C'?'p-vd':'p-vm'}'>${t.tipo==='C'?'Crédito':'Débito'}</span></td>
-      <td style='font-weight:700'>${brl(t.valor)}</td>
-      <td>${pago}</td>
-      <td>${btnConc}</td>
-    </tr>`;
-  }).join('');
-  concRenderPag(r.total,r.page,r.per_page);
-}
-function concRenderPag(total,page,per){
-  const el=document.getElementById('conc-pag'); if(!el)return;
-  const pages=Math.ceil(total/per)||1;
-  el.innerHTML='';
-  for(let i=1;i<=pages;i++){
-    const b=document.createElement('button');
-    b.className='btn b-gh b-sm';
-    if(i===page)b.style.background='var(--azul)';
-    b.textContent=String(i);
-    b.onclick=()=>concCarregar(i);
-    el.appendChild(b);
-  }
-}
-async function concAuto(){
-  const lote=document.getElementById('conc-filtro-lote')?.value||'';
-  const body=lote?{lote_id:parseInt(lote)}:{};
-  const r=await api('/api/conciliacao/auto','POST',body);
-  if(r&&r.ok)toast(`Auto-conciliadas: ${r.conciliadas} de ${r.pendentes_total}`,'ok');
-  concCarregar(_concPage);
-}
-async function concVincular(txId,valor){
-  let num;
-  try { num = await _rmVincularConc(valor); } catch(e){ return; }
-  const lista=await api('/api/medicoes?per_page=0');
-  const m=(lista||[]).find(x=>x.numero&&x.numero.trim()===num.trim());
-  if(!m){alert('Fatura não encontrada com número: '+num);return;}
-  const r=await api('/api/conciliacao/'+txId+'/conciliar','POST',{medicao_id:m.id});
-  if(r&&r.ok)toast('Vinculado!','ok');
-  concCarregar(_concPage);
-}
-async function concDesvincular(txId){
-  const ok = await _rmConfirm('Remover Vínculo', 'Remover vínculo desta transação?', {okLabel:'Remover'});
-  if(!ok)return;
-  const r=await api('/api/conciliacao/'+txId+'/conciliar','POST',{medicao_id:null});
-  if(r&&r.ok)toast('Desvinculado.','ok');
-  concCarregar(_concPage);
-}
-
-// ============================================================
-// RÉGUA DE COBRANÇA
-// ============================================================
-let _fatEnvioSugestoesTimer=null;
-let _fatEnvioEmpresas=[],_fatEnvioEmpresasCarregadas=false;
-function fatEnvioEsc(v){return String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));}
-async function fatEnvioBuscarCliente(){
-  clearTimeout(_fatEnvioSugestoesTimer);
-  const q=(document.getElementById('fat-envio-busca')?.value||'').trim(), box=document.getElementById('fat-envio-sugestoes');
-  if(q.length<3){box.innerHTML='';return;}
-  _fatEnvioSugestoesTimer=setTimeout(async()=>{const lista=await api('/api/clientes?q='+encodeURIComponent(q));box.innerHTML=(lista||[]).slice(0,5).map(c=>`<button type="button" class="btn b-gh b-sm" style="margin:3px 3px 0 0" onclick="fatEnvioSelecionarCliente(${c.id})">${fatEnvioEsc(c.nome)} · ${fatEnvioEsc(c.cnpj||'')}</button>`).join('');},250);
-}
-async function fatEnvioSelecionarCliente(id){
-  const lista=await api('/api/clientes?q='+encodeURIComponent(id)), c=(lista||[]).find(x=>Number(x.id)===Number(id));
-  if(!c)return;
-  document.getElementById('fat-envio-busca').value=c.cnpj||c.nome||'';
-  document.getElementById('fat-envio-sugestoes').innerHTML=`Cliente selecionado: <b>${fatEnvioEsc(c.nome)}</b>`;
-}
-function fatEnvioStatus(text,ok=false){const el=document.getElementById('fat-envio-status');if(el){el.textContent=ok?text:'';el.className='st'+(ok&&text?' ok':'');}if(text&&!ok)rmMostrarAviso(text);}
-let _fatAgendamentoTimer=null;
-function fatFecharAgendamento(){
-  clearTimeout(_fatAgendamentoTimer);
-  _fatAgendamentoTimer=null;
-  document.getElementById('modal-fat-agendado').style.display='none';
-}
-function fatMostrarAgendamento(mensagem){
-  for(const id of ['fat-envio-status','fat-detalhe-status','fat-detalhe-status-acoes']){
-    const el=document.getElementById(id);
-    if(el){el.textContent='';el.className='st';}
-  }
-  document.getElementById('modal-fat-agendado-msg').textContent=mensagem||'O faturamento foi agendado para envio automático.';
-  document.getElementById('modal-fat-agendado').style.display='flex';
-  clearTimeout(_fatAgendamentoTimer);
-  _fatAgendamentoTimer=setTimeout(fatFecharAgendamento,5000);
-}
-async function fatEnvioCarregarEmpresas(){
-  if(_fatEnvioEmpresasCarregadas)return;
-  const lista=await api('/api/empresas');
-  const erro=document.getElementById('fat-avulso-empresa-erro');
-  if(!Array.isArray(lista)){const msg=lista?.erro||'Não foi possível carregar as empresas.';if(erro&&erro.textContent!==msg){erro.textContent=msg;rmMostrarAviso(msg);}return;}
-  if(erro){erro.textContent='';erro.className='st';}
-  _fatEnvioEmpresas=lista;_fatEnvioEmpresasCarregadas=true;
-  const sel=document.getElementById('fat-avulso-empresa');
-  if(sel){const valor=sel.value;sel.innerHTML='<option value="">Selecione a empresa emissora</option>'+_fatEnvioEmpresas.map(e=>`<option value="${e.id}">${fatEnvioEsc(e.nome)}</option>`).join('');sel.value=valor;}
-}
-async function fatGerarRemessaCnab400(){
-  const btn=document.getElementById('fat-cnab-gerar');
-  if(btn.disabled)return;
-  btn.disabled=true;
-  try{
-    const competencia=document.getElementById('fat-envio-comp')?.value||'';
-    const resp=await fetch('/api/cobranca/cnab400/remessa?competencia='+encodeURIComponent(competencia),{credentials:'same-origin'});
-    if(!resp.ok){const tipo=resp.headers.get('content-type')||'';const erro=tipo.includes('application/json')?(await resp.json()).erro:'';fatEnvioStatus(erro||`Não foi possível gerar a remessa (HTTP ${resp.status}).`);return;}
-    const arquivo=await resp.blob(), url=URL.createObjectURL(arquivo), link=document.createElement('a');
-    const nome=resp.headers.get('content-disposition')?.match(/filename="?([^";]+)"?/i)?.[1];
-    link.href=url;link.download=nome||'remessa.REM';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-    const avisos=Number(resp.headers.get('X-CNAB400-Avisos')||0);
-    fatEnvioStatus(avisos?`Remessa gerada. ${avisos} faturamento(s) foram ignorados por dados inválidos.`:'Remessa gerada.',!avisos);
-  }catch(e){fatEnvioStatus('Não foi possível gerar a remessa. Verifique a conexão e tente novamente.');}
-  finally{btn.disabled=false;}
-}
-function fatAbrirConfigCnab400(){
-  nav('config',document.querySelector('.nav-item[onclick*="\'config\'"]'));
-  const pg=document.getElementById('pg-config');
-  if(!pg?.classList.contains('on'))return;
-  const itens=Array.from(pg.querySelectorAll(':scope > [data-subaba-item="1"]'));
-  const indice=itens.indexOf(document.getElementById('cfg-cnab-card'));
-  if(indice>=0)setSubAba('pg-config',indice);
-  else document.getElementById('cfg-cnab-card')?.scrollIntoView();
-}
-let _fatEnvioCarregando=null,_fatEnvioPendente=false,_fatEnvioTimer=null;
-let _fatKanbanArrastando=false,_fatKanbanUltimosItens=null,_fatEnvioAvisosReset=null;
-function fatEnvioVisivel(){
-  const pg=document.getElementById('pg-cobrancas'),card=document.getElementById('fat-kanban')?.closest('.card');
-  return document.visibilityState==='visible' && !!pg?.classList.contains('on') && !!card && card.style.display!=='none';
-}
-function fatEnvioAgendar(){
-  if(!fatEnvioVisivel())return;
-  clearTimeout(_fatEnvioTimer);
-  _fatEnvioTimer=setTimeout(()=>{if(fatEnvioVisivel())fatEnvioCarregar();},250);
-}
-function fatEnvioCarregar(){
-  _fatEnvioPendente=true;
-  if(_fatEnvioCarregando)return _fatEnvioCarregando;
-  if(_fatKanbanArrastando)return Promise.resolve();
-  _fatEnvioCarregando=(async()=>{
-    do{
-      _fatEnvioPendente=false;
-      await fatEnvioCarregarUmaVez();
-    }while(_fatEnvioPendente&&!_fatKanbanArrastando);
-  })().finally(()=>{_fatEnvioCarregando=null;});
-  return _fatEnvioCarregando;
-}
-async function fatEnvioCarregarUmaVez(){
-  await fatEnvioCarregarEmpresas();
-  const comp=document.getElementById('fat-envio-comp');if(comp&&!comp.value)comp.value=new Date().toISOString().slice(0,7);
-  const p=new URLSearchParams({competencia:comp?.value||'',status:document.getElementById('fat-envio-filtro')?.value||'',dia_ini:document.getElementById('fat-envio-dia-ini')?.value||'',dia_fim:document.getElementById('fat-envio-dia-fim')?.value||''}), r=await api('/api/cobranca/faturamento?'+p.toString());
-  if(_fatEnvioPendente)return;
-  if(_fatKanbanArrastando){_fatEnvioPendente=true;return;}
-  const st=document.getElementById('fat-envio-atualizacao-status');
-  if(r?.erro||!Array.isArray(r?.itens)){const msg='Não foi possível atualizar o faturamento: '+(r?.erro||'resposta inesperada do servidor.');if(st&&st.textContent!==msg){st.textContent=msg;rmMostrarAviso(msg);}return;}
-  if(st){st.textContent='';st.className='st';}
-  if(!document.getElementById('fat-kanban'))return;
-  const avisos=(r.avisos_reset||[]).join('\n');
-  if(avisos&&avisos!==_fatEnvioAvisosReset){document.getElementById('fat-restaurar-erros').textContent=avisos;fatEnvioStatus(`${r.avisos_reset.length} boleto(s) Inter podem continuar ativos após a limpeza. Confira os avisos abaixo.`);}
-  _fatEnvioAvisosReset=avisos;
-  const atual=JSON.stringify(r.itens);
-  if(atual!==_fatKanbanUltimosItens){_fatKanbanItens=r.itens;_fatKanbanUltimosItens=atual;fatKanbanRender();}
-  fatKanbanInit();
-}
-let _fatKanbanItens=[],_fatKanbanInit=false;const _fatKanbanEnviando=new Set();
-function fatKanbanColunas(i){
-  if(i.status==='enviado')return['enviar'];
-  return i.atrasado||i.hoje?['pendente','hoje']:['pendente'];
-}
-function fatKanbanCard(i){
-  const enviado=i.status==='enviado', brl=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-  const cls=enviado?'ok':(i.atrasado?'atr':(i.hoje?'hj':''));
-  const badges=(enviado?'<span class="pill p-vd">Enviado</span>':(_fatKanbanEnviando.has(Number(i.id))?'<span class="pill p-az">Enviando...</span>':''))+(i.atrasado&&!enviado?` <span class="pill p-vm">Atrasado${i.data_prevista?' · '+fatEnvioEsc(i.data_prevista):''}</span>`:'')+(i.hoje&&!enviado?' <span class="pill p-lj">Hoje</span>':'')+(i.status==='erro'?' <span class="pill p-vm">Erro</span>':'')+(i.envio_erro?' <span class="pill p-vm">Falha no envio</span>':'');
-  const nf=i.nf_numero?'NF '+fatEnvioEsc(i.nf_numero):(i.nf_anexada?'NF anexada':'NF não anexada');
-  return `<div class="fat-card ${cls}" draggable="${enviado?'false':'true'}" data-id="${i.id}"><div class="n">${fatEnvioEsc(i.cliente_nome)}</div><div class="m">${fatEnvioEsc(i.cliente_cnpj)} · ${fatEnvioEsc(i.cliente_email||'sem e-mail')}</div><div class="m">${fatEnvioEsc(i.descricao_servico||'Serviços conforme contrato')}${i.contrato_numero?' · Contrato '+fatEnvioEsc(i.contrato_numero):''}${i.medicao_id?' · Medição #'+fatEnvioEsc(i.medicao_id):''}</div><div class="m">${nf}${i.boleto_anexado?' · Boleto anexado':''}${i.inter_codigo?' · Inter '+fatEnvioEsc(i.inter_codigo):''}</div><div class="r"><b>${brl(i.valor)}</b><span>${badges}</span></div><div class="r"><button class="btn b-az b-sm" onclick="fatDetalheAbrir(${i.id})">Abrir faturamento</button>${enviado?'':(i.contrato_id?`<button class="btn b-gh b-sm" onclick="fatEnvioEditarContrato(${i.cliente_id},${i.contrato_id})">Editar contrato</button>`:'')}${enviado?`<button class="btn b-gh b-sm" onclick="fatEnvioCancelarFaturamento(${i.id})">Cancelar faturamento</button>`:`<button class="btn b-gh b-sm" onclick="fatEnvioExcluir(${i.id})">Excluir</button>`}</div></div>`;
-}
-function fatKanbanRender(){
-  ['pendente','hoje','enviar'].forEach(e=>{
-    const lista=_fatKanbanItens.filter(i=>fatKanbanColunas(i).includes(e)), total=lista.reduce((t,i)=>t+Number(i.valor||0),0);
-    const coluna=document.getElementById('fat-col-'+e),scroll=coluna.scrollTop;
-    coluna.innerHTML=lista.length?lista.map(fatKanbanCard).join(''):'<div class="fat-vazio">Nenhum faturamento.</div>';
-    coluna.scrollTop=scroll;
-    document.getElementById('fat-sum-'+e).innerHTML=`${lista.length} card(s)<br>${total.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}`;
-  });
-}
-function fatKanbanInit(){
-  if(_fatKanbanInit)return;_fatKanbanInit=true;
-  const kb=document.getElementById('fat-kanban');let dragId=null;
-  kb.addEventListener('dragstart',ev=>{const c=ev.target.closest?.('.fat-card');if(!c||c.draggable===false)return;dragId=c.dataset.id;_fatKanbanArrastando=true;ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain',dragId);setTimeout(()=>c.classList.add('dragging'),0);});
-  kb.addEventListener('dragend',()=>{dragId=null;_fatKanbanArrastando=false;kb.querySelectorAll('.dragging').forEach(x=>x.classList.remove('dragging'));kb.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));if(_fatEnvioPendente)fatEnvioCarregar();});
-  kb.addEventListener('dragover',ev=>{const col=ev.target.closest?.('.fat-col');if(!col||!dragId)return;ev.preventDefault();ev.dataTransfer.dropEffect='move';kb.querySelectorAll('.over').forEach(x=>x!==col&&x.classList.remove('over'));col.classList.add('over');});
-  kb.addEventListener('dragleave',ev=>{const col=ev.target.closest?.('.fat-col');if(col&&!col.contains(ev.relatedTarget))col.classList.remove('over');});
-  kb.addEventListener('drop',ev=>{const col=ev.target.closest?.('.fat-col');if(!col||!dragId)return;ev.preventDefault();col.classList.remove('over');_fatKanbanArrastando=false;if(_fatEnvioPendente)fatEnvioAgendar();fatKanbanMover(Number(dragId),col.dataset.etapa);});
-}
-async function fatKanbanMover(id,etapa){
-  const item=_fatKanbanItens.find(i=>Number(i.id)===id);
-  if(!item||item.status==='enviado'||_fatKanbanEnviando.has(id))return;
-  if(etapa!=='enviar'){fatEnvioStatus('As colunas "Para faturar" e "Faturar hoje" são preenchidas automaticamente pela data de faturamento.');return;}
-  if(!confirm('Enviar o faturamento de '+item.cliente_nome+' por e-mail agora?'))return;
-  _fatKanbanEnviando.add(id);fatKanbanRender();fatEnvioStatus('Enviando faturamento de '+item.cliente_nome+'...',true);
-  try{
-    // Gera a medição, obtém o boleto (anexado ou Inter) e envia e-mail com link e anexos (NF, boleto e medição).
-    const r=await fatEnviarProcesso(id,{});
-    if(r?.erro)fatEnvioStatus(r.erro);
-    else if(r?.processando_inter)fatMostrarAgendamento(r.mensagem);
-    else fatEnvioStatus('Faturamento enviado para '+item.cliente_nome+'.',true);
-  }finally{_fatKanbanEnviando.delete(id);fatKanbanRender();await fatEnvioCarregar();}
-}
-async function fatEnviarProcesso(id,dados){
-  const url='/api/cobranca/faturamento/'+id+'/enviar';
-  return await api(url,'POST',dados);
-}
-async function fatEnvioEditarContrato(clienteId,contratoId){
-  if(!todos.length)todos=await api('/api/clientes');
-  openModalContrato(clienteId,contratoId);
-}
-async function fatRestaurarTodos(){
-  const btn=document.getElementById('fat-restaurar-todos'), detalhes=document.getElementById('fat-restaurar-erros');
-  if(btn.disabled)return;
-  btn.disabled=true;detalhes.textContent='';
-  try{
-    const previa=await api('/api/cobranca/faturamento/restauracao');
-    if(previa?.erro){fatEnvioStatus(previa.erro);return;}
-    const ids=previa.ids||[];
-    if(!ids.length){fatEnvioStatus('Não há faturamentos enviados ou excluídos para restaurar.',true);return;}
-    const resposta=prompt(`Serão restaurados ${previa.enviados} faturamento(s) enviado(s) e ${previa.excluidos} excluído(s), de TODAS as competências. ${previa.boletos_inter} boleto(s) Inter serão cancelados. Os contratos não serão alterados. Faturamentos com falha no cancelamento não serão restaurados.\n\nDigite RESTAURAR para confirmar.`);
-    if(resposta!=='RESTAURAR')return;
-    let restaurados=0;const falhas=[];
-    for(const id of ids){
-      fatEnvioStatus(`Restaurando ${restaurados+falhas.length+1} de ${ids.length}...`,true);
-      const r=await api('/api/cobranca/faturamento/'+id+'/restaurar','POST',{confirmar:true});
-      if(r?.erro){
-        falhas.push(`#${id}: ${r.erro}`);
-        if(r.erro.startsWith('Falha de conexao'))break;
-      }else if(r?.retornado_pendente)restaurados++;
-      else {falhas.push(`#${id}: resposta inesperada do servidor.`);break;}
-    }
-    detalhes.textContent=falhas.join('\n');
-    fatEnvioStatus(`${restaurados} faturamento(s) retornaram a pendente. ${falhas.length} falha(s).${restaurados+falhas.length<ids.length?' Operação interrompida; execute novamente para os restantes.':''}`,!falhas.length);
-    await fatEnvioCarregar();
-  }finally{btn.disabled=false;}
-}
-async function fatZerarFaturamentos(){
-  const btn=document.getElementById('fat-zerar-todos'), detalhes=document.getElementById('fat-restaurar-erros');
-  if(btn.disabled)return;
-  btn.disabled=true;detalhes.textContent='';
-  try{
-    const mes=document.getElementById('fat-envio-comp')?.value||new Date().toISOString().slice(0,7);
-    const previa=await api('/api/cobranca/faturamento/zerar?competencia='+encodeURIComponent(mes));
-    if(previa?.erro){fatEnvioStatus(previa.erro);return;}
-    const resposta=prompt(`${previa.em_andamento?'Continuar limpeza interrompida.':'Excluir definitivamente TODOS os faturamentos de todas as competências?'}\n\n${previa.ids.length} registro(s) serão apagados, inclusive enviados, avulsos e arquivados. Os links antigos deixarão de funcionar. Contratos, medições e arquivos serão preservados. Os contratos ativos gerarão novos faturamentos em ${previa.competencia}; meses anteriores não serão recriados.\n\nO sistema tentará cancelar ${previa.boletos_inter} boleto(s) Inter. Se o cancelamento falhar, o faturamento será apagado e o boleto poderá continuar ativo. Boletos manuais não serão cancelados.\n\nEsta ação não pode ser desfeita. Digite APAGAR para confirmar.`);
-    if(resposta!=='APAGAR')return;
-    const inicio=await api('/api/cobranca/faturamento/zerar','POST',{confirmacao:resposta,competencia:previa.competencia});
-    if(inicio?.erro){fatEnvioStatus(inicio.erro);return;}
-    const ids=inicio.ids||[], falhas=[];let processados=0;
-    for(const id of ids){
-      fatEnvioStatus(`Apagando ${processados+1} de ${ids.length}...`,true);
-      const r=await api('/api/cobranca/faturamento/'+id+'/zerar','POST',{confirmacao:resposta});
-      if(r?.erro){falhas.push(`#${id}: ${r.erro}`);break;}
-      if(!r?.ok){falhas.push(`#${id}: resposta inesperada do servidor.`);break;}
-      processados++;
-    }
-    if(falhas.length){detalhes.textContent=falhas.join('\n');fatEnvioStatus('Limpeza incompleta. Resolva o erro e use novamente a função para continuar. O faturamento permanece bloqueado.');return;}
-    const fim=await api('/api/cobranca/faturamento/zerar/concluir','POST',{confirmacao:resposta});
-    if(fim?.erro){fatEnvioStatus(fim.erro);return;}
-    document.getElementById('fat-envio-comp').value=fim.competencia;
-    document.getElementById('fat-envio-filtro').value='';
-    document.getElementById('fat-envio-dia-ini').value='';
-    document.getElementById('fat-envio-dia-fim').value='';
-    await fatEnvioCarregar();
-    const avisos=fim.avisos||[];
-    detalhes.textContent=avisos.join('\n');
-    fatEnvioStatus(avisos.length?`Limpeza concluída, mas ${avisos.length} boleto(s) Inter podem continuar ativos. Confira os avisos abaixo.`:'Limpeza concluída. Os faturamentos foram recriados somente para contratos ativos.',!avisos.length);
-  }finally{btn.disabled=false;}
-}
-async function fatEnvioExcluir(id){
-  const item=_fatKanbanItens.find(i=>Number(i.id)===id);
-  if(!confirm('Excluir o faturamento de '+(item?.cliente_nome||'este cliente')+' desta competência? Ele não será enviado.'))return;
-  const r=await api('/api/cobranca/faturamento/'+id+'/excluir','POST',{});
-  if(r?.erro){fatEnvioStatus(r.erro);return;}
-  fatEnvioStatus(r?.retornado_pendente?'Faturamento retornado para pendente.':'Faturamento excluído.',true);fatEnvioCarregar();
-}
-async function fatCancelarFaturamento(id){
-  if(!confirm('Cancelar este faturamento e retorná-lo para pendente? O boleto Inter será cancelado, se houver, e o link anterior deixará de funcionar. Boletos manuais e e-mails já enviados não podem ser cancelados automaticamente.'))return null;
-  return api('/api/cobranca/faturamento/'+id+'/cancelar','POST',{});
-}
-async function fatEnvioCancelarFaturamento(id){
-  const r=await fatCancelarFaturamento(id);if(!r)return;
-  if(r.erro){fatEnvioStatus(r.erro);return;}
-  fatEnvioStatus('Faturamento cancelado e retornado para pendente.',true);await fatEnvioCarregar();
-}
-let _fatAvulsoTimer=null,_fatAvulsoClientes={},_fatAvulsoBuscaSeq=0,_fatAvulsoSelecionado=null,_fatAvulsoEnviando=false;
-function fatAvulsoPreencher(tipo,id){
-  const c=_fatAvulsoClientes[tipo+':'+id];if(!c)return;
-  clearTimeout(_fatAvulsoTimer);_fatAvulsoBuscaSeq++;_fatAvulsoSelecionado={tipo,dados:c};
-  document.getElementById('fat-avulso-nome').value=c.nome||'';
-  document.getElementById('fat-avulso-cnpj').value=fmtDoc(c.cnpj||'');
-  document.getElementById('fat-avulso-email').value=c.email||'';
-  if(tipo==='cliente'&&c.empresa_id){const sel=document.getElementById('fat-avulso-empresa');if(sel&&!sel.value)sel.value=String(c.empresa_id);}
-  document.getElementById('fat-avulso-sugestoes').innerHTML=(tipo==='cliente'?'Cliente':'Empresa')+' do cadastro: <b>'+fatEnvioEsc(c.nome)+'</b>';
-}
-function fatAvulsoBuscar(campo){
-  clearTimeout(_fatAvulsoTimer);
-  const seq=++_fatAvulsoBuscaSeq;_fatAvulsoSelecionado=null;
-  const q=(document.getElementById(campo==='cnpj'?'fat-avulso-cnpj':'fat-avulso-nome').value||'').trim();
-  const box=document.getElementById('fat-avulso-sugestoes');
-  const dig=q.replace(/\D/g,'');
-  if(campo==='cnpj'?dig.length<3:q.length<2){box.innerHTML='';return;}
-  _fatAvulsoTimer=setTimeout(async()=>{
-    const [clientes,empresas]=await Promise.all([api('/api/clientes?q='+encodeURIComponent(campo==='cnpj'?dig:q)),api('/api/empresas')]);
-    if(seq!==_fatAvulsoBuscaSeq)return;
-    if(!Array.isArray(clientes)||!Array.isArray(empresas)){box.textContent=clientes?.erro||empresas?.erro||'Não foi possível buscar os cadastros.';return;}
-    const texto=q.toLocaleLowerCase('pt-BR');
-    const matches=empresas.filter(e=>campo==='cnpj'?(e.cnpj||'').replace(/\D/g,'').includes(dig):[e.nome,e.razao].some(n=>(n||'').toLocaleLowerCase('pt-BR').includes(texto)));
-    const docs=new Set(clientes.map(c=>(c.cnpj||'').replace(/\D/g,'')).filter(Boolean));
-    const itens=[...clientes.map(c=>({tipo:'cliente',dados:c})),...matches.filter(e=>!docs.has((e.cnpj||'').replace(/\D/g,''))).map(e=>({tipo:'empresa',dados:e}))].slice(0,8);
-    itens.forEach(({tipo,dados})=>{_fatAvulsoClientes[tipo+':'+dados.id]=dados;});
-    const exatos=itens.filter(({dados})=>(dados.cnpj||'').replace(/\D/g,'')===dig);
-    if(campo==='cnpj'&&dig.length===14&&exatos.length===1){fatAvulsoPreencher(exatos[0].tipo,exatos[0].dados.id);return;}
-    box.innerHTML=itens.length?itens.map(({tipo,dados:c})=>`<button type="button" class="btn b-gh b-sm" style="margin:3px 3px 0 0" onclick="fatAvulsoPreencher('${tipo}',${Number(c.id)})">${fatEnvioEsc(c.nome)} · ${fatEnvioEsc(c.cnpj||'')} (${tipo})</button>`).join(''):'<span style="color:var(--text-muted)">Nenhum cliente ou empresa encontrado no cadastro.</span>';
-  },250);
-}
-function fatAvulsoSomarServicos(){
-  const total=[...document.querySelectorAll('#fat-avulso-servicos .fat-avulso-servico')].reduce((s,row)=>s+(Number(row.querySelector('.fat-avulso-servico-valor').value)||0),0);
-  document.getElementById('fat-avulso-valor').value=total.toFixed(2);
-}
-function fatAvulsoAdicionarServico(){
-  const lista=document.getElementById('fat-avulso-servicos'),row=lista.firstElementChild.cloneNode(true);
-  row.querySelector('select').value='';row.querySelector('input').value='';
-  lista.appendChild(row);fatAvulsoSomarServicos();
-}
-function fatAvulsoRemoverServico(botao){
-  const lista=document.getElementById('fat-avulso-servicos'),row=botao.closest('.fat-avulso-servico');
-  if(lista.children.length>1)row.remove();
-  else{row.querySelector('select').value='';row.querySelector('input').value='';}
-  fatAvulsoSomarServicos();
-}
-async function fatEnvioCriarAvulso(){
-  if(_fatAvulsoEnviando)return;
-  const st=t=>{const el=document.getElementById('fat-avulso-status');if(el){el.textContent=t;el.className='st '+(t&&t.startsWith('Faturamento')?'ok':'');}};
-  const hoje=new Date().toISOString().slice(0,10);
-  const servicos=[...document.querySelectorAll('#fat-avulso-servicos .fat-avulso-servico')].map(row=>({desc:row.querySelector('select').value,valor:Number(row.querySelector('input').value)}));
-  if(servicos.some(s=>!s.desc||!Number.isFinite(s.valor)||s.valor<=0)){st('Informe o tipo e o valor de cada serviço.');return;}
-  const body={cliente_nome:document.getElementById('fat-avulso-nome').value.trim(),cliente_cnpj:document.getElementById('fat-avulso-cnpj').value.trim(),cliente_email:document.getElementById('fat-avulso-email').value.trim(),empresa_id:parseInt(document.getElementById('fat-avulso-empresa').value||'0',10)||null,servicos,descricao_servico:document.getElementById('fat-avulso-desc').value.trim(),competencia:hoje.slice(0,7),data_prevista:hoje};
-  if(_fatAvulsoSelecionado?.tipo==='empresa'){
-    const e=_fatAvulsoSelecionado.dados;
-    body.cliente_endereco=[e.logradouro,e.numero,e.complemento].filter(Boolean).join(', ');
-    body.cliente_bairro=e.bairro||'';body.cliente_cidade=e.cidade||'';body.cliente_estado=e.estado||'';body.cliente_cep=e.cep||'';body.cliente_telefone=e.telefone||'';
-  }
-  _fatAvulsoEnviando=true;
-  const botao=document.getElementById('fat-avulso-criar');if(botao)botao.disabled=true;
-  try{
-    const r=await api('/api/cobranca/faturamento','POST',body);
-    if(r?.erro){st(r.erro);return;}
-    ['fat-avulso-nome','fat-avulso-cnpj','fat-avulso-email','fat-avulso-valor','fat-avulso-desc'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-    const lista=document.getElementById('fat-avulso-servicos');while(lista.children.length>1)lista.lastElementChild.remove();
-    lista.firstElementChild.querySelector('select').value='';lista.firstElementChild.querySelector('input').value='';
-    _fatAvulsoSelecionado=null;_fatAvulsoBuscaSeq++;document.getElementById('fat-avulso-sugestoes').innerHTML='';
-    const comp=document.getElementById('fat-envio-comp');if(comp)comp.value=hoje.slice(0,7);
-    ['fat-envio-dia-ini','fat-envio-dia-fim','fat-envio-filtro'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-    st('Faturamento avulso adicionado e enviado para os blocos de cobrança.');
-    if(typeof setSubAba==='function')setSubAba('pg-cobrancas',0);
-    fatEnvioCarregar();
-  }finally{_fatAvulsoEnviando=false;if(botao)botao.disabled=false;}
-}
-async function fatEnvioEnviar(id){const valor=parseFloat(document.getElementById('fat-envio-valor-'+id)?.value||0), descricao_servico=document.getElementById('fat-envio-desc-'+id)?.value||'', nfInput=document.getElementById('fat-envio-nf-'+id),file=nfInput?.files?.[0];if(file){const fd=new FormData();fd.append('arquivo',file);const nf=await fetch('/api/cobranca/faturamento/'+id+'/nf',{method:'POST',body:fd,credentials:'same-origin'});if(!nf.ok){fatEnvioStatus('Não foi possível anexar a NF.');return;}nfInput.value='';}const r=await fatEnviarProcesso(id,{valor,descricao_servico});if(r?.erro){fatEnvioStatus(r.erro);fatEnvioCarregar();return;}if(r?.processando_inter){fatMostrarAgendamento(r.mensagem);fatEnvioCarregar();return;}fatEnvioStatus((r.erros||[]).join(' ')||'Faturamento enviado.',true);fatEnvioCarregar();}
-async function fatEnvioCancelar(id){if(!confirm('Cancelar o boleto deste faturamento no Banco Inter?'))return;const motivo=prompt('Motivo do cancelamento','Cancelamento solicitado pelo cliente')||'';if(!motivo)return;const r=await api('/api/cobranca/faturamento/'+id+'/cancelar','POST',{motivo});if(r?.erro){fatEnvioStatus(r.erro);return;}fatEnvioStatus('Boleto cancelado no Banco Inter.',true);fatEnvioCarregar();}
-let _fatDetalheId=0, _fatDetalheMedicaoId=0, _fatDetalheEmpresas=[], _fatDetalheEnviado=false;
-let _fatDetalheSeq=0, _fatDetalheSnapshot=null, _fatDetalheOcupado=0, _fatDetalheFocoAnterior=null;
-function fatDetalheStatus(text,ok=false){for(const id of ['fat-detalhe-status','fat-detalhe-status-acoes']){const el=document.getElementById(id);if(el){el.textContent=ok?text:'';el.className='st'+(text&&ok?' ok':'');}}if(text&&!ok)rmMostrarAviso(text);}
-async function fatDetalheOperacao(fn){
-  _fatDetalheOcupado++;
-  const conteudo=document.getElementById('fat-detalhe-conteudo'),fechar=document.getElementById('fat-detalhe-fechar');
-  if(conteudo)conteudo.inert=true;if(fechar)fechar.disabled=true;
-  try{return await fn();}
-  finally{
-    _fatDetalheOcupado--;
-    if(!_fatDetalheOcupado){if(conteudo)conteudo.inert=false;if(fechar)fechar.disabled=false;}
-  }
-}
-async function fatDetalheAbrir(id){
-  if(!Number.isInteger(Number(id))||Number(id)<=0)return;
-  const modal=document.getElementById('pg-faturamento-envio-detalhe');
-  _fatDetalheFocoAnterior=document.activeElement;_fatDetalheSnapshot=null;
-  _fatRateioCampos=[];_fatRateioSnapshot=null;_fatRateioVersao='';
-  document.getElementById('fat-rateio-lista').innerHTML='';
-  document.getElementById('fat-rateio-salvar').hidden=true;
-  document.getElementById('fat-rateio-aviso').textContent='';
-  for(const id of ['fat-nfse-municipio','fat-nfse-competencia','fat-nfse-total','fat-nfse-operacao','fat-nfse-finalidade','fat-nfse-destinatario']){
-    const el=document.getElementById(id);if(el)el.value='';
-  }
-  const teste=document.getElementById('fat-nfse-teste-status');if(teste)teste.textContent='';
-  document.getElementById('fat-detalhe-conteudo').hidden=true;
-  for(const tipo of ['nf','boleto'])document.getElementById('fat-det-'+tipo).value='';
-  fatDetalheStatus('Carregando faturamento...',true);
-  modal.classList.add('on');modal.scrollTop=0;
-  document.getElementById('fat-detalhe-fechar').focus();
-  const carregado=await fatDetalheCarregar(Number(id));
-  if(carregado&&modal.classList.contains('on')&&_fatDetalheId===Number(id)){
-    document.getElementById('fat-detalhe-conteudo').hidden=false;
-    fatDetalheStatus('');
-  }
-}
-function fatDetalheFechar(){
-  if(_fatDetalheOcupado){fatDetalheStatus('Aguarde a conclusão da operação.');return false;}
-  if(fatDetalheTemAlteracoes()&&!confirm('Existem alterações não salvas. Deseja fechar o faturamento?'))return false;
-  _fatDetalheSeq++;_fatDetalheId=0;_fatDetalheSnapshot=null;
-  document.getElementById('pg-faturamento-envio-detalhe').classList.remove('on');
-  const url=new URL(window.location.href);
-  if(url.searchParams.has('faturamento_envio')){url.searchParams.delete('faturamento_envio');window.history.replaceState(null,'',url);}
-  _fatDetalheFocoAnterior?.focus?.();
-  fatEnvioAgendar();
-  return true;
-}
-function fatDetalheTemAlteracoes(){
-  if(_fatDetalheSnapshot===null)return false;
-  return JSON.stringify(fatDetalheDados())!==_fatDetalheSnapshot
-    ||(_fatRateioSnapshot!==null&&JSON.stringify(fatRateioDados())!==_fatRateioSnapshot)
-    ||['nf','boleto'].some(tipo=>document.getElementById('fat-det-'+tipo)?.files?.length);
-}
-let _fatRateioCampos=[],_fatRateioSnapshot=null,_fatRateioVersao='';
-function fatRateioDados(){return _fatRateioCampos.map(c=>({id:c.id,valor:c.input.value}));}
-async function fatRateioCarregar(){return fatDetalheOperacao(async()=>{
-  if(_fatRateioSnapshot!==null&&JSON.stringify(fatRateioDados())!==_fatRateioSnapshot&&!confirm('Descartar os descontos não salvos?'))return;
-  const id=_fatDetalheId,seq=_fatDetalheSeq;
-  const r=await api('/api/cobranca/faturamento/'+id+'/rateio-fiscal');
-  if(id!==_fatDetalheId||seq!==_fatDetalheSeq)return;
-  if(r?.erro){fatDetalheStatus(r.erro);return;}
-  const lista=document.getElementById('fat-rateio-lista');lista.innerHTML='';_fatRateioCampos=[];
-  for(const item of r.itens){
-    const linha=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input');
-    linha.className='f';linha.style.marginTop='8px';
-    label.textContent=`${item.codigo} — ${item.descricao} · Valor: R$ ${item.valor} · Desconto (R$)`;
-    input.type='number';input.min='0';input.step='0.01';input.value=item.desconto;input.disabled=_fatDetalheEnviado;
-    label.appendChild(input);linha.appendChild(label);lista.appendChild(linha);
-    _fatRateioCampos.push({id:item.id,input});
-  }
-  _fatRateioSnapshot=JSON.stringify(fatRateioDados());
-  _fatRateioVersao=r.versao;
-  document.getElementById('fat-rateio-salvar').hidden=_fatDetalheEnviado;
-  document.getElementById('fat-rateio-aviso').textContent=r.desatualizado?'O contrato ou os valores da fatura mudaram. Revise e salve novamente os descontos.':(r.salvo?'Descontos salvos.':'Informe o desconto individual de cada serviço e salve.');
-});}
-async function fatRateioSalvar(){return fatDetalheOperacao(async()=>{
-  if(JSON.stringify(fatDetalheDados())!==_fatDetalheSnapshot){fatDetalheStatus('Salve primeiro as alterações do faturamento.');return;}
-  const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/rateio-fiscal','PUT',{versao:_fatRateioVersao,descontos:fatRateioDados()});
-  if(r?.erro){fatDetalheStatus(r.erro);return;}
-  _fatRateioSnapshot=JSON.stringify(fatRateioDados());
-  document.getElementById('fat-rateio-aviso').textContent='Descontos salvos.';
-  fatDetalheStatus('Descontos por serviço salvos.',true);
-});}
-async function fatNfseHomologar(){return fatDetalheOperacao(async()=>{
-  if(fatDetalheTemAlteracoes()){fatDetalheStatus('Salve o faturamento e os descontos por serviço antes do teste.');return;}
-  const dados={
-    municipio_prestacao:document.getElementById('fat-nfse-municipio').value.trim(),
-    data_competencia:document.getElementById('fat-nfse-competencia').value,
-    tipo_total_tributos:document.getElementById('fat-nfse-total').value,
-    ibs_codigo_operacao:document.getElementById('fat-nfse-operacao').value.trim(),
-    ibs_finalidade:document.getElementById('fat-nfse-finalidade').value,
-    ibs_destinatario:document.getElementById('fat-nfse-destinatario').value,
-  };
-  if(!confirm('Enviar ou consultar DPS na homologação da SEFIN? As opções informadas serão usadas para todos os serviços somente na primeira preparação. O teste reserva números, mas não libera boleto nem envia faturamento.'))return;
-  const status=document.getElementById('fat-nfse-teste-status');
-  status.textContent='Processando teste na SEFIN de homologação...';
-  const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/nfse/homologar','POST',dados);
-  if(r?.erro){status.textContent=r.erro;fatDetalheStatus(r.erro);return;}
-  if(!Array.isArray(r?.notas)){status.textContent='Não foi possível confirmar o resultado do teste.';fatDetalheStatus(status.textContent);return;}
-  status.textContent=r.notas.map(n=>`Serviço ${n.servico_id}: DPS ${n.numero}/${n.serie} — ${n.estado}. ${n.retorno}`).join('\n')+'\n'+r.aviso;
-  rmMostrarAviso(status.textContent);
-});}
-function fatDetalheAtualizarLiquido(){const v=parseFloat(document.getElementById('fat-det-valor')?.value||0),d=parseFloat(document.getElementById('fat-det-desconto')?.value||0);document.getElementById('fat-det-liquido').value=Math.max(0,v-d).toFixed(2);}
-function fatDetalheAtualizarEmpresaStatus(){const id=document.getElementById('fat-det-empresa')?.value;const empresa=_fatDetalheEmpresas.find(e=>String(e.id)===String(id));const el=document.getElementById('fat-det-inter-status');if(el)el.textContent=empresa?(empresa.inter_configurada?'API Inter configurada para '+empresa.nome+'.':'Esta empresa não tem integração Inter completa. Não será emitido boleto automático; anexe um boleto ou configure a empresa.'):'Selecione uma empresa com integração Inter para emitir boleto automaticamente, ou anexe um boleto.';}
-async function fatDetalheCarregar(id){
-  const seq=++_fatDetalheSeq;
-  _fatDetalheId=Number(id)||0;
-  const r=await api('/api/cobranca/faturamento/'+_fatDetalheId);
-  if(seq!==_fatDetalheSeq)return false;
-  if(r?.erro){fatDetalheStatus(r.erro);return false;}
-  const empresas=await api('/api/empresas');
-  if(seq!==_fatDetalheSeq)return false;
-  if(!Array.isArray(empresas)){fatDetalheStatus(empresas?.erro||'Não foi possível carregar as empresas.');return false;}
-  const i=r.item||{};
-  const avisoEnvio=document.getElementById('fat-detalhe-aviso-envio');
-  avisoEnvio.textContent=i.envio_erro||'';
-  avisoEnvio.className='st '+(i.envio_erro?'info':'');
-  _fatDetalheEnviado=i.status==='enviado';
-  document.querySelectorAll('#pg-faturamento-envio-detalhe input, #pg-faturamento-envio-detalhe select, #pg-faturamento-envio-detalhe textarea').forEach(el=>{el.disabled=_fatDetalheEnviado;});
-  document.getElementById('fat-det-bloqueado').style.display=_fatDetalheEnviado?'block':'none';
-  ['fat-det-salvar','fat-det-gerar','fat-det-enviar'].forEach(id=>{document.getElementById(id).style.display=_fatDetalheEnviado?'none':'';});
-  document.getElementById('fat-det-cancelar-faturamento').style.display=_fatDetalheEnviado?'inline-flex':'none';
-  _fatDetalheMedicaoId=Number(i.medicao_id)||0;
-  const empresaSel=document.getElementById('fat-det-empresa');
-  _fatDetalheEmpresas=empresas;
-  empresaSel.innerHTML='<option value="">Configuração global do Inter</option>'+_fatDetalheEmpresas.map(e=>`<option value="${e.id}">${fatEnvioEsc(e.nome)}</option>`).join('');
-  empresaSel.value=i.empresa_id?String(i.empresa_id):'';
-  fatDetalheAtualizarEmpresaStatus();
-  document.getElementById('fat-det-nome').value=i.cliente_nome||'';
-  document.getElementById('fat-det-cnpj').value=i.cliente_cnpj||'';
-  document.getElementById('fat-det-comp').value=i.competencia||'';
-  document.getElementById('fat-det-data').value=i.data_faturamento||i.data_prevista||'';
-  document.getElementById('fat-det-venc').value=i.vencimento_boleto||i.data_vencimento||i.data_prevista||'';
-  document.getElementById('fat-det-venc-manual').checked=!!i.vencimento_manual;
-  document.getElementById('fat-det-email').value=i.cliente_email||'';
-  document.getElementById('fat-det-telefone').value=i.cliente_telefone||'';
-  document.getElementById('fat-det-whatsapp').value=i.whatsapp_faturamento===null||i.whatsapp_faturamento===undefined?'contrato':(i.whatsapp_faturamento?'sim':'nao');
-  document.getElementById('fat-det-endereco').value=i.cliente_endereco||'';
-  document.getElementById('fat-det-bairro').value=i.cliente_bairro||'';
-  document.getElementById('fat-det-cidade').value=i.cliente_cidade||'';
-  document.getElementById('fat-det-estado').value=i.cliente_estado||'';
-  document.getElementById('fat-det-cep').value=i.cliente_cep||'';
-  document.getElementById('fat-det-valor').value=i.valor||0;
-  document.getElementById('fat-det-desconto').value=i.desconto||0;
-  document.getElementById('fat-det-descricao').value=i.descricao_servico||'';
-  document.getElementById('fat-det-obs').value=i.observacoes||'';
-  const nfInfo=document.getElementById('fat-det-nf-info');
-  nfInfo.textContent=i.nf_anexada
-    ? `NF anexada${i.nf_numero?` — nº ${i.nf_numero}${i.nf_serie?' / série '+i.nf_serie:''}`:''}${i.nf_chave?' · Chave: '+i.nf_chave:' · Chave não identificada'}${!i.nf_valor?' · Informe o valor líquido da nota.':''}`
-    : 'Nenhuma NF anexada.';
-  document.getElementById('fat-det-nf-valor').value=i.nf_valor||'';
-  document.getElementById('fat-det-nf-chave').value=i.nf_chave||'';
-  const nfDownload=document.getElementById('fat-det-nf-baixar');
-  nfDownload.href=`/api/cobranca/faturamento/${_fatDetalheId}/nf/download`;
-  nfDownload.style.display=i.nf_anexada?'inline-flex':'none';
-  const boletoInfo=document.getElementById('fat-det-boleto-info');
-  boletoInfo.textContent=i.envio_automatico_pendente
-    ? 'Envio automático em andamento no servidor. Você pode fechar esta tela.'
-    : i.boleto_anexado
-    ? (i.inter_codigo?`Boleto disponível — Banco Inter (${i.inter_codigo}).`:'Boleto PDF anexado.')
-    : (i.inter_erro
-      ? `Não foi possível gerar pelo Banco Inter: ${i.inter_erro} Anexe o boleto PDF para continuar.`
-      : (i.inter_codigo&&i.inter_status==='EM_PROCESSAMENTO'
-        ? 'Cobrança registrada no Inter. Clique em enviar para iniciar o processamento automático.'
-        : 'Nenhum boleto anexado. Se o Banco Inter estiver configurado, o sistema tentará gerar o boleto ao enviar.'));
-  const boletoDownload=document.getElementById('fat-det-boleto-baixar');
-  boletoDownload.href=`/api/cobranca/faturamento/${_fatDetalheId}/boleto/download`;
-  boletoDownload.style.display=i.boleto_anexado?'inline-flex':'none';
-  const medicaoInfo=document.getElementById('fat-det-medicao-info');
-  medicaoInfo.textContent=i.medicao_id
-    ? `Medição ${i.medicao_numero||('#'+i.medicao_id)} gerada.`
-    : 'Gere e revise a medição antes do envio.';
-  const medicaoButton=document.getElementById('fat-det-medicao-abrir');
-  medicaoButton.style.display=i.medicao_id?'inline-flex':'none';
-  medicaoButton.textContent=_fatDetalheEnviado?'Ver medição':'Abrir medição';
-  document.getElementById('fat-det-cancelar').style.display=!_fatDetalheEnviado&&i.inter_codigo&&i.inter_status!=='CANCELADO'?'inline-flex':'none';
-  fatDetalheAtualizarLiquido();
-  _fatDetalheSnapshot=JSON.stringify(fatDetalheDados());
-  return true;
-}
-function fatDetalheDados(){const whatsapp=document.getElementById('fat-det-whatsapp').value;return {empresa_id:parseInt(document.getElementById('fat-det-empresa').value||'0',10)||null,cliente_nome:document.getElementById('fat-det-nome').value.trim(),cliente_cnpj:document.getElementById('fat-det-cnpj').value.trim(),competencia:document.getElementById('fat-det-comp').value,data_faturamento:document.getElementById('fat-det-data').value,data_prevista:document.getElementById('fat-det-data').value,data_vencimento:document.getElementById('fat-det-venc').value,vencimento_boleto:document.getElementById('fat-det-venc').value,vencimento_manual:document.getElementById('fat-det-venc-manual').checked,cliente_email:document.getElementById('fat-det-email').value.trim(),cliente_telefone:document.getElementById('fat-det-telefone').value.trim(),whatsapp_faturamento:whatsapp==='contrato'?null:whatsapp==='sim',cliente_endereco:document.getElementById('fat-det-endereco').value.trim(),cliente_bairro:document.getElementById('fat-det-bairro').value.trim(),cliente_cidade:document.getElementById('fat-det-cidade').value.trim(),cliente_estado:document.getElementById('fat-det-estado').value.trim().toUpperCase(),cliente_cep:document.getElementById('fat-det-cep').value.trim(),valor:parseFloat(document.getElementById('fat-det-valor').value||0),desconto:parseFloat(document.getElementById('fat-det-desconto').value||0),nf_valor:parseFloat(document.getElementById('fat-det-nf-valor').value||0),nf_chave:document.getElementById('fat-det-nf-chave').value.trim(),descricao_servico:document.getElementById('fat-det-descricao').value.trim(),observacoes:document.getElementById('fat-det-obs').value.trim()};}
-async function fatDetalheSalvar(){return fatDetalheOperacao(async()=>{const dados=fatDetalheDados(),alterado=JSON.stringify(dados)!==_fatDetalheSnapshot;const r=await api('/api/cobranca/faturamento/'+_fatDetalheId,'PUT',dados);if(r?.erro){fatDetalheStatus(r.erro);return false;}_fatDetalheSnapshot=JSON.stringify(dados);if(alterado&&_fatRateioSnapshot!==null)document.getElementById('fat-rateio-aviso').textContent='O faturamento foi alterado. Recarregue e confira os serviços e descontos.';fatDetalheStatus('Alterações salvas.',true);return true;});}
-async function fatDetalheAnexar(tipo,atualizar=true){return fatDetalheOperacao(async()=>{const el=document.getElementById('fat-det-'+tipo),file=el?.files?.[0];if(!file){fatDetalheStatus(tipo==='nf'?'Selecione a NF em PDF ou XML.':'Selecione o boleto em PDF.');return false;}const fd=new FormData();fd.append('arquivo',file);try{const resp=await fetch('/api/cobranca/faturamento/'+_fatDetalheId+'/'+tipo,{method:'POST',body:fd,credentials:'same-origin'});const r=await resp.json();if(!resp.ok||r?.erro){fatDetalheStatus(r?.erro||'Não foi possível anexar o arquivo.');return false;}el.value='';if(atualizar){await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus(tipo==='nf'?'NF anexada com sucesso.':'Boleto anexado com sucesso.',true);fatEnvioCarregar();}return true;}catch(e){fatDetalheStatus('Não foi possível enviar o arquivo. Verifique a conexão e tente novamente.');return false;}});}
-async function fatDetalheAnexarNF(){return fatDetalheOperacao(async()=>{if(await fatDetalheSalvar())return fatDetalheAnexar('nf');});}
-async function fatDetalheAnexarBoleto(){return fatDetalheOperacao(async()=>{if(await fatDetalheSalvar())return fatDetalheAnexar('boleto');});}
-function fatDetalheAbrirMedicao(){const id=_fatDetalheMedicaoId;if(id)window.open(_fatDetalheEnviado?'/api/cobranca/faturamento/'+_fatDetalheId+'/medicao/pdf':'/?medicao_id='+encodeURIComponent(id),'medicao-'+id,'noopener');}
-async function fatDetalheGerarAbrir(){const btn=document.getElementById('fat-det-gerar');if(btn.disabled)return;const janela=window.open('about:blank','_blank');btn.disabled=true;return fatDetalheOperacao(async()=>{try{if(!await fatDetalheSalvar()){janela?.close();return;}const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/medicao','POST',{});if(r?.erro||!r?.medicao_id){janela?.close();fatDetalheStatus(r?.erro||'Não foi possível gerar a medição.');return;}_fatDetalheMedicaoId=Number(r.medicao_id);if(janela){janela.opener=null;janela.location.href='/?medicao_id='+encodeURIComponent(r.medicao_id);}await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus(janela?'Medição aberta. Revise e salve; depois volte para enviar o faturamento.':'Medição gerada. Use Abrir medição para revisá-la; seu navegador bloqueou a nova aba.',true);}finally{btn.disabled=false;}});}
-async function fatDetalheEnviar(){const btn=document.getElementById('fat-det-enviar');if(btn.disabled)return;if(_fatRateioSnapshot!==null&&JSON.stringify(fatRateioDados())!==_fatRateioSnapshot){fatDetalheStatus('Salve ou descarte os descontos por serviço antes de enviar.');return;}btn.disabled=true;return fatDetalheOperacao(async()=>{try{if(!await fatDetalheSalvar())return;for(const tipo of ['nf','boleto']){if(document.getElementById('fat-det-'+tipo)?.files?.length&&!await fatDetalheAnexar(tipo,false))return;}const r=await fatEnviarProcesso(_fatDetalheId,{});await fatDetalheCarregar(_fatDetalheId);if(r?.erro){if(r.divergencias_cadastrais)document.getElementById('fat-det-medicao-info').textContent=r.erro;fatDetalheStatus(r.erro);return;}if(r?.processando_inter){fatMostrarAgendamento(r.mensagem);fatEnvioCarregar();return;}if(!r?.ok){fatDetalheStatus(((r?.erros||[]).join(' '))||'Não foi possível enviar o faturamento.');return;}fatDetalheStatus((r.erros||[]).join(' ')||`Faturamento enviado com a medição ${r.medicao_numero||''}, NF e boleto.`,!r.erros?.length);fatEnvioCarregar();}finally{btn.disabled=false;}});}
-async function fatDetalheCancelar(){if(fatDetalheTemAlteracoes()&&!confirm('As alterações não salvas serão descartadas. Continuar?'))return;const motivo=prompt('Motivo do cancelamento','Cancelamento solicitado pelo cliente')||'';if(!motivo)return;return fatDetalheOperacao(async()=>{const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/cancelar','POST',{motivo});if(r?.erro){fatDetalheStatus(r.erro);return;}await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus('Boleto cancelado no Banco Inter.',true);});}
-async function fatDetalheCancelarFaturamento(){if(fatDetalheTemAlteracoes()&&!confirm('As alterações não salvas serão descartadas. Continuar?'))return;return fatDetalheOperacao(async()=>{const r=await fatCancelarFaturamento(_fatDetalheId);if(!r)return;if(r.erro){fatDetalheStatus(r.erro);return;}await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus('Faturamento cancelado e retornado para pendente.',true);fatEnvioCarregar();});}
-async function fatDetalheDiagnosticoInter(btn){
-  if(!_fatDetalheId){fatDetalheStatus('Abra um faturamento antes de gerar o diagnóstico.');return;}
-  await baixarDiagnosticoInter('/api/inter/diagnostico/faturamento/'+_fatDetalheId,btn,fatDetalheStatus);
-}
-document.addEventListener('DOMContentLoaded',async()=>{
-  const detalhe=new URLSearchParams(location.search).get('faturamento_envio');
-  if(detalhe&&/^\d+$/.test(detalhe)){
-    await _appInitPromise;
-    nav('cobrancas',document.querySelector('.nav-item[data-nav="cobrancas"]'),true);
-    setSubAba('pg-cobrancas',0);
-    fatDetalheAbrir(Number(detalhe));
-  }
-  const medicaoId=new URLSearchParams(location.search).get('medicao_id');
-  if(medicaoId&&/^\d+$/.test(medicaoId)){await _appInitPromise;await abrirMedicao(Number(medicaoId));}
-  document.addEventListener('keydown',event=>{
-    const modal=document.getElementById('pg-faturamento-envio-detalhe');
-    if(!modal?.classList.contains('on')||document.getElementById('modal-fat-agendado')?.style.display==='flex'||document.getElementById('modal-rm-aviso')?.style.display==='flex')return;
-    if(event.key==='Escape'){event.preventDefault();fatDetalheFechar();return;}
-    if(event.key==='Tab'){
-      const campos=[...modal.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]')].filter(el=>el.offsetParent!==null&&!el.closest('[inert]'));
-      if(!campos.length)return;
-      if(event.shiftKey&&document.activeElement===campos[0]){event.preventDefault();campos[campos.length-1].focus();}
-      else if(!event.shiftKey&&document.activeElement===campos[campos.length-1]){event.preventDefault();campos[0].focus();}
-    }
-  });
-  window.addEventListener('beforeunload',event=>{
-    if(_fatDetalheOcupado||fatDetalheTemAlteracoes()){event.preventDefault();event.returnValue='';}
-  });
-  document.addEventListener('visibilitychange',fatEnvioAgendar);
-  window.addEventListener('focus',fatEnvioAgendar);
-  setInterval(fatEnvioAgendar,20000);
-  fatEnvioAgendar();
-});
-async function cobrancarProcessar(){
-  const tipos=[];
-  if(document.getElementById('rg-d5')?.checked)tipos.push('D-5');
-  if(document.getElementById('rg-d1')?.checked)tipos.push('D-1');
-  if(document.getElementById('rg-d3')?.checked)tipos.push('D+3');
-    if(!tipos.length){alert('Selecione pelo menos um tipo de lembrete.');return;}
-  const r=await api('/api/cobrancas/processar','POST',{tipos});
-  const el=document.getElementById('cob-res');
-  if(el){
-    el.style.display='block';
-    el.innerHTML=`<div style='padding:10px;background:var(--verde-cl);border-radius:6px;color:var(--verde)'>
-      Enviados: <b>${r.processadas||0}</b> &nbsp;|&nbsp; Erros: <b>${r.erros||0}</b>
-      ${(r.detalhes||[]).length?'<ul style="margin:8px 0 0 18px">'+r.detalhes.map(d=>`<li>${d.numero} [${d.tipo}] ${d.ok?'✓':'✗ '+d.erro}</li>`).join('')+'</ul>':''}
-    </div>`;
-  }
-  cobLogCarregar();
-}
-async function cobLogCarregar(){
-  const r=await api('/api/cobrancas/logs?per_page=100');
-  const tb=document.getElementById('tb-cob-log');
-  if(!tb)return;
-  const items=r&&r.items?r.items:[];
-  if(!items.length){tb.innerHTML='<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-muted)">Nenhum envio registrado.</td></tr>';return;}
-  tb.innerHTML=items.map(l=>`<tr>
-    <td>${l.enviado_fmt||''}</td>
-    <td>${l.numero||''}</td>
-    <td>${l.cliente||''}</td>
-    <td><span class='pill'>${l.tipo||''}</span></td>
-    <td>${l.dest_email||''}</td>
-    <td><span class='pill ${l.status==='ok'?'p-vd':'p-vm'}'>${l.status||''}</span>${l.erro?`<span style='color:var(--verm);font-size:11px'> ${l.erro}</span>`:''}</td>
-  </tr>`).join('');
-}
-
-// === FATURAMENTO (Financeiro) ===
-</script>
-<script nonce="{{ g.csp_nonce }}">
-async function carregarFaturamento(){
-  const perSel=document.getElementById('fat-per-page');
-  if(perSel) FAT_STATE.per_page=parseInt(perSel.value||'20',10)||20;
-  const r=await api('/api/financeiro/faturamento?'+_fatQueryString(true));
-  const tb=document.getElementById('tb-faturamento');
-  const pag=document.getElementById('fat-pag');
-  if(r?.erro){
-    tb.innerHTML='<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--verm)">Erro ao carregar faturamento.</td></tr>';
-    document.getElementById('fat-res').textContent=r.erro;
-    if(pag) pag.innerHTML='';
-    return;
-  }
-  const lista=r.itens||[];
-  if(!lista.length){tb.innerHTML='<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--text-muted)">Nenhum faturamento encontrado.</td></tr>';document.getElementById('fat-res').textContent='';return;}
-  tb.innerHTML=lista.map(m=>{
-    const st=m.status||'emitida';
-    const hoje2=new Date().toISOString().split('T')[0];
-    const isVenc=m.dt_vencimento&&m.dt_vencimento<hoje2&&st==='emitida';
-    const stDisplay=isVenc?'Vencida':st.charAt(0).toUpperCase()+st.slice(1);
-    let pc='p-vd';
-    if(st==='paga')pc='p-vd';
-    else if(st==='pendente')pc='p-vm';
-    else if(st==='vencida')pc='p-ci';
-    else if(st==='cancelada')pc='p-ghr';
-    else if(isVenc)pc='p-ci';
-    else pc='p-gh';
-    const rowStyle=isVenc?'border-left:3px solid var(--verm)':'';
-    return `<tr class='row-clickable' onclick='abrirModalFatDetalhe(${m.id})' style='${rowStyle}'>
-      <td>${m.numero||''}</td>
-      <td><div style="font-weight:700;font-size:13px">${m.cliente_nome||''}</div><div style="font-size:11px;color:var(--text-muted)">${fmtDoc(m.cliente_cnpj)||''}</div></td>
-      <td style="font-size:12px">${m.empresa_nome||'—'}</td>
-      <td style="font-size:12px">${m.mes_ref||'—'}</td>
-      <td style="font-size:12px">${m.dt_emissao||'—'}</td>
-      <td style="font-size:12px">${m.dt_vencimento||'—'}</td>
-      <td style="text-align:right;font-weight:700;color:var(--verde);white-space:nowrap">${brl(m.valor_bruto)}</td>
-      <td><span class="pill ${pc}">${stDisplay}</span></td>
-      <td><button class="btn b-gh b-sm" onclick="event.stopPropagation();imprimirPDF(${m.id})">PDF</button></td>
-    </tr>`;
-  }).join('');
-  const tot=(r.total_valor||0);
-  document.getElementById('fat-res').textContent=(r.total||0)+' registro(s) · Página '+(r.page||1)+'/'+(r.total_paginas||1)+' · Total da página: '+brl(tot);
-  if(pag){
-    pag.innerHTML=`<button class="btn b-sm" ${r.tem_anterior?'':'disabled'} onclick="fatGo(${(r.page||1)-1})">Anterior</button>
-      <span style="font-size:12px;color:var(--text-muted)">Página ${(r.page||1)} de ${(r.total_paginas||1)}</span>
-      <button class="btn b-sm" ${r.tem_proxima?'':'disabled'} onclick="fatGo(${(r.page||1)+1})">Próxima</button>`;
-  }
-}
-
-function fatGo(page){
-  FAT_STATE.page=Math.max(1,parseInt(page||1,10)||1);
-  carregarFaturamento();
-}
-
-function fatFiltrar(){
-  FAT_STATE.page=1;
-  carregarFaturamento();
-}
-
-function exportarFaturamento(tipo){
-  const qs=_fatQueryString(false);
-  if(tipo==='csv'){
-    window.open('/api/financeiro/faturamento/export.csv?'+qs,'_blank');
-  }else if(tipo==='pdf'){
-    window.print();
-  }
-}
-// Carregar ao abrir a subaba
-document.addEventListener('DOMContentLoaded',()=>{
-  if(document.getElementById('pg-faturamento')){
-    carregarFaturamento();
-  }
-});
-</script>
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -1418,11 +239,7 @@ document.addEventListener('DOMContentLoaded',()=>{
           <canvas id="graf-ponto-dia"></canvas>
         </div>
       </div>
-      <div style="display:none">
-        <canvas id="graf-faturamento-mensal"></canvas>
-        <canvas id="graf-inadimplencia"></canvas>
-        <canvas id="graf-ponto-dia"></canvas>
-      </div>
+
       <!-- ══ BARRA DE AÇÕES SUPERIOR (segmented control) ══ -->
       <div class="rm-dash-actions">
         <button type="button" class="rm-dash-action rm-dash-action--active" onclick="abrirModalPontoDia('bateram')" aria-label="Ponto do dia - colaboradores que bateram ponto">
@@ -1894,12 +711,12 @@ document.addEventListener('DOMContentLoaded',()=>{
             comp = `<a href="${url}" target="_blank"><img src="${url}" style="max-width:40px;max-height:40px"></a>`;
         }
         return `<tr>
-          <td>${d.descricao||''}</td>
+          <td>${escapeHtml(d.descricao||'')}</td>
           <td style="text-align:right;font-weight:700;color:var(--vermelho)">${brl(d.valor)}</td>
-          <td>${d.categoria||''}</td>
-          <td>${d.data||''}</td>
+          <td>${escapeHtml(d.categoria||'')}</td>
+          <td>${escapeHtml(d.data||'')}</td>
           <td>${comp}</td>
-          <td>${d.observacoes||''}</td>
+          <td>${escapeHtml(d.observacoes||'')}</td>
           <td>${d.criado_fmt||''}</td>
           <td>
             <button class="btn b-gh b-sm" onclick="editarDespesa(${d.id})">Editar</button>
@@ -2319,7 +1136,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         <div class="card" style="margin-bottom:0">
           <div class="card-header"><span class="card-title">Assinaturas</span></div>
           <div class="f" style="margin-bottom:10px"><label>Assinatura — empresa (nome/cargo)</label><input id="ass1" placeholder="Ex: João Silva — Gerente Operacional"></div>
-          <div class="f"><label>Assinatura — cliente (nome/cargo)</label><input id="ass2" id="ass2" placeholder="Ex: Maria Souza — Síndica"></div>
+          <div class="f"><label>Assinatura — cliente (nome/cargo)</label><input id="ass2" placeholder="Ex: Maria Souza — Síndica"></div>
         </div>
         <div class="card" style="margin-bottom:0">
           <div class="card-header"><span class="card-title">Observações</span></div>
@@ -4683,7 +3500,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         #pg-assinaturas.on{
           display:block!important;
           position:fixed!important;
-          top:52px!important;
+          top:96px!important;
           left:0!important;
           right:0!important;
           bottom:0!important;
@@ -4692,7 +3509,7 @@ document.addEventListener('DOMContentLoaded',()=>{
           overflow-x:hidden;
           overflow-anchor:none;
           animation:none!important;
-          z-index:10;
+          z-index:100;
         }
         @media(max-width:768px){ #pg-assinaturas.on{padding:12px} }
         #pg-assinaturas .asi-shell{display:flex;flex-direction:row;align-items:flex-start;gap:16px;width:100%;margin:0}
@@ -4858,9 +3675,11 @@ document.addEventListener('DOMContentLoaded',()=>{
             <div class="vazio" style="padding:16px;text-align:center">Nenhum arquivo para pré-visualizar.</div>
           </div>
           <!-- Prévia da página de auditoria -->
-          <div id="asi-audit-preview" style="display:none;margin-top:14px" id="sec-auditoria">
+          <div id="asi-audit-preview" style="display:none;margin-top:14px">
+            <div id="sec-auditoria" style="display:contents">
             <div class="asi-preview-scroll-title" style="background:var(--verde-cl);border-radius:10px 10px 0 0;border:1px solid var(--verde);font-size:13px">📋 Página de Auditoria — prévia em tempo real</div>
             <iframe id="asi-audit-iframe" src="" style="width:100%;height:min(70vh,700px);border:1px solid var(--verde);border-top:none;border-radius:0 0 10px 10px;display:block" loading="lazy" title="Página de Auditoria"></iframe>
+          </div>
           </div>
           <div style="margin-top:10px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
             <button class="btn b-sm" id="asi-toggle-arq-lista" style="background:var(--azul-cc);color:var(--azul);border:1px solid var(--borda)" onclick="toggleAsiArquivosLista()">Mostrar tabela de arquivos</button>
@@ -5532,11 +4351,6 @@ document.addEventListener('DOMContentLoaded',()=>{
       <div style="display:flex;gap:4px;border-bottom:1px solid var(--borda);margin-bottom:12px;padding-bottom:4px">
         <button type="button" class="btn b-az b-sm" id="func-tab-dados" onclick="switchFuncTab('dados')" style="background:var(--azul);color:#fff">📋 Dados</button>
         <button type="button" class="btn b-gh b-sm" id="func-tab-historico" onclick="switchFuncTab('historico')">🕐 Histórico</button>
-      </div>
-
-      <!-- Painel: Dados do Funcionário -->
-      <div id="func-pane-dados" style="display:block">
-        <!-- Conteúdo existente do formulário -->
       </div>
 
       <!-- Painel: Histórico de Alterações -->
@@ -6978,7 +5792,7 @@ async function loadFaturamentoAlert(){
     return;
   }
   qtd.textContent=String(fat.qtd||fat.itens.length||0);
-  list.innerHTML=(fat.itens||[]).map(it=>`<div style="padding:7px 0;border-bottom:1px dashed var(--borda)"><div style="font-size:12px;font-weight:700">${it.cliente_nome||'—'}</div><div style="font-size:11px;color:var(--text-muted)">${it.empresa_nome||'Sem empresa'}</div></div>`).join('');
+  list.innerHTML=(fat.itens||[]).map(it=>`<div style="padding:7px 0;border-bottom:1px dashed var(--borda)"><div style="font-size:12px;font-weight:700">${escapeHtml(it.cliente_nome||'—')}</div><div style="font-size:11px;color:var(--text-muted)">${escapeHtml(it.empresa_nome||'Sem empresa')}</div></div>`).join('');
   card.style.display='block';
 }
 
@@ -7044,7 +5858,7 @@ async function copiarLinkSistema(botao,url){
     botao.textContent='Copiado';
     setTimeout(()=>{botao.textContent=texto;},1200);
   }catch(_){
-    window.prompt('Copie o link:',url);
+    rmPrompt('Copie o link:',url);
   }
 }
 
@@ -8014,7 +6828,7 @@ function busca(q){
   list.style.display='block'; acIdx=-1;
 }
 
-function hl(t,q){return t.replace(new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'),'<mark>$1</mark>');}
+function hl(t,q){return escapeHtml(t||'').replace(new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'),'<mark>$1</mark>');}
 
 function acKey(e){
   const list=document.getElementById('acl');
@@ -8288,8 +7102,8 @@ async function renderHist(page){
     const isVencHist=m.dt_vencimento&&m.dt_vencimento<hoje2&&m.status==='emitida';
     return`<div class="hist-item row-clickable${isVencHist?' hist-vencida':''}" onclick="abrirMedicao(${m.id})" style="${isVencHist?'border-left:3px solid var(--verm)':''}">
     <div>
-      <div class="hist-tit">${m.tipo||'Medição'} ${m.numero} — ${m.cliente_nome}</div>
-      <div class="hist-sub">${m.empresa_nome||'Empresa não informada'} · Ref.: ${fmtMes(m.mes_ref)} · Emitida em ${m.criado_fmt}</div>
+      <div class="hist-tit">${m.tipo||'Medição'} ${m.numero} — ${escapeHtml(m.cliente_nome)}</div>
+      <div class="hist-sub">${escapeHtml(m.empresa_nome||'Empresa não informada'} · Ref.: ${fmtMes(m.mes_ref)} · Emitida em ${m.criado_fmt}</div>
       ${isVencHist?`<div style="font-size:11px;color:var(--verm);font-weight:700">Vencida em ${m.dt_vencimento}</div>`:''}
       ${m.dt_pagamento?`<div style="font-size:11px;color:var(--verde)">Pago em ${m.dt_pagamento}${m.forma_pagamento?' ('+m.forma_pagamento+')':''}</div>`:''}
     </div>
@@ -8342,12 +7156,12 @@ async function solicitarAssinaturaMedicao(id){
   const porWhatsApp=confirm('Enviar o link de assinatura por WhatsApp?\nOK = enviar por WhatsApp\nCancelar = apenas gerar o link');
   let telefone='';
   if(porWhatsApp){
-    telefone=(prompt('Telefone WhatsApp (opcional).\nDeixe vazio para usar o telefone cadastrado no cliente:','')||'').trim();
+    telefone=((await rmPrompt('Telefone WhatsApp','Deixe vazio para usar o telefone cadastrado no cliente:',''))||'').trim();
   }
   const r=await api('/api/medicoes/'+id+'/assinatura/solicitar','POST',{canal:(porWhatsApp?'whatsapp':'link'),telefone});
   if(r.erro){alert(r.erro);return;}
   if(r.link){
-    window.prompt('Link de assinatura (copie para enviar quando necessário):',r.link);
+    await rmPrompt('Link de assinatura','Copie o link para enviar quando necessário:',r.link);
   }
   alert(porWhatsApp?'Link enviado via WhatsApp (quando número válido).':'Link de assinatura gerado com sucesso.');
   renderHist();
@@ -8448,7 +7262,7 @@ async function renderCli(){
     return`<tr class="row-clickable" onclick="openModal('editar',${c.id})">
       <td style="color:var(--text-muted);font-size:11px">${c.numero||''}</td>
       <td><div style="font-weight:700;font-size:13px">${c.nome}</div><div style="font-size:11px;color:var(--text-muted)">${fmtDoc(c.cnpj)||''}</div></td>
-      <td style="font-size:12px">${emp?emp.nome:'—'}</td>
+      <td style="font-size:12px">${emp?escapeHtml(emp.nome):'—'}</td>
       <td style="font-size:11px">${[c.responsavel,fmtTelefone(c.telefone),c.email].filter(Boolean).join(' · ')||'—'}</td>
       <td><span class="pill ${pc}">${c.status}</span></td>
       <td><div class="tac">
@@ -8499,7 +7313,7 @@ async function renderContratosCli(){
     const total=(ct.limpeza||0)+(ct.jardinagem||0)+(ct.portaria||0)+(ct.materiais_equip_locacao||0);
     const pc=ct.status==='Ativo'?'p-vd':ct.status==='Inativo'?'p-ci':'p-vm';
     return `<tr class="row-clickable" onclick="openModalContrato(${ct.cliente_id},${ct.id})">
-      <td><div style="font-weight:700;font-size:13px">${c.nome||'—'}</div><div style="font-size:11px;color:var(--text-muted)">${emp?emp.nome:'—'}</div></td>
+      <td><div style="font-weight:700;font-size:13px">${escapeHtml(c.nome||'—'}</div><div style="font-size:11px;color:var(--text-muted)">${emp?escapeHtml(emp.nome):'—'}</div></td>
       <td style="font-size:11px">${ct.numero||'—'}</td>
       <td style="font-size:12px">${Math.max(0,parseInt(ct.qtd_funcionarios_posto||0,10)||0)}</td>
       <td style="font-size:11px">Limpeza ${brl(ct.limpeza||0)} · Jardinagem ${brl(ct.jardinagem||0)} · Portaria ${brl(ct.portaria||0)} · Mat/Equip/Loc ${brl(ct.materiais_equip_locacao||0)}<br><strong style="color:var(--verde)">Total: ${brl(total)}</strong></td>
@@ -8538,7 +7352,7 @@ async function verFaturasCliente(clienteId, clienteNome){
     const label=st==='paga'?'Paga':st==='cancelada'?'Cancelada':isV?'VENCIDA':st.charAt(0).toUpperCase()+st.slice(1);
     return`<div style="padding:8px 0;border-bottom:1px solid var(--borda);cursor:pointer" onclick="fecharModalFatDetalhe();abrirMedicao(${m.id})">
       <div style="font-weight:700">${m.tipo||'Medição'} Nº ${m.numero||'—'} — ${fmtMes(m.mes_ref)}</div>
-      <div style="font-size:12px;color:var(--text-muted)">${m.empresa_nome||'—'} · Emit. ${m.dt_emissao||'—'} · Venc. ${m.dt_vencimento||'—'}</div>
+      <div style="font-size:12px;color:var(--text-muted)">${escapeHtml(m.empresa_nome||'—'} · Emit. ${m.dt_emissao||'—'} · Venc. ${m.dt_vencimento||'—'}</div>
       <div style="font-size:13px;font-weight:700;color:var(--verde)">${brl(m.valor_bruto)} <span style="font-size:11px;color:${cor};font-weight:600">[${label}]</span></div>
     </div>`;
   }).join('');
@@ -9177,7 +7991,7 @@ async function excluirContratoModal(){
 
 async function aplicarReajusteContrato(contratoId, nomeCliente, numeroContrato){
   const label=(numeroContrato?'contrato '+numeroContrato+' — ':'')+nomeCliente;
-  const valor=prompt('Percentual de reajuste para '+label+' (%):', '');
+  const valor=await rmPrompt('Percentual de reajuste para '+label+' (%):', '');
   if(valor===null) return;
   const pct=parseFloat(String(valor).replace(',','.'));
   if(Number.isNaN(pct)){alert('Percentual inválido.');return;}
@@ -9195,7 +8009,7 @@ async function renderEmps(){
   el.innerHTML=lista.map(e=>`<div class="row-clickable" onclick="openModalEmp('editar',${e.id})" style="background:var(--azul-cc);border:1.5px solid var(--azul-cl);border-radius:var(--r);padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
     <div>
       <div style="font-weight:700;font-size:15px;color:var(--azul)">${e.nome}</div>
-      <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${e.razao||''} ${e.cnpj?'· CNPJ: '+fmtDoc(e.cnpj):''}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${escapeHtml(e.razao||''} ${e.cnpj?'· CNPJ: '+fmtDoc(e.cnpj):''}</div>
       <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${e.end_fmt||''} ${e.site?'| <a onclick="event.stopPropagation()" href="'+normUrl(e.site)+'" target="_blank" rel="noopener noreferrer">'+e.site+'</a>':''}</div>
       <div style="font-size:11px;color:var(--preto);opacity:.8;margin-top:4px">Certificado: ${e.cert_configurado?(e.cert_ativo?'ativo na empresa':'cadastrado e inativo'):'não cadastrado'} · Política atual: ${certPolicyLabel(document.getElementById('cfg-pdf-cert-policy')?.value||'prefer_empresa')}</div>
     </div>
@@ -11200,7 +10014,7 @@ async function rhJornadaVincularSelecionados(){
   const r=await api('/api/jornadas/'+jid+'/funcionarios','POST',{funcionario_ids:ids});
   if(r?.erro){
     if(Array.isArray(r.conflitos) && r.conflitos.length){
-      const nomes=r.conflitos.slice(0,6).map(c=>`${c.nome||c.funcionario_id} (${c.jornada_atual_nome||'outra jornada'})`).join(', ');
+      const nomes=r.conflitos.slice(0,6).map(c=>`${escapeHtml(c.nome||c.funcionario_id} (${c.jornada_atual_nome||'outra jornada'})`).join(', ');
       const sufixo=r.conflitos.length>6?'...':'';
       showSt('rh-jornada-st',`Não foi possível vincular: ${nomes}${sufixo}. Cada funcionário pode estar em apenas 1 jornada.`,true);
       return;
@@ -12102,7 +10916,7 @@ function previaFichaEPI() {
 }
 
 function _escHtml(s) {
-  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  return escapeHtml(s||'');
 }
 
 function epiInicializar() {
@@ -15037,7 +13851,7 @@ async function fpMarcarPaga(){
   const f = FP_STATE.folhaSelecionada;
   if(!f) return;
   const hoje = new Date().toISOString().slice(0,10);
-  const dt = prompt('Data do pagamento (AAAA-MM-DD):', hoje);
+  const dt = await rmPrompt('Data do pagamento (AAAA-MM-DD):', hoje);
   if(!dt) return;
   const r = await api(`/api/folhas/${f.id}/marcar-paga`, 'POST', {data_pagamento: dt});
   if(!r || r.error || r.erro){ fpAviso(r?.error||r?.erro||'Erro.','e'); return; }
@@ -15078,7 +13892,7 @@ async function fpExportarCnab(){
   const f = FP_STATE.folhaSelecionada;
   if(!f){ fpAviso('Selecione uma folha.','e'); return; }
   const hoje = new Date().toISOString().slice(0,10);
-  const data = prompt('Data de pagamento (AAAA-MM-DD):', f.data_pagamento || hoje);
+  const data = await rmPrompt('Data de pagamento (AAAA-MM-DD):', f.data_pagamento || hoje);
   if(!data) return;
   try{
     const resp=await fetch(`/api/folhas/${f.id}/export.cnab240?data_pagamento=${encodeURIComponent(data)}`,{credentials:'same-origin'});
@@ -15604,7 +14418,7 @@ async function rhSalariosSalvarFolha(){
     showSt(_salSt(),'Nenhum colaborador disponível para salvar.',true);
     return;
   }
-  const fechamento_obs=(prompt('Observação do fechamento da folha:', '')||'').trim();
+  const fechamento_obs=(await rmPrompt('Observação do fechamento da folha:', '')||'').trim();
   const body={competencia:comp,valores,fechamento_obs};
   if(empresaId) body.empresa_id=parseInt(empresaId,10);
   const r=await api('/api/financeiro/salarios/fechar','POST',body);
@@ -15773,7 +14587,7 @@ async function _renderFuncionariosImpl(){
       <td><div style="font-weight:700">${f.nome}</div><div style="font-size:11px;color:var(--text-muted)">${fmtDoc(f.cpf)||''}</div></td>
       <td><div>${f.cargo||'—'}</div><div style="font-size:11px;color:var(--text-muted)">${f.funcao||''}</div></td>
       <td style="font-size:11px">${f.posto_operacional||'Reserva tecnica'}</td>
-      <td>${emp?emp.nome:'—'}</td>
+      <td>${emp?escapeHtml(emp.nome):'—'}</td>
       <td>${[f.email,fmtTelefone(f.telefone)].filter(Boolean).join(' · ')||'—'}</td>
       <td><div style="font-size:11px">${esc(appVer)}</div><div style="font-size:10px;color:var(--text-muted)">${esc(appVerTs)}</div><div style="margin-top:3px">${appBadge}</div></td>
       <td><span class="pill ${ativo?'p-vd':(isFerias(f)?'p-az':'p-ci')}">${f.status||'Ativo'}</span></td>
@@ -16025,7 +14839,7 @@ async function uploadArquivoFuncionarioModal(){
   fd.append('arquivo',f);
   fd.append('categoria',document.getElementById('farq-cat').value);
   fd.append('competencia',document.getElementById('farq-comp').value.trim()||_compMesAtual());
-  const optCanal=prompt('Como deseja solicitar a assinatura?\n1 = Enviar link via WhatsApp\n2 = Gerar link (sem envio automático)\n3 = Solicitar assinatura no app\n4 = Não solicitar assinatura\n\nDigite 1, 2, 3 ou 4:','1');
+  const optCanal=await rmPrompt('Como deseja solicitar a assinatura?\n1 = Enviar link via WhatsApp\n2 = Gerar link (sem envio automático)\n3 = Solicitar assinatura no app\n4 = Não solicitar assinatura\n\nDigite 1, 2, 3 ou 4:','1');
   if(optCanal===null) return;
   const mapaCanal={'1':'whatsapp','2':'link','3':'app','4':'nao'};
   const canalEscolhido=mapaCanal[(optCanal||'').trim()];
@@ -16372,7 +15186,7 @@ async function uploadSSTArquivo(){
   const comp=document.getElementById('sst-comp').value.trim()||_compMesAtual();
   const f=document.getElementById('sst-arq').files?.[0];
   if(!fid||!f){alert('Selecione funcionário e arquivo.');return;}
-  const optCanal=prompt('Deseja solicitar assinatura deste documento?\n1 = Não solicitar assinatura\n2 = Sim, enviar link via WhatsApp\n3 = Sim, apenas gerar link\n4 = Sim, assinatura pelo app\n\nDigite 1, 2, 3 ou 4:','1');
+  const optCanal=await rmPrompt('Deseja solicitar assinatura deste documento?\n1 = Não solicitar assinatura\n2 = Sim, enviar link via WhatsApp\n3 = Sim, apenas gerar link\n4 = Sim, assinatura pelo app\n\nDigite 1, 2, 3 ou 4:','1');
   if(optCanal===null) return;
   const mapaCanal={'1':'nao','2':'whatsapp','3':'link','4':'app'};
   const canalAss=mapaCanal[(optCanal||'').trim()];
@@ -16745,7 +15559,7 @@ async function decidirOC(id,acao){
   if(acao==='aprovar'){
     if(!confirm('Aprovar esta ordem de compra?'))return;
   }else{
-    motivo=prompt('Informe o motivo da reprovação:')||'';
+    motivo=await rmPrompt('Informe o motivo da reprovação:')||'';
     if(!motivo.trim()){showSt('st-compras','A reprovação exige um motivo.',true);return;}
   }
   const r=await api('/api/ordens-compra/'+id+'/decisao','POST',{acao,motivo:motivo.trim()});
@@ -17795,7 +16609,7 @@ async function benSalvarFolha(){
 async function benFecharFolha(){
   const comp=benComp(); const empresaId=benEmp()?parseInt(benEmp(),10):null;
   if(!/^\d{4}-\d{2}$/.test(comp)){ showSt('st-benef','Competência inválida.',true); return; }
-  const obs=(prompt('Observação do fechamento (opcional):','')||'').trim();
+  const obs=(await rmPrompt('Observação do fechamento (opcional):','')||'').trim();
   const body={competencia:comp,fechamento_obs:obs}; if(empresaId) body.empresa_id=empresaId;
   const r=await api('/api/beneficios/fechar','POST',body);
   if(r?.erro){ showSt('st-benef',r.erro,true); return; }
@@ -18837,8 +17651,8 @@ async function mapsExcluirComunicado(id){
   await mapsCarregarListaComunicados();
 }
 
-function escHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');}
-function esc(s){return escHtml(s);}
+function escHtml(s){return escapeHtml(String(s||'')).replace(/\n/g,'<br>');}
+function esc(s){return escapeHtml(s||'');}
 
 async function mapsVerificarBadgeGlobal(){
   try{
@@ -18855,7 +17669,7 @@ setInterval(mapsVerificarBadgeGlobal,30000);
 async function rhdProcessar(){
   const f=document.getElementById('rhd-arq').files?.[0];
   if(!f){alert('Selecione o arquivo PDF.');return;}
-  const optAss=prompt('Deseja solicitar assinatura durante a separação?\n1 = Não solicitar assinatura\n2 = Solicitar via WhatsApp\n3 = Apenas gerar link\n4 = Solicitar assinatura no app\n\nDigite 1, 2, 3 ou 4:','1');
+  const optAss=await rmPrompt('Deseja solicitar assinatura durante a separação?\n1 = Não solicitar assinatura\n2 = Solicitar via WhatsApp\n3 = Apenas gerar link\n4 = Solicitar assinatura no app\n\nDigite 1, 2, 3 ou 4:','1');
   if(optAss===null) return;
   const mapaAss={'1':'nao','2':'whatsapp','3':'link','4':'app'};
   const canalAss=mapaAss[(optAss||'').trim()];
@@ -19087,7 +17901,7 @@ function waRenderConversas(){
   const lista=q ? _waConversasTodas.filter(c=>((c.nome||c.numero||'').toLowerCase().includes(q)||(c.numero||'').includes(q))) : _waConversasTodas;
   if(!lista||!lista.length){el.innerHTML='<div class="vazio">Nenhuma conversa ainda.</div>';return;}
   el.innerHTML=lista.map(c=>`<div class="hist-item" style="cursor:pointer;padding:10px 12px;border-bottom:1px solid var(--borda)" onclick="abrirWAConversa('${c.numero}','${(c.nome||c.numero).replace(/'/g,"\\'")}')">
-    <div style="font-weight:700;font-size:13px">${c.nome||c.numero}</div>
+    <div style="font-weight:700;font-size:13px">${escapeHtml(c.nome||c.numero}</div>
     <div style="font-size:11px;color:var(--text-muted)">${fmtTelefone(c.numero)} · ${c.ultima_msg_fmt||''}</div>
   </div>`).join('');
 }
@@ -19400,7 +18214,7 @@ async function salvarWAConfigHumano(){
 }
 
 async function testarWA(){
-  const num=prompt('Número para teste (com DDI, ex: 5511999998888):');
+  const num=await rmPrompt('Número para teste (com DDI, ex: 5511999998888):');
   if(!num)return;
   showSt('wa-cfg-st','Testando conexão...',false);
   const r=await api('/api/config/whatsapp/testar','POST',{numero:num});
@@ -19408,7 +18222,7 @@ async function testarWA(){
 }
 
 async function testarWACliente(){
-  const num=prompt('Número para teste da API cliente (com DDI, ex: 5511999998888):');
+  const num=await rmPrompt('Número para teste da API cliente (com DDI, ex: 5511999998888):');
   if(!num)return;
   showSt('wa-cfg-st','Testando conexão da API cliente...',false);
   const r=await api('/api/config/whatsapp/testar','POST',{numero:num,tipo:'cliente'});
@@ -19590,7 +18404,7 @@ async function salvarIAWAConfig(){
 }
 
 async function testarIAWA(){
-  const texto=prompt('Digite uma mensagem para a IA responder:','Olá, gostaria de saber sobre os serviços da RM Facilities.');
+  const texto=await rmPrompt('Digite uma mensagem para a IA responder:','Olá, gostaria de saber sobre os serviços da RM Facilities.');
   if(!texto)return;
   const numero=(document.getElementById('iawa-numero-teste').value||'5511999998888').trim();
   showSt('iawa-st','Testando IA...',false);
@@ -20306,7 +19120,7 @@ function atualizarGateCarimbo(env){
 
 async function enviarEnvelopeAtual(){
   if(!_asiEnvelopeId) return;
-  const op=(prompt('Canal de envio:\n1 = WhatsApp\n2 = E-mail\n3 = Ambos\n4 = Apenas gerar links','1')||'').trim();
+  const op=(await rmPrompt('Canal de envio:\n1 = WhatsApp\n2 = E-mail\n3 = Ambos\n4 = Apenas gerar links','1')||'').trim();
   const mapa={'1':'whatsapp','2':'email','3':'ambos','4':'link'};
   const canal=mapa[op];
   if(!canal){ alert('Opção inválida.'); return; }
@@ -20347,7 +19161,7 @@ async function copiarLinkSignatario(sigId){
       await navigator.clipboard.writeText(link);
       alert(`Link copiado para ${j.nome||'signatário'}.`);
     }catch(_){
-      prompt('Copie o link abaixo:',link);
+      await rmPrompt('Copie o link abaixo:',link);
     }
   }catch(e){
     alert('Erro ao obter link do signatário.');
@@ -20620,6 +19434,1222 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 
+
+<!-- ════ MODAIS UTILITÁRIOS ════════════════════════════════════════════ -->
+<!-- Modal Enviar Proposta Comercial -->
+<div id="modal-enviar-proposta" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:4000;align-items:center;justify-content:center;padding:16px">
+  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:520px;width:100%;padding:28px 24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+      <span style="font-size:16px;font-weight:700">📨 Enviar Proposta</span>
+      <button class="btn b-sm" style="background:transparent;font-size:18px;padding:0 8px" onclick="pcFecharModalEnvio()">✕</button>
+    </div>
+    <div id="mep-numero" style="background:#f0f6ff;border:1px solid #c5d9f0;border-radius:6px;padding:8px 12px;font-size:13px;margin-bottom:16px;font-weight:600;color:#205d8a"></div>
+
+    <!-- Canal -->
+    <div class="f" style="margin-bottom:14px">
+      <label>Canal de envio</label>
+      <div style="display:flex;gap:10px;margin-top:6px;flex-wrap:wrap">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px">
+          <input type="radio" name="mep-canal" value="email" checked onchange="_mepToggleCanal(this.value)"> 📧 E-mail
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px">
+          <input type="radio" name="mep-canal" value="whatsapp" onchange="_mepToggleCanal(this.value)"> 💬 WhatsApp
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px">
+          <input type="radio" name="mep-canal" value="ambos" onchange="_mepToggleCanal(this.value)"> E-mail + WhatsApp
+        </label>
+      </div>
+    </div>
+
+    <!-- Campos Email -->
+    <div id="mep-campos-email">
+      <div class="f" style="margin-bottom:12px">
+        <label>Para (separe vários e-mails por vírgula)</label>
+        <input id="mep-email" type="text" class="inp" placeholder="contato@empresa.com.br, financeiro@empresa.com.br" style="width:100%">
+      </div>
+    </div>
+    <!-- Campos WhatsApp -->
+    <div id="mep-campos-whatsapp" style="display:none">
+      <div class="f" style="margin-bottom:12px">
+        <label>WhatsApp do destinatário (com DDD e código do país)</label>
+        <input id="mep-telefone" type="tel" class="inp" placeholder="5511912345678" style="width:100%">
+        <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Formato internacional: 55 + DDD + número. Ex: 5511912345678</div>
+      </div>
+    </div>
+
+    <!-- Mensagem personalizada -->
+    <div class="f" style="margin-bottom:18px">
+      <label>Mensagem personalizada (opcional)</label>
+      <textarea id="mep-mensagem" class="inp" rows="4" placeholder="Escreva uma mensagem personalizada para o cliente…" style="width:100%;resize:vertical"></textarea>
+    </div>
+
+    <div id="mep-feedback" style="display:none;margin-bottom:12px"></div>
+
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn b-gh b-sm" onclick="pcFecharModalEnvio()">Cancelar</button>
+      <button id="mep-btn-enviar" class="btn b-sm" style="background:#205d8a;color:#fff" onclick="pcEnviarProposta()">Enviar</button>
+    </div>
+  </div>
+</div>
+<div id="modal-fat-agendado" role="status" aria-live="polite" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:4000;align-items:center;justify-content:center;padding:16px">
+  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:440px;width:100%;padding:24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <strong>Faturamento agendado</strong>
+      <button type="button" class="btn b-ci b-sm" onclick="fatFecharAgendamento()" aria-label="Fechar aviso">×</button>
+    </div>
+    <div id="modal-fat-agendado-msg" style="font-size:14px;line-height:1.5;margin-top:12px"></div>
+  </div>
+</div>
+<div id="modal-rm-aviso" role="status" aria-live="polite" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:11000;align-items:center;justify-content:center;padding:16px">
+  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:440px;width:100%;padding:24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <strong>Aviso</strong>
+      <button type="button" class="btn b-ci b-sm" onclick="rmFecharAviso()" aria-label="Fechar aviso">×</button>
+    </div>
+    <div id="modal-rm-aviso-msg" style="font-size:14px;line-height:1.5;margin-top:12px;white-space:pre-wrap;max-height:60vh;overflow-y:auto"></div>
+  </div>
+</div>
+<!-- Modal Confirmação Genérica -->
+<div id="modal-rm-confirm" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:3000;align-items:center;justify-content:center;padding:16px">
+  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:420px;width:100%;padding:28px 24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
+    <div id="modal-rm-confirm-titulo" style="font-size:16px;font-weight:700;margin-bottom:10px"></div>
+    <div id="modal-rm-confirm-msg" style="font-size:14px;margin-bottom:24px;line-height:1.5;opacity:.85"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button id="modal-rm-confirm-cancel" class="btn b-gh b-sm">Cancelar</button>
+      <button id="modal-rm-confirm-ok" class="btn b-ci b-sm">Confirmar</button>
+    </div>
+  </div>
+</div>
+<!-- Modal Prompt (entrada de texto) -->
+<div id="modal-rm-prompt" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:3000;align-items:center;justify-content:center;padding:16px">
+  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:420px;width:100%;padding:28px 24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
+    <div id="modal-rm-prompt-titulo" style="font-size:16px;font-weight:700;margin-bottom:10px"></div>
+    <div id="modal-rm-prompt-msg" style="font-size:14px;margin-bottom:16px;line-height:1.5;opacity:.85"></div>
+    <input id="modal-rm-prompt-input" type="text" style="width:100%;padding:8px 12px;border:1px solid var(--borda);border-radius:8px;font-size:14px;margin-bottom:20px" autocomplete="off">
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button id="modal-rm-prompt-cancel" class="btn b-gh b-sm">Cancelar</button>
+      <button id="modal-rm-prompt-ok" class="btn b-ci b-sm">OK</button>
+    </div>
+  </div>
+</div>
+<!-- Modal Marcar como Paga -->
+<div id="modal-marcar-paga" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:3000;align-items:center;justify-content:center;padding:16px">
+  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:380px;width:100%;padding:28px 24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
+    <div id="modal-paga-titulo" style="font-size:16px;font-weight:700;margin-bottom:20px">Confirmar Pagamento</div>
+    <div style="margin-bottom:14px">
+      <label style="font-size:13px;font-weight:600;display:block;margin-bottom:5px">Data do pagamento</label>
+      <input type="date" id="modal-paga-dt" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px">
+    </div>
+    <div style="margin-bottom:24px">
+      <label style="font-size:13px;font-weight:600;display:block;margin-bottom:5px">Forma de pagamento</label>
+      <input type="text" id="modal-paga-forma" placeholder="PIX, Transferência, Boleto..." style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px">
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button id="modal-paga-cancel" class="btn b-gh b-sm">Cancelar</button>
+      <button id="modal-paga-ok" class="btn b-sm" style="background:var(--verde);color:#fff">✓ Confirmar pagamento</button>
+    </div>
+  </div>
+</div>
+<!-- Modal Enviar por E-mail -->
+<div id="modal-enviar-email-fat" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:3000;align-items:center;justify-content:center;padding:16px">
+  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:380px;width:100%;padding:28px 24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
+    <div style="font-size:16px;font-weight:700;margin-bottom:8px">Enviar Fatura por E-mail</div>
+    <div id="modal-email-fat-sub" style="font-size:13px;opacity:.6;margin-bottom:20px"></div>
+    <div style="margin-bottom:24px">
+      <label style="font-size:13px;font-weight:600;display:block;margin-bottom:5px">E-mail do destinatário</label>
+      <input type="email" id="modal-email-fat-input" placeholder="Deixe em branco para usar o e-mail do cliente" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px">
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button id="modal-email-fat-cancel" class="btn b-gh b-sm">Cancelar</button>
+      <button id="modal-email-fat-ok" class="btn b-az b-sm">✉ Enviar</button>
+    </div>
+  </div>
+</div>
+<!-- Modal Editar Despesa -->
+<div id="modal-editar-desp" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:3000;align-items:center;justify-content:center;padding:16px">
+  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:440px;width:100%;padding:28px 24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
+    <div style="font-size:16px;font-weight:700;margin-bottom:20px">Editar Despesa</div>
+    <div style="display:grid;gap:12px">
+      <div>
+        <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Descrição *</label>
+        <input type="text" id="desp-edit-descricao" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div>
+          <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Valor *</label>
+          <input type="text" id="desp-edit-valor" placeholder="0.00" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px">
+        </div>
+        <div>
+          <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Data</label>
+          <input type="date" id="desp-edit-data" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px">
+        </div>
+      </div>
+      <div>
+        <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Categoria</label>
+        <input type="text" id="desp-edit-categoria" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px">
+      </div>
+      <div>
+        <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Observações</label>
+        <textarea id="desp-edit-obs" rows="2" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px;resize:vertical"></textarea>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px">
+      <button id="desp-edit-cancel" class="btn b-gh b-sm">Cancelar</button>
+      <button id="desp-edit-ok" class="btn b-az b-sm">Salvar alterações</button>
+    </div>
+  </div>
+</div>
+<!-- Modal Vincular Conciliação -->
+<div id="modal-vincular-conc" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:3000;align-items:center;justify-content:center;padding:16px">
+  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:380px;width:100%;padding:28px 24px;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
+    <div id="modal-vinc-titulo" style="font-size:16px;font-weight:700;margin-bottom:8px">Vincular Fatura</div>
+    <div id="modal-vinc-subtitle" style="font-size:13px;opacity:.6;margin-bottom:18px"></div>
+    <div style="margin-bottom:24px">
+      <label style="font-size:13px;font-weight:600;display:block;margin-bottom:5px">Nº da Fatura</label>
+      <input type="text" id="modal-vinc-num" placeholder="Ex: FAT-2025-001" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--borda);border-radius:var(--r);background:var(--cinza-cl);color:var(--preto);font-size:13px">
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button id="modal-vinc-cancel" class="btn b-gh b-sm">Cancelar</button>
+      <button id="modal-vinc-ok" class="btn b-az b-sm">Vincular</button>
+    </div>
+  </div>
+</div>
+<!-- ════ FIM MODAIS UTILITÁRIOS ═══════════════════════════════════════ -->
+<!-- Modal Ponto do Dia (centralizado, com backdrop) -->
+<div class="rm-modal-overlay" id="modal-ponto-dia" onclick="if(event.target===this)fecharModalPontoDia()">
+  <div class="rm-modal">
+    <div class="rm-modal-header">
+      <div>
+        <div class="rm-modal-title" id="modal-ponto-titulo">Ponto do dia</div>
+        <div class="rm-modal-subtitle" id="modal-ponto-subtitulo"></div>
+      </div>
+      <button type="button" class="rm-modal-close" onclick="fecharModalPontoDia()">&times;</button>
+    </div>
+    <div style="padding:4px 12px 8px;border-bottom:1px solid var(--rm-border)">
+      <input type="text" id="modal-ponto-busca" placeholder="Buscar por nome, posto ou empresa..." oninput="_pontoDiaFiltrar()" style="width:100%;margin:10px 0;box-sizing:border-box;background:var(--cinza-cl);color:var(--preto);border:1px solid var(--rm-border);border-radius:var(--r);padding:8px 10px;font-size:13px">
+    </div>
+    <div class="rm-modal-body" id="modal-ponto-body">Carregando...</div>
+  </div>
+</div>
+
+<!-- Modal Correções de Ponto (Solicitações do App) -->
+<div id="modal-correcoes-ponto" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1100;overflow-y:auto;padding:24px 16px">
+  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:720px;margin:40px auto;padding:0;position:relative;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--borda)">
+      <div>
+        <div style="font-size:16px;font-weight:700;color:var(--preto)">📋 Solicitações de Correção de Ponto</div>
+        <div style="font-size:12px;opacity:.55;color:var(--preto);margin-top:2px" id="modal-correcoes-subtitulo">Enviadas pelo app pelos funcionários</div>
+      </div>
+      <button type="button" onclick="document.getElementById('modal-correcoes-ponto').style.display='none'" style="background:none;border:none;font-size:22px;cursor:pointer;opacity:.5;color:var(--preto);line-height:1">&times;</button>
+    </div>
+    <div style="padding:12px 20px;border-bottom:1px solid var(--borda);display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select id="modal-correcoes-filtro" onchange="renderCorrecoesPonto()" style="font-size:13px;padding:4px 8px;border:1px solid var(--borda);border-radius:var(--r);background:var(--branco);color:var(--preto)">
+        <option value="pendente">Pendentes</option>
+        <option value="todas">Todas</option>
+      </select>
+      <button class="btn b-gh b-sm" onclick="carregarCorrecoesPonto()">🔄 Atualizar</button>
+      <span id="modal-correcoes-count" style="font-size:12px;opacity:.6"></span>
+    </div>
+    <div id="modal-correcoes-body" style="padding:12px 20px 24px;max-height:65vh;overflow-y:auto">Carregando...</div>
+    <div id="st-correcoes-ponto" class="st" style="margin:0 20px 16px"></div>
+  </div>
+</div>
+<div id="modal-fat-detalhe" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;overflow-y:auto;padding:24px 16px">
+  <div style="background:var(--branco);color:var(--preto);border-radius:10px;max-width:600px;margin:40px auto;padding:24px;position:relative">
+    <span class="close" style="color:var(--text-muted)" onclick="fecharModalFatDetalhe()">&times;</span>
+    <div id="fat-detalhe-body">Carregando...</div>
+  </div>
+</div>
+<script nonce="{{ g.csp_nonce }}">
+// ── Funções utilitárias de modal (substitutos de prompt/confirm) ──────────────
+let _rmAvisoTimer=null,_rmAvisoAtual='',_rmAvisosPendentes=[];
+function rmMostrarAviso(mensagem){
+  const texto=String(mensagem||'').trim();
+  if(!texto||texto===_rmAvisoAtual||_rmAvisosPendentes.includes(texto))return;
+  _rmAvisosPendentes.push(texto);
+  if(!_rmAvisoAtual)rmProximoAviso();
+}
+function rmProximoAviso(){
+  _rmAvisoAtual=_rmAvisosPendentes.shift()||'';
+  const modal=document.getElementById('modal-rm-aviso');
+  if(!_rmAvisoAtual){modal.style.display='none';return;}
+  document.getElementById('modal-rm-aviso-msg').textContent=_rmAvisoAtual;
+  modal.style.display='flex';
+  _rmAvisoTimer=setTimeout(rmFecharAviso,5000);
+}
+function rmFecharAviso(){
+  clearTimeout(_rmAvisoTimer);
+  _rmAvisoTimer=null;
+  _rmAvisoAtual='';
+  rmProximoAviso();
+}
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&document.getElementById('modal-rm-aviso').style.display==='flex'){
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    rmFecharAviso();
+  }
+});
+function _rmConfirm(titulo, msg, {okLabel='Confirmar', okStyle='background:var(--verm);color:#fff'}={}) {
+  return new Promise(resolve => {
+    const modal = document.getElementById('modal-rm-confirm');
+    document.getElementById('modal-rm-confirm-titulo').textContent = titulo;
+    document.getElementById('modal-rm-confirm-msg').textContent = msg;
+    const okBtn = document.getElementById('modal-rm-confirm-ok');
+    okBtn.textContent = okLabel;
+    okBtn.style.cssText = okStyle;
+    modal.style.display = 'flex';
+    function onOk()  { modal.style.display='none'; resolve(true);  }
+    function onCan() { modal.style.display='none'; resolve(false); }
+    okBtn.addEventListener('click', onOk, {once:true});
+    document.getElementById('modal-rm-confirm-cancel').addEventListener('click', onCan, {once:true});
+  });
+}
+
+function _rmPrompt(titulo, msg, valor='') {
+  return new Promise(resolve => {
+    const modal = document.getElementById('modal-rm-prompt');
+    const input = document.getElementById('modal-rm-prompt-input');
+    document.getElementById('modal-rm-prompt-titulo').textContent = titulo;
+    document.getElementById('modal-rm-prompt-msg').textContent = msg;
+    input.value = valor;
+    input.focus();
+    modal.style.display = 'flex';
+    function onOk()  { modal.style.display='none'; resolve(input.value); }
+    function onCan() { modal.style.display='none'; resolve(null); }
+    const okBtn = document.getElementById('modal-rm-prompt-ok');
+    const canBtn = document.getElementById('modal-rm-prompt-cancel');
+    const onEnter = (e) => { if(e.key === 'Enter') onOk(); };
+    okBtn.addEventListener('click', onOk, {once:true});
+    canBtn.addEventListener('click', onCan, {once:true});
+    input.addEventListener('keydown', onEnter, {once:true});
+  });
+}
+
+function rmPrompt(titulo, msg, valor='') {
+  return _rmPrompt(titulo, msg, valor);
+}
+function _rmMarcarPaga(numero) {
+  return new Promise((resolve, reject) => {
+    const modal = document.getElementById('modal-marcar-paga');
+    document.getElementById('modal-paga-titulo').textContent = 'Confirmar pagamento — ' + numero;
+    document.getElementById('modal-paga-dt').value = new Date().toISOString().split('T')[0];
+    document.getElementById('modal-paga-forma').value = 'PIX';
+    modal.style.display = 'flex';
+    function onOk() {
+      const dt = document.getElementById('modal-paga-dt').value;
+      const forma = document.getElementById('modal-paga-forma').value || '';
+      if (!dt) return;
+      modal.style.display = 'none';
+      resolve({dt, forma});
+    }
+    function onCan() { modal.style.display='none'; reject(); }
+    document.getElementById('modal-paga-ok').addEventListener('click', onOk, {once:true});
+    document.getElementById('modal-paga-cancel').addEventListener('click', onCan, {once:true});
+  });
+}
+function _rmEnviarEmail(numero) {
+  return new Promise((resolve, reject) => {
+    const modal = document.getElementById('modal-enviar-email-fat');
+    document.getElementById('modal-email-fat-sub').textContent = 'Fatura ' + numero;
+    document.getElementById('modal-email-fat-input').value = '';
+    modal.style.display = 'flex';
+    setTimeout(()=>document.getElementById('modal-email-fat-input').focus(), 80);
+    function onOk()  { modal.style.display='none'; resolve(document.getElementById('modal-email-fat-input').value.trim()); }
+    function onCan() { modal.style.display='none'; reject(); }
+    document.getElementById('modal-email-fat-ok').addEventListener('click', onOk, {once:true});
+    document.getElementById('modal-email-fat-cancel').addEventListener('click', onCan, {once:true});
+  });
+}
+function _rmEditarDespesa(d) {
+  return new Promise((resolve, reject) => {
+    const modal = document.getElementById('modal-editar-desp');
+    document.getElementById('desp-edit-descricao').value = d.descricao||'';
+    document.getElementById('desp-edit-valor').value = d.valor??'';
+    document.getElementById('desp-edit-data').value = d.data||'';
+    document.getElementById('desp-edit-categoria').value = d.categoria||'Outras';
+    document.getElementById('desp-edit-obs').value = d.observacoes||'';
+    modal.style.display = 'flex';
+    setTimeout(()=>document.getElementById('desp-edit-descricao').focus(), 80);
+    function onOk() {
+      const descricao = document.getElementById('desp-edit-descricao').value.trim();
+      if (!descricao) { alert('Descrição é obrigatória.'); return; }
+      const valorTxt = document.getElementById('desp-edit-valor').value.trim();
+      const valor = parseFloat(valorTxt.replace(',','.'));
+      if (!isFinite(valor) || valor < 0) { alert('Valor inválido.'); return; }
+      const categoria = document.getElementById('desp-edit-categoria').value.trim()||'Outras';
+      const data = document.getElementById('desp-edit-data').value.trim();
+      const observacoes = document.getElementById('desp-edit-obs').value.trim();
+      modal.style.display = 'none';
+      resolve({descricao, valor, categoria, data, observacoes});
+    }
+    function onCan() { modal.style.display='none'; reject(); }
+    document.getElementById('desp-edit-ok').addEventListener('click', onOk, {once:true});
+    document.getElementById('desp-edit-cancel').addEventListener('click', onCan, {once:true});
+  });
+}
+function _rmVincularConc(valor) {
+  return new Promise((resolve, reject) => {
+    const modal = document.getElementById('modal-vincular-conc');
+    document.getElementById('modal-vinc-titulo').textContent = 'Vincular Fatura';
+    document.getElementById('modal-vinc-subtitle').textContent = 'Transação de ' + (typeof brl==='function'?brl(valor):valor);
+    document.getElementById('modal-vinc-num').value = '';
+    modal.style.display = 'flex';
+    setTimeout(()=>document.getElementById('modal-vinc-num').focus(), 80);
+    function onOk()  { const v=document.getElementById('modal-vinc-num').value.trim(); if(!v)return; modal.style.display='none'; resolve(v); }
+    function onCan() { modal.style.display='none'; reject(); }
+    document.getElementById('modal-vinc-ok').addEventListener('click', onOk, {once:true});
+    document.getElementById('modal-vinc-cancel').addEventListener('click', onCan, {once:true});
+  });
+}
+// ─────────────────────────────────────────────────────────────────────────────
+const FAT_STATE={page:1,per_page:20,order_by:'dt_emissao',order_dir:'desc'};
+
+function _fatQueryString(includePage=true){
+  const mes=document.getElementById('fat-filtro-mes')?.value||'';
+  const cliente=(document.getElementById('fat-filtro-cliente')?.value||'').trim();
+  const status=document.getElementById('fat-filtro-status')?.value||'';
+  const p=new URLSearchParams();
+  if(mes) p.set('mes_ref',mes);
+  if(cliente) p.set('cliente',cliente);
+  if(status) p.set('status',status);
+  p.set('order_by',FAT_STATE.order_by);
+  p.set('order_dir',FAT_STATE.order_dir);
+  if(includePage){
+    p.set('page',String(FAT_STATE.page));
+    p.set('per_page',String(FAT_STATE.per_page));
+  }
+  return p.toString();
+}
+
+function abrirModalFatDetalhe(id){
+  const modal=document.getElementById('modal-fat-detalhe');
+  const body=document.getElementById('fat-detalhe-body');
+  modal.style.display='block';
+  body.innerHTML='Carregando...';
+  api('/api/medicoes/'+id).then(m=>{
+    let html=`<div style='font-size:18px;font-weight:700;margin-bottom:8px'>Fatura Nº ${m.numero||''}</div>`;
+    html+=`<div><b>Cliente:</b> ${m.cliente_nome||''} (${fmtDoc(m.cliente_cnpj)||''})</div>`;
+    const _empNome=(m.empresa_nome&&!m.empresa_nome.toLowerCase().startsWith('selecione'))?m.empresa_nome:'';
+    html+=`<div><b>Empresa:</b> ${_empNome||'—'}</div>`;
+    html+=`<div><b>Mês Ref.:</b> ${m.mes_ref||''}</div>`;
+    html+=`<div><b>Emissão:</b> ${m.dt_emissao||''} <b>Vencimento:</b> ${m.dt_vencimento||''}</div>`;
+    html+=`<div><b>Valor:</b> <span style='color:var(--verde);font-weight:700'>${brl(m.valor_bruto)}</span></div>`;
+    html+=`<div><b>Status:</b> <span class='pill'>${m.status||''}</span></div>`;
+    if(m.dt_pagamento){html+=`<div><b>Pago em:</b> ${m.dt_pagamento} ${m.forma_pagamento?'('+m.forma_pagamento+')':''}</div>`;}
+    if(m.svcs&&m.svcs.length){
+      html+='<div style="margin-top:10px"><b>Serviços:</b><ul style="margin:0 0 0 18px">'+m.svcs.map(s=>`<li>${(s&&s.desc)||''} ${(s&&s.vtot)?'— '+brl(s.vtot):''}</li>`).join('')+'</ul></div>';
+    }
+    if(m.observacoes){html+=`<div style='margin-top:10px'><b>Observações:</b> ${m.observacoes}</div>`;}
+    html+=`<div style='margin-top:14px;display:flex;flex-wrap:wrap;gap:6px'>
+      <button class='btn b-az b-sm' onclick='editarFatura(${m.id})'>Editar</button>
+      <button class='btn b-sm' style='background:var(--verde);color:#fff' onclick='marcarComoPaga(${m.id},"${(m.numero||'').replace(/"/g,"&quot;")}")' ${(m.status==='paga'||m.status==='cancelada')?'disabled':''}>✓ Marcar como paga</button>
+      <button class='btn b-gh b-sm' onclick='enviarFaturaPorEmail(${m.id},"${(m.numero||'').replace(/"/g,"&quot;")}")'>✉ Enviar por e-mail</button>
+      <button class='btn b-sm' style='background:var(--laranja);color:#fff' onclick='verEncargos(${m.id},"${(m.numero||'').replace(/"/g,"&quot;")}")' ${(m.status==='paga'||m.status==='cancelada')?'disabled':''}>⚡ Encargos/Multa</button>
+      <button class='btn b-ci b-sm' onclick='cancelarFatura(${m.id},"${(m.numero||'').replace(/"/g,"&quot;")}")' ${m.status==='cancelada'?'disabled':''}>Cancelar Fatura</button>
+    </div>`;
+    body.innerHTML=html;
+  });
+}
+function fecharModalFatDetalhe(){document.getElementById('modal-fat-detalhe').style.display='none';}
+function editarFatura(id){fecharModalFatDetalhe();abrirMedicao(id);}
+async function cancelarFatura(id,numero){
+  const ok = await _rmConfirm('Cancelar Fatura', 'Cancelar a fatura '+numero+'? Ela ficará marcada como cancelada.', {okLabel:'Cancelar Fatura'});
+  if(!ok)return;
+  const r=await api('/api/medicoes/'+id+'/status','PUT',{status:'cancelada'});
+  if(r&&r.erro){alert(r.erro);return;}
+  fecharModalFatDetalhe();
+  carregarFaturamento();
+}
+async function marcarComoPaga(id,numero){
+  let dt, forma;
+  try { const r = await _rmMarcarPaga(numero); dt=r.dt; forma=r.forma; } catch(e){ return; }
+  const r=await api('/api/medicoes/'+id+'/status','PUT',{status:'paga',dt_pagamento:dt,forma_pagamento:forma});
+  if(r&&r.erro){alert(r.erro);return;}
+  fecharModalFatDetalhe();
+  renderHist();
+  if(typeof carregarFaturamento==='function') carregarFaturamento();
+  loadDash();
+  toast('Fatura '+numero+' marcada como paga!','ok');
+}
+async function enviarFaturaPorEmail(id,numero){
+  let email;
+  try { email = await _rmEnviarEmail(numero); } catch(e){ return; }
+  const body2=email?{email}:{};
+  const r=await api('/api/medicoes/'+id+'/enviar-email','POST',body2);
+  if(r&&r.erro){alert('Erro: '+r.erro);return;}
+  toast('Fatura '+numero+' enviada para '+(r.enviado_para||'o cliente')+'!','ok');
+}
+document.getElementById('modal-fat-detalhe').addEventListener('click',function(e){if(e.target===this)fecharModalFatDetalhe();});
+
+// ============================================================
+// ENCARGOS / JUROS / MULTA
+// ============================================================
+async function verEncargos(id,numero){
+  const r=await api('/api/medicoes/'+id+'/calcular-encargos','POST',{});
+  if(!r||r.erro){alert(r&&r.erro?r.erro:'Erro ao calcular encargos');return;}
+  const msg=`Fatura ${numero} — ${r.dias_atraso} dia(s) de atraso\n`+
+    `Multa: ${brl(r.valor_multa)}\nJuros: ${brl(r.valor_juros)}\n`+
+    `Total encargos: ${brl(r.total_encargos)}\nTotal com encargos: ${brl(r.total_com_encargos)}\n\n`+
+    `Deseja aplicar os encargos à fatura?`;
+  if(!confirm(msg))return;
+  const r2=await api('/api/medicoes/'+id+'/calcular-encargos','POST',{aplicar:true});
+  if(r2&&r2.ok!==false) toast('Encargos aplicados!','ok');
+  else if(r2&&r2.erro) alert(r2.erro);
+}
+
+// ============================================================
+// CONCILIAÇÃO BANCÁRIA OFX
+// ============================================================
+let _concPage=1,_concLoteId='';
+async function concInicializar(){
+  const sel=document.getElementById('conc-empresa');
+  if(sel&&!sel.options.length){
+    const emps=await api('/api/empresas');
+    sel.innerHTML='';
+    const lista=Array.isArray(emps)?emps:[];
+    if(!lista.length){
+      const o=document.createElement('option');
+      o.value='';
+      o.textContent=(emps&&emps.erro)?('Sem acesso: '+emps.erro):'Nenhuma empresa ativa encontrada';
+      sel.appendChild(o);
+    }else{
+      lista.forEach(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=e.nome;sel.appendChild(o);});
+    }
+  }
+  const lotes=await api('/api/conciliacao/lotes');
+  const sl=document.getElementById('conc-filtro-lote');
+  if(sl){
+    while(sl.options.length>1)sl.remove(1);
+    (lotes||[]).forEach(l=>{const o=document.createElement('option');o.value=l.id;o.textContent=l.arquivo_nome+' ('+l.importado_fmt+')';sl.appendChild(o);});
+  }
+  concCarregar();
+}
+async function concImportar(){
+  const f=document.getElementById('conc-arquivo');
+  if(!f||!f.files.length){alert('Selecione um arquivo OFX');return;}
+  const empId=document.getElementById('conc-empresa').value||'';
+  const fd=new FormData();
+  fd.append('arquivo',f.files[0]);
+  fd.append('empresa_id',empId);
+  const resp=await fetch('/api/conciliacao/importar',{method:'POST',body:fd});
+  const r=await resp.json();
+  if(r.erro){alert('Erro: '+r.erro);return;}
+  toast('Importado! '+r.total+' transações.','ok');
+  f.value='';
+  concInicializar();
+}
+async function concCarregar(page){
+  page=page||1; _concPage=page;
+  const lote=document.getElementById('conc-filtro-lote')?.value||'';
+  const status=document.getElementById('conc-filtro-status')?.value||'';
+  const qs=new URLSearchParams({page:page,per_page:50});
+  if(lote)qs.set('lote_id',lote);
+  if(status)qs.set('status',status);
+  const r=await api('/api/conciliacao/transacoes?'+qs);
+  const tb=document.getElementById('tb-conciliacao');
+  if(!tb)return;
+  if(!r||!r.items||!r.items.length){tb.innerHTML='<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--text-muted)">Nenhuma transação.</td></tr>';concRenderPag(0,1,50);return;}
+  tb.innerHTML=r.items.map(t=>{
+    const pago=t.medicao_id?`<span style='color:var(--verde)'>✓ ${t.medicao_numero} — ${t.medicao_cliente}</span>`:'<span style="color:var(--text-muted)">—</span>';
+    const btnConc=t.medicao_id?
+      `<button class='btn b-sm' style='background:var(--verm);color:#fff;padding:2px 7px' onclick='concDesvincular(${t.id})'>Desvincular</button>`:
+      `<button class='btn b-az b-sm' style='padding:2px 7px' onclick='concVincular(${t.id},${t.valor})'>Vincular</button>`;
+    return `<tr>
+      <td>${t.data_mov||''}</td>
+      <td style='max-width:200px;overflow:hidden;text-overflow:ellipsis'>${t.historico||''}</td>
+      <td>${t.num_doc||''}</td>
+      <td><span class='pill ${t.tipo==='C'?'p-vd':'p-vm'}'>${t.tipo==='C'?'Crédito':'Débito'}</span></td>
+      <td style='font-weight:700'>${brl(t.valor)}</td>
+      <td>${pago}</td>
+      <td>${btnConc}</td>
+    </tr>`;
+  }).join('');
+  concRenderPag(r.total,r.page,r.per_page);
+}
+function concRenderPag(total,page,per){
+  const el=document.getElementById('conc-pag'); if(!el)return;
+  const pages=Math.ceil(total/per)||1;
+  el.innerHTML='';
+  for(let i=1;i<=pages;i++){
+    const b=document.createElement('button');
+    b.className='btn b-gh b-sm';
+    if(i===page)b.style.background='var(--azul)';
+    b.textContent=String(i);
+    b.onclick=()=>concCarregar(i);
+    el.appendChild(b);
+  }
+}
+async function concAuto(){
+  const lote=document.getElementById('conc-filtro-lote')?.value||'';
+  const body=lote?{lote_id:parseInt(lote)}:{};
+  const r=await api('/api/conciliacao/auto','POST',body);
+  if(r&&r.ok)toast(`Auto-conciliadas: ${r.conciliadas} de ${r.pendentes_total}`,'ok');
+  concCarregar(_concPage);
+}
+async function concVincular(txId,valor){
+  let num;
+  try { num = await _rmVincularConc(valor); } catch(e){ return; }
+  const lista=await api('/api/medicoes?per_page=0');
+  const m=(lista||[]).find(x=>x.numero&&x.numero.trim()===num.trim());
+  if(!m){alert('Fatura não encontrada com número: '+num);return;}
+  const r=await api('/api/conciliacao/'+txId+'/conciliar','POST',{medicao_id:m.id});
+  if(r&&r.ok)toast('Vinculado!','ok');
+  concCarregar(_concPage);
+}
+async function concDesvincular(txId){
+  const ok = await _rmConfirm('Remover Vínculo', 'Remover vínculo desta transação?', {okLabel:'Remover'});
+  if(!ok)return;
+  const r=await api('/api/conciliacao/'+txId+'/conciliar','POST',{medicao_id:null});
+  if(r&&r.ok)toast('Desvinculado.','ok');
+  concCarregar(_concPage);
+}
+
+// ============================================================
+// RÉGUA DE COBRANÇA
+// ============================================================
+let _fatEnvioSugestoesTimer=null;
+let _fatEnvioEmpresas=[],_fatEnvioEmpresasCarregadas=false;
+function fatEnvioEsc(v){return String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));}
+async function fatEnvioBuscarCliente(){
+  clearTimeout(_fatEnvioSugestoesTimer);
+  const q=(document.getElementById('fat-envio-busca')?.value||'').trim(), box=document.getElementById('fat-envio-sugestoes');
+  if(q.length<3){box.innerHTML='';return;}
+  _fatEnvioSugestoesTimer=setTimeout(async()=>{const lista=await api('/api/clientes?q='+encodeURIComponent(q));box.innerHTML=(lista||[]).slice(0,5).map(c=>`<button type="button" class="btn b-gh b-sm" style="margin:3px 3px 0 0" onclick="fatEnvioSelecionarCliente(${c.id})">${fatEnvioEsc(c.nome)} · ${fatEnvioEsc(c.cnpj||'')}</button>`).join('');},250);
+}
+async function fatEnvioSelecionarCliente(id){
+  const lista=await api('/api/clientes?q='+encodeURIComponent(id)), c=(lista||[]).find(x=>Number(x.id)===Number(id));
+  if(!c)return;
+  document.getElementById('fat-envio-busca').value=c.cnpj||c.nome||'';
+  document.getElementById('fat-envio-sugestoes').innerHTML=`Cliente selecionado: <b>${fatEnvioEsc(c.nome)}</b>`;
+}
+function fatEnvioStatus(text,ok=false){const el=document.getElementById('fat-envio-status');if(el){el.textContent=ok?text:'';el.className='st'+(ok&&text?' ok':'');}if(text&&!ok)rmMostrarAviso(text);}
+let _fatAgendamentoTimer=null;
+function fatFecharAgendamento(){
+  clearTimeout(_fatAgendamentoTimer);
+  _fatAgendamentoTimer=null;
+  document.getElementById('modal-fat-agendado').style.display='none';
+}
+function fatMostrarAgendamento(mensagem){
+  for(const id of ['fat-envio-status','fat-detalhe-status','fat-detalhe-status-acoes']){
+    const el=document.getElementById(id);
+    if(el){el.textContent='';el.className='st';}
+  }
+  document.getElementById('modal-fat-agendado-msg').textContent=mensagem||'O faturamento foi agendado para envio automático.';
+  document.getElementById('modal-fat-agendado').style.display='flex';
+  clearTimeout(_fatAgendamentoTimer);
+  _fatAgendamentoTimer=setTimeout(fatFecharAgendamento,5000);
+}
+async function fatEnvioCarregarEmpresas(){
+  if(_fatEnvioEmpresasCarregadas)return;
+  const lista=await api('/api/empresas');
+  const erro=document.getElementById('fat-avulso-empresa-erro');
+  if(!Array.isArray(lista)){const msg=lista?.erro||'Não foi possível carregar as empresas.';if(erro&&erro.textContent!==msg){erro.textContent=msg;rmMostrarAviso(msg);}return;}
+  if(erro){erro.textContent='';erro.className='st';}
+  _fatEnvioEmpresas=lista;_fatEnvioEmpresasCarregadas=true;
+  const sel=document.getElementById('fat-avulso-empresa');
+  if(sel){const valor=sel.value;sel.innerHTML='<option value="">Selecione a empresa emissora</option>'+_fatEnvioEmpresas.map(e=>`<option value="${e.id}">${fatEnvioEsc(e.nome)}</option>`).join('');sel.value=valor;}
+}
+async function fatGerarRemessaCnab400(){
+  const btn=document.getElementById('fat-cnab-gerar');
+  if(btn.disabled)return;
+  btn.disabled=true;
+  try{
+    const competencia=document.getElementById('fat-envio-comp')?.value||'';
+    const resp=await fetch('/api/cobranca/cnab400/remessa?competencia='+encodeURIComponent(competencia),{credentials:'same-origin'});
+    if(!resp.ok){const tipo=resp.headers.get('content-type')||'';const erro=tipo.includes('application/json')?(await resp.json()).erro:'';fatEnvioStatus(erro||`Não foi possível gerar a remessa (HTTP ${resp.status}).`);return;}
+    const arquivo=await resp.blob(), url=URL.createObjectURL(arquivo), link=document.createElement('a');
+    const nome=resp.headers.get('content-disposition')?.match(/filename="?([^";]+)"?/i)?.[1];
+    link.href=url;link.download=nome||'remessa.REM';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    const avisos=Number(resp.headers.get('X-CNAB400-Avisos')||0);
+    fatEnvioStatus(avisos?`Remessa gerada. ${avisos} faturamento(s) foram ignorados por dados inválidos.`:'Remessa gerada.',!avisos);
+  }catch(e){fatEnvioStatus('Não foi possível gerar a remessa. Verifique a conexão e tente novamente.');}
+  finally{btn.disabled=false;}
+}
+function fatAbrirConfigCnab400(){
+  nav('config',document.querySelector('.nav-item[onclick*="\'config\'"]'));
+  const pg=document.getElementById('pg-config');
+  if(!pg?.classList.contains('on'))return;
+  const itens=Array.from(pg.querySelectorAll(':scope > [data-subaba-item="1"]'));
+  const indice=itens.indexOf(document.getElementById('cfg-cnab-card'));
+  if(indice>=0)setSubAba('pg-config',indice);
+  else document.getElementById('cfg-cnab-card')?.scrollIntoView();
+}
+let _fatEnvioCarregando=null,_fatEnvioPendente=false,_fatEnvioTimer=null;
+let _fatKanbanArrastando=false,_fatKanbanUltimosItens=null,_fatEnvioAvisosReset=null;
+function fatEnvioVisivel(){
+  const pg=document.getElementById('pg-cobrancas'),card=document.getElementById('fat-kanban')?.closest('.card');
+  return document.visibilityState==='visible' && !!pg?.classList.contains('on') && !!card && card.style.display!=='none';
+}
+function fatEnvioAgendar(){
+  if(!fatEnvioVisivel())return;
+  clearTimeout(_fatEnvioTimer);
+  _fatEnvioTimer=setTimeout(()=>{if(fatEnvioVisivel())fatEnvioCarregar();},250);
+}
+function fatEnvioCarregar(){
+  _fatEnvioPendente=true;
+  if(_fatEnvioCarregando)return _fatEnvioCarregando;
+  if(_fatKanbanArrastando)return Promise.resolve();
+  _fatEnvioCarregando=(async()=>{
+    do{
+      _fatEnvioPendente=false;
+      await fatEnvioCarregarUmaVez();
+    }while(_fatEnvioPendente&&!_fatKanbanArrastando);
+  })().finally(()=>{_fatEnvioCarregando=null;});
+  return _fatEnvioCarregando;
+}
+async function fatEnvioCarregarUmaVez(){
+  await fatEnvioCarregarEmpresas();
+  const comp=document.getElementById('fat-envio-comp');if(comp&&!comp.value)comp.value=new Date().toISOString().slice(0,7);
+  const p=new URLSearchParams({competencia:comp?.value||'',status:document.getElementById('fat-envio-filtro')?.value||'',dia_ini:document.getElementById('fat-envio-dia-ini')?.value||'',dia_fim:document.getElementById('fat-envio-dia-fim')?.value||''}), r=await api('/api/cobranca/faturamento?'+p.toString());
+  if(_fatEnvioPendente)return;
+  if(_fatKanbanArrastando){_fatEnvioPendente=true;return;}
+  const st=document.getElementById('fat-envio-atualizacao-status');
+  if(r?.erro||!Array.isArray(r?.itens)){const msg='Não foi possível atualizar o faturamento: '+(r?.erro||'resposta inesperada do servidor.');if(st&&st.textContent!==msg){st.textContent=msg;rmMostrarAviso(msg);}return;}
+  if(st){st.textContent='';st.className='st';}
+  if(!document.getElementById('fat-kanban'))return;
+  const avisos=(r.avisos_reset||[]).join('\n');
+  if(avisos&&avisos!==_fatEnvioAvisosReset){document.getElementById('fat-restaurar-erros').textContent=avisos;fatEnvioStatus(`${r.avisos_reset.length} boleto(s) Inter podem continuar ativos após a limpeza. Confira os avisos abaixo.`);}
+  _fatEnvioAvisosReset=avisos;
+  const atual=JSON.stringify(r.itens);
+  if(atual!==_fatKanbanUltimosItens){_fatKanbanItens=r.itens;_fatKanbanUltimosItens=atual;fatKanbanRender();}
+  fatKanbanInit();
+}
+let _fatKanbanItens=[],_fatKanbanInit=false;const _fatKanbanEnviando=new Set();
+function fatKanbanColunas(i){
+  if(i.status==='enviado')return['enviar'];
+  return i.atrasado||i.hoje?['pendente','hoje']:['pendente'];
+}
+function fatKanbanCard(i){
+  const enviado=i.status==='enviado', brl=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  const cls=enviado?'ok':(i.atrasado?'atr':(i.hoje?'hj':''));
+  const badges=(enviado?'<span class="pill p-vd">Enviado</span>':(_fatKanbanEnviando.has(Number(i.id))?'<span class="pill p-az">Enviando...</span>':''))+(i.atrasado&&!enviado?` <span class="pill p-vm">Atrasado${i.data_prevista?' · '+fatEnvioEsc(i.data_prevista):''}</span>`:'')+(i.hoje&&!enviado?' <span class="pill p-lj">Hoje</span>':'')+(i.status==='erro'?' <span class="pill p-vm">Erro</span>':'')+(i.envio_erro?' <span class="pill p-vm">Falha no envio</span>':'');
+  const nf=i.nf_numero?'NF '+fatEnvioEsc(i.nf_numero):(i.nf_anexada?'NF anexada':'NF não anexada');
+  return `<div class="fat-card ${cls}" draggable="${enviado?'false':'true'}" data-id="${i.id}"><div class="n">${fatEnvioEsc(i.cliente_nome)}</div><div class="m">${fatEnvioEsc(i.cliente_cnpj)} · ${fatEnvioEsc(i.cliente_email||'sem e-mail')}</div><div class="m">${fatEnvioEsc(i.descricao_servico||'Serviços conforme contrato')}${i.contrato_numero?' · Contrato '+fatEnvioEsc(i.contrato_numero):''}${i.medicao_id?' · Medição #'+fatEnvioEsc(i.medicao_id):''}</div><div class="m">${nf}${i.boleto_anexado?' · Boleto anexado':''}${i.inter_codigo?' · Inter '+fatEnvioEsc(i.inter_codigo):''}</div><div class="r"><b>${brl(i.valor)}</b><span>${badges}</span></div><div class="r"><button class="btn b-az b-sm" onclick="fatDetalheAbrir(${i.id})">Abrir faturamento</button>${enviado?'':(i.contrato_id?`<button class="btn b-gh b-sm" onclick="fatEnvioEditarContrato(${i.cliente_id},${i.contrato_id})">Editar contrato</button>`:'')}${enviado?`<button class="btn b-gh b-sm" onclick="fatEnvioCancelarFaturamento(${i.id})">Cancelar faturamento</button>`:`<button class="btn b-gh b-sm" onclick="fatEnvioExcluir(${i.id})">Excluir</button>`}</div></div>`;
+}
+function fatKanbanRender(){
+  ['pendente','hoje','enviar'].forEach(e=>{
+    const lista=_fatKanbanItens.filter(i=>fatKanbanColunas(i).includes(e)), total=lista.reduce((t,i)=>t+Number(i.valor||0),0);
+    const coluna=document.getElementById('fat-col-'+e),scroll=coluna.scrollTop;
+    coluna.innerHTML=lista.length?lista.map(fatKanbanCard).join(''):'<div class="fat-vazio">Nenhum faturamento.</div>';
+    coluna.scrollTop=scroll;
+    document.getElementById('fat-sum-'+e).innerHTML=`${lista.length} card(s)<br>${total.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}`;
+  });
+}
+function fatKanbanInit(){
+  if(_fatKanbanInit)return;_fatKanbanInit=true;
+  const kb=document.getElementById('fat-kanban');let dragId=null;
+  kb.addEventListener('dragstart',ev=>{const c=ev.target.closest?.('.fat-card');if(!c||c.draggable===false)return;dragId=c.dataset.id;_fatKanbanArrastando=true;ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain',dragId);setTimeout(()=>c.classList.add('dragging'),0);});
+  kb.addEventListener('dragend',()=>{dragId=null;_fatKanbanArrastando=false;kb.querySelectorAll('.dragging').forEach(x=>x.classList.remove('dragging'));kb.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));if(_fatEnvioPendente)fatEnvioCarregar();});
+  kb.addEventListener('dragover',ev=>{const col=ev.target.closest?.('.fat-col');if(!col||!dragId)return;ev.preventDefault();ev.dataTransfer.dropEffect='move';kb.querySelectorAll('.over').forEach(x=>x!==col&&x.classList.remove('over'));col.classList.add('over');});
+  kb.addEventListener('dragleave',ev=>{const col=ev.target.closest?.('.fat-col');if(col&&!col.contains(ev.relatedTarget))col.classList.remove('over');});
+  kb.addEventListener('drop',ev=>{const col=ev.target.closest?.('.fat-col');if(!col||!dragId)return;ev.preventDefault();col.classList.remove('over');_fatKanbanArrastando=false;if(_fatEnvioPendente)fatEnvioAgendar();fatKanbanMover(Number(dragId),col.dataset.etapa);});
+}
+async function fatKanbanMover(id,etapa){
+  const item=_fatKanbanItens.find(i=>Number(i.id)===id);
+  if(!item||item.status==='enviado'||_fatKanbanEnviando.has(id))return;
+  if(etapa!=='enviar'){fatEnvioStatus('As colunas "Para faturar" e "Faturar hoje" são preenchidas automaticamente pela data de faturamento.');return;}
+  if(!confirm('Enviar o faturamento de '+item.cliente_nome+' por e-mail agora?'))return;
+  _fatKanbanEnviando.add(id);fatKanbanRender();fatEnvioStatus('Enviando faturamento de '+item.cliente_nome+'...',true);
+  try{
+    // Gera a medição, obtém o boleto (anexado ou Inter) e envia e-mail com link e anexos (NF, boleto e medição).
+    const r=await fatEnviarProcesso(id,{});
+    if(r?.erro)fatEnvioStatus(r.erro);
+    else if(r?.processando_inter)fatMostrarAgendamento(r.mensagem);
+    else fatEnvioStatus('Faturamento enviado para '+item.cliente_nome+'.',true);
+  }finally{_fatKanbanEnviando.delete(id);fatKanbanRender();await fatEnvioCarregar();}
+}
+async function fatEnviarProcesso(id,dados){
+  const url='/api/cobranca/faturamento/'+id+'/enviar';
+  return await api(url,'POST',dados);
+}
+async function fatEnvioEditarContrato(clienteId,contratoId){
+  if(!todos.length)todos=await api('/api/clientes');
+  openModalContrato(clienteId,contratoId);
+}
+async function fatRestaurarTodos(){
+  const btn=document.getElementById('fat-restaurar-todos'), detalhes=document.getElementById('fat-restaurar-erros');
+  if(btn.disabled)return;
+  btn.disabled=true;detalhes.textContent='';
+  try{
+    const previa=await api('/api/cobranca/faturamento/restauracao');
+    if(previa?.erro){fatEnvioStatus(previa.erro);return;}
+    const ids=previa.ids||[];
+    if(!ids.length){fatEnvioStatus('Não há faturamentos enviados ou excluídos para restaurar.',true);return;}
+    const resposta=await rmPrompt(`Serão restaurados ${previa.enviados} faturamento(s) enviado(s) e ${previa.excluidos} excluído(s), de TODAS as competências. ${previa.boletos_inter} boleto(s) Inter serão cancelados. Os contratos não serão alterados. Faturamentos com falha no cancelamento não serão restaurados.\n\nDigite RESTAURAR para confirmar.`);
+    if(resposta!=='RESTAURAR')return;
+    let restaurados=0;const falhas=[];
+    for(const id of ids){
+      fatEnvioStatus(`Restaurando ${restaurados+falhas.length+1} de ${ids.length}...`,true);
+      const r=await api('/api/cobranca/faturamento/'+id+'/restaurar','POST',{confirmar:true});
+      if(r?.erro){
+        falhas.push(`#${id}: ${r.erro}`);
+        if(r.erro.startsWith('Falha de conexao'))break;
+      }else if(r?.retornado_pendente)restaurados++;
+      else {falhas.push(`#${id}: resposta inesperada do servidor.`);break;}
+    }
+    detalhes.textContent=falhas.join('\n');
+    fatEnvioStatus(`${restaurados} faturamento(s) retornaram a pendente. ${falhas.length} falha(s).${restaurados+falhas.length<ids.length?' Operação interrompida; execute novamente para os restantes.':''}`,!falhas.length);
+    await fatEnvioCarregar();
+  }finally{btn.disabled=false;}
+}
+async function fatZerarFaturamentos(){
+  const btn=document.getElementById('fat-zerar-todos'), detalhes=document.getElementById('fat-restaurar-erros');
+  if(btn.disabled)return;
+  btn.disabled=true;detalhes.textContent='';
+  try{
+    const mes=document.getElementById('fat-envio-comp')?.value||new Date().toISOString().slice(0,7);
+    const previa=await api('/api/cobranca/faturamento/zerar?competencia='+encodeURIComponent(mes));
+    if(previa?.erro){fatEnvioStatus(previa.erro);return;}
+    const resposta=await rmPrompt(`${previa.em_andamento?'Continuar limpeza interrompida.':'Excluir definitivamente TODOS os faturamentos de todas as competências?'}\n\n${previa.ids.length} registro(s) serão apagados, inclusive enviados, avulsos e arquivados. Os links antigos deixarão de funcionar. Contratos, medições e arquivos serão preservados. Os contratos ativos gerarão novos faturamentos em ${previa.competencia}; meses anteriores não serão recriados.\n\nO sistema tentará cancelar ${previa.boletos_inter} boleto(s) Inter. Se o cancelamento falhar, o faturamento será apagado e o boleto poderá continuar ativo. Boletos manuais não serão cancelados.\n\nEsta ação não pode ser desfeita. Digite APAGAR para confirmar.`);
+    if(resposta!=='APAGAR')return;
+    const inicio=await api('/api/cobranca/faturamento/zerar','POST',{confirmacao:resposta,competencia:previa.competencia});
+    if(inicio?.erro){fatEnvioStatus(inicio.erro);return;}
+    const ids=inicio.ids||[], falhas=[];let processados=0;
+    for(const id of ids){
+      fatEnvioStatus(`Apagando ${processados+1} de ${ids.length}...`,true);
+      const r=await api('/api/cobranca/faturamento/'+id+'/zerar','POST',{confirmacao:resposta});
+      if(r?.erro){falhas.push(`#${id}: ${r.erro}`);break;}
+      if(!r?.ok){falhas.push(`#${id}: resposta inesperada do servidor.`);break;}
+      processados++;
+    }
+    if(falhas.length){detalhes.textContent=falhas.join('\n');fatEnvioStatus('Limpeza incompleta. Resolva o erro e use novamente a função para continuar. O faturamento permanece bloqueado.');return;}
+    const fim=await api('/api/cobranca/faturamento/zerar/concluir','POST',{confirmacao:resposta});
+    if(fim?.erro){fatEnvioStatus(fim.erro);return;}
+    document.getElementById('fat-envio-comp').value=fim.competencia;
+    document.getElementById('fat-envio-filtro').value='';
+    document.getElementById('fat-envio-dia-ini').value='';
+    document.getElementById('fat-envio-dia-fim').value='';
+    await fatEnvioCarregar();
+    const avisos=fim.avisos||[];
+    detalhes.textContent=avisos.join('\n');
+    fatEnvioStatus(avisos.length?`Limpeza concluída, mas ${avisos.length} boleto(s) Inter podem continuar ativos. Confira os avisos abaixo.`:'Limpeza concluída. Os faturamentos foram recriados somente para contratos ativos.',!avisos.length);
+  }finally{btn.disabled=false;}
+}
+async function fatEnvioExcluir(id){
+  const item=_fatKanbanItens.find(i=>Number(i.id)===id);
+  if(!confirm('Excluir o faturamento de '+(item?.cliente_nome||'este cliente')+' desta competência? Ele não será enviado.'))return;
+  const r=await api('/api/cobranca/faturamento/'+id+'/excluir','POST',{});
+  if(r?.erro){fatEnvioStatus(r.erro);return;}
+  fatEnvioStatus(r?.retornado_pendente?'Faturamento retornado para pendente.':'Faturamento excluído.',true);fatEnvioCarregar();
+}
+async function fatCancelarFaturamento(id){
+  if(!confirm('Cancelar este faturamento e retorná-lo para pendente? O boleto Inter será cancelado, se houver, e o link anterior deixará de funcionar. Boletos manuais e e-mails já enviados não podem ser cancelados automaticamente.'))return null;
+  return api('/api/cobranca/faturamento/'+id+'/cancelar','POST',{});
+}
+async function fatEnvioCancelarFaturamento(id){
+  const r=await fatCancelarFaturamento(id);if(!r)return;
+  if(r.erro){fatEnvioStatus(r.erro);return;}
+  fatEnvioStatus('Faturamento cancelado e retornado para pendente.',true);await fatEnvioCarregar();
+}
+let _fatAvulsoTimer=null,_fatAvulsoClientes={},_fatAvulsoBuscaSeq=0,_fatAvulsoSelecionado=null,_fatAvulsoEnviando=false;
+function fatAvulsoPreencher(tipo,id){
+  const c=_fatAvulsoClientes[tipo+':'+id];if(!c)return;
+  clearTimeout(_fatAvulsoTimer);_fatAvulsoBuscaSeq++;_fatAvulsoSelecionado={tipo,dados:c};
+  document.getElementById('fat-avulso-nome').value=c.nome||'';
+  document.getElementById('fat-avulso-cnpj').value=fmtDoc(c.cnpj||'');
+  document.getElementById('fat-avulso-email').value=c.email||'';
+  if(tipo==='cliente'&&c.empresa_id){const sel=document.getElementById('fat-avulso-empresa');if(sel&&!sel.value)sel.value=String(c.empresa_id);}
+  document.getElementById('fat-avulso-sugestoes').innerHTML=(tipo==='cliente'?'Cliente':'Empresa')+' do cadastro: <b>'+fatEnvioEsc(c.nome)+'</b>';
+}
+function fatAvulsoBuscar(campo){
+  clearTimeout(_fatAvulsoTimer);
+  const seq=++_fatAvulsoBuscaSeq;_fatAvulsoSelecionado=null;
+  const q=(document.getElementById(campo==='cnpj'?'fat-avulso-cnpj':'fat-avulso-nome').value||'').trim();
+  const box=document.getElementById('fat-avulso-sugestoes');
+  const dig=q.replace(/\D/g,'');
+  if(campo==='cnpj'?dig.length<3:q.length<2){box.innerHTML='';return;}
+  _fatAvulsoTimer=setTimeout(async()=>{
+    const [clientes,empresas]=await Promise.all([api('/api/clientes?q='+encodeURIComponent(campo==='cnpj'?dig:q)),api('/api/empresas')]);
+    if(seq!==_fatAvulsoBuscaSeq)return;
+    if(!Array.isArray(clientes)||!Array.isArray(empresas)){box.textContent=clientes?.erro||empresas?.erro||'Não foi possível buscar os cadastros.';return;}
+    const texto=q.toLocaleLowerCase('pt-BR');
+    const matches=empresas.filter(e=>campo==='cnpj'?(e.cnpj||'').replace(/\D/g,'').includes(dig):[e.nome,e.razao].some(n=>(n||'').toLocaleLowerCase('pt-BR').includes(texto)));
+    const docs=new Set(clientes.map(c=>(c.cnpj||'').replace(/\D/g,'')).filter(Boolean));
+    const itens=[...clientes.map(c=>({tipo:'cliente',dados:c})),...matches.filter(e=>!docs.has((e.cnpj||'').replace(/\D/g,''))).map(e=>({tipo:'empresa',dados:e}))].slice(0,8);
+    itens.forEach(({tipo,dados})=>{_fatAvulsoClientes[tipo+':'+dados.id]=dados;});
+    const exatos=itens.filter(({dados})=>(dados.cnpj||'').replace(/\D/g,'')===dig);
+    if(campo==='cnpj'&&dig.length===14&&exatos.length===1){fatAvulsoPreencher(exatos[0].tipo,exatos[0].dados.id);return;}
+    box.innerHTML=itens.length?itens.map(({tipo,dados:c})=>`<button type="button" class="btn b-gh b-sm" style="margin:3px 3px 0 0" onclick="fatAvulsoPreencher('${tipo}',${Number(c.id)})">${fatEnvioEsc(c.nome)} · ${fatEnvioEsc(c.cnpj||'')} (${tipo})</button>`).join(''):'<span style="color:var(--text-muted)">Nenhum cliente ou empresa encontrado no cadastro.</span>';
+  },250);
+}
+function fatAvulsoSomarServicos(){
+  const total=[...document.querySelectorAll('#fat-avulso-servicos .fat-avulso-servico')].reduce((s,row)=>s+(Number(row.querySelector('.fat-avulso-servico-valor').value)||0),0);
+  document.getElementById('fat-avulso-valor').value=total.toFixed(2);
+}
+function fatAvulsoAdicionarServico(){
+  const lista=document.getElementById('fat-avulso-servicos'),row=lista.firstElementChild.cloneNode(true);
+  row.querySelector('select').value='';row.querySelector('input').value='';
+  lista.appendChild(row);fatAvulsoSomarServicos();
+}
+function fatAvulsoRemoverServico(botao){
+  const lista=document.getElementById('fat-avulso-servicos'),row=botao.closest('.fat-avulso-servico');
+  if(lista.children.length>1)row.remove();
+  else{row.querySelector('select').value='';row.querySelector('input').value='';}
+  fatAvulsoSomarServicos();
+}
+async function fatEnvioCriarAvulso(){
+  if(_fatAvulsoEnviando)return;
+  const st=t=>{const el=document.getElementById('fat-avulso-status');if(el){el.textContent=t;el.className='st '+(t&&t.startsWith('Faturamento')?'ok':'');}};
+  const hoje=new Date().toISOString().slice(0,10);
+  const servicos=[...document.querySelectorAll('#fat-avulso-servicos .fat-avulso-servico')].map(row=>({desc:row.querySelector('select').value,valor:Number(row.querySelector('input').value)}));
+  if(servicos.some(s=>!s.desc||!Number.isFinite(s.valor)||s.valor<=0)){st('Informe o tipo e o valor de cada serviço.');return;}
+  const body={cliente_nome:document.getElementById('fat-avulso-nome').value.trim(),cliente_cnpj:document.getElementById('fat-avulso-cnpj').value.trim(),cliente_email:document.getElementById('fat-avulso-email').value.trim(),empresa_id:parseInt(document.getElementById('fat-avulso-empresa').value||'0',10)||null,servicos,descricao_servico:document.getElementById('fat-avulso-desc').value.trim(),competencia:hoje.slice(0,7),data_prevista:hoje};
+  if(_fatAvulsoSelecionado?.tipo==='empresa'){
+    const e=_fatAvulsoSelecionado.dados;
+    body.cliente_endereco=[e.logradouro,e.numero,e.complemento].filter(Boolean).join(', ');
+    body.cliente_bairro=e.bairro||'';body.cliente_cidade=e.cidade||'';body.cliente_estado=e.estado||'';body.cliente_cep=e.cep||'';body.cliente_telefone=e.telefone||'';
+  }
+  _fatAvulsoEnviando=true;
+  const botao=document.getElementById('fat-avulso-criar');if(botao)botao.disabled=true;
+  try{
+    const r=await api('/api/cobranca/faturamento','POST',body);
+    if(r?.erro){st(r.erro);return;}
+    ['fat-avulso-nome','fat-avulso-cnpj','fat-avulso-email','fat-avulso-valor','fat-avulso-desc'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+    const lista=document.getElementById('fat-avulso-servicos');while(lista.children.length>1)lista.lastElementChild.remove();
+    lista.firstElementChild.querySelector('select').value='';lista.firstElementChild.querySelector('input').value='';
+    _fatAvulsoSelecionado=null;_fatAvulsoBuscaSeq++;document.getElementById('fat-avulso-sugestoes').innerHTML='';
+    const comp=document.getElementById('fat-envio-comp');if(comp)comp.value=hoje.slice(0,7);
+    ['fat-envio-dia-ini','fat-envio-dia-fim','fat-envio-filtro'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+    st('Faturamento avulso adicionado e enviado para os blocos de cobrança.');
+    if(typeof setSubAba==='function')setSubAba('pg-cobrancas',0);
+    fatEnvioCarregar();
+  }finally{_fatAvulsoEnviando=false;if(botao)botao.disabled=false;}
+}
+async function fatEnvioEnviar(id){const valor=parseFloat(document.getElementById('fat-envio-valor-'+id)?.value||0), descricao_servico=document.getElementById('fat-envio-desc-'+id)?.value||'', nfInput=document.getElementById('fat-envio-nf-'+id),file=nfInput?.files?.[0];if(file){const fd=new FormData();fd.append('arquivo',file);const nf=await fetch('/api/cobranca/faturamento/'+id+'/nf',{method:'POST',body:fd,credentials:'same-origin'});if(!nf.ok){fatEnvioStatus('Não foi possível anexar a NF.');return;}nfInput.value='';}const r=await fatEnviarProcesso(id,{valor,descricao_servico});if(r?.erro){fatEnvioStatus(r.erro);fatEnvioCarregar();return;}if(r?.processando_inter){fatMostrarAgendamento(r.mensagem);fatEnvioCarregar();return;}fatEnvioStatus((r.erros||[]).join(' ')||'Faturamento enviado.',true);fatEnvioCarregar();}
+async function fatEnvioCancelar(id){if(!confirm('Cancelar o boleto deste faturamento no Banco Inter?'))return;const motivo=(await rmPrompt('Motivo do cancelamento','Informe o motivo:','Cancelamento solicitado pelo cliente'))||'';if(!motivo)return;const r=await api('/api/cobranca/faturamento/'+id+'/cancelar','POST',{motivo});if(r?.erro){fatEnvioStatus(r.erro);return;}fatEnvioStatus('Boleto cancelado no Banco Inter.',true);fatEnvioCarregar();}
+let _fatDetalheId=0, _fatDetalheMedicaoId=0, _fatDetalheEmpresas=[], _fatDetalheEnviado=false;
+let _fatDetalheSeq=0, _fatDetalheSnapshot=null, _fatDetalheOcupado=0, _fatDetalheFocoAnterior=null;
+function fatDetalheStatus(text,ok=false){for(const id of ['fat-detalhe-status','fat-detalhe-status-acoes']){const el=document.getElementById(id);if(el){el.textContent=ok?text:'';el.className='st'+(text&&ok?' ok':'');}}if(text&&!ok)rmMostrarAviso(text);}
+async function fatDetalheOperacao(fn){
+  _fatDetalheOcupado++;
+  const conteudo=document.getElementById('fat-detalhe-conteudo'),fechar=document.getElementById('fat-detalhe-fechar');
+  if(conteudo)conteudo.inert=true;if(fechar)fechar.disabled=true;
+  try{return await fn();}
+  finally{
+    _fatDetalheOcupado--;
+    if(!_fatDetalheOcupado){if(conteudo)conteudo.inert=false;if(fechar)fechar.disabled=false;}
+  }
+}
+async function fatDetalheAbrir(id){
+  if(!Number.isInteger(Number(id))||Number(id)<=0)return;
+  const modal=document.getElementById('pg-faturamento-envio-detalhe');
+  _fatDetalheFocoAnterior=document.activeElement;_fatDetalheSnapshot=null;
+  _fatRateioCampos=[];_fatRateioSnapshot=null;_fatRateioVersao='';
+  document.getElementById('fat-rateio-lista').innerHTML='';
+  document.getElementById('fat-rateio-salvar').hidden=true;
+  document.getElementById('fat-rateio-aviso').textContent='';
+  for(const id of ['fat-nfse-municipio','fat-nfse-competencia','fat-nfse-total','fat-nfse-operacao','fat-nfse-finalidade','fat-nfse-destinatario']){
+    const el=document.getElementById(id);if(el)el.value='';
+  }
+  const teste=document.getElementById('fat-nfse-teste-status');if(teste)teste.textContent='';
+  document.getElementById('fat-detalhe-conteudo').hidden=true;
+  for(const tipo of ['nf','boleto'])document.getElementById('fat-det-'+tipo).value='';
+  fatDetalheStatus('Carregando faturamento...',true);
+  modal.classList.add('on');modal.scrollTop=0;
+  document.getElementById('fat-detalhe-fechar').focus();
+  const carregado=await fatDetalheCarregar(Number(id));
+  if(carregado&&modal.classList.contains('on')&&_fatDetalheId===Number(id)){
+    document.getElementById('fat-detalhe-conteudo').hidden=false;
+    fatDetalheStatus('');
+  }
+}
+function fatDetalheFechar(){
+  if(_fatDetalheOcupado){fatDetalheStatus('Aguarde a conclusão da operação.');return false;}
+  if(fatDetalheTemAlteracoes()&&!confirm('Existem alterações não salvas. Deseja fechar o faturamento?'))return false;
+  _fatDetalheSeq++;_fatDetalheId=0;_fatDetalheSnapshot=null;
+  document.getElementById('pg-faturamento-envio-detalhe').classList.remove('on');
+  const url=new URL(window.location.href);
+  if(url.searchParams.has('faturamento_envio')){url.searchParams.delete('faturamento_envio');window.history.replaceState(null,'',url);}
+  _fatDetalheFocoAnterior?.focus?.();
+  fatEnvioAgendar();
+  return true;
+}
+function fatDetalheTemAlteracoes(){
+  if(_fatDetalheSnapshot===null)return false;
+  return JSON.stringify(fatDetalheDados())!==_fatDetalheSnapshot
+    ||(_fatRateioSnapshot!==null&&JSON.stringify(fatRateioDados())!==_fatRateioSnapshot)
+    ||['nf','boleto'].some(tipo=>document.getElementById('fat-det-'+tipo)?.files?.length);
+}
+let _fatRateioCampos=[],_fatRateioSnapshot=null,_fatRateioVersao='';
+function fatRateioDados(){return _fatRateioCampos.map(c=>({id:c.id,valor:c.input.value}));}
+async function fatRateioCarregar(){return fatDetalheOperacao(async()=>{
+  if(_fatRateioSnapshot!==null&&JSON.stringify(fatRateioDados())!==_fatRateioSnapshot&&!confirm('Descartar os descontos não salvos?'))return;
+  const id=_fatDetalheId,seq=_fatDetalheSeq;
+  const r=await api('/api/cobranca/faturamento/'+id+'/rateio-fiscal');
+  if(id!==_fatDetalheId||seq!==_fatDetalheSeq)return;
+  if(r?.erro){fatDetalheStatus(r.erro);return;}
+  const lista=document.getElementById('fat-rateio-lista');lista.innerHTML='';_fatRateioCampos=[];
+  for(const item of r.itens){
+    const linha=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input');
+    linha.className='f';linha.style.marginTop='8px';
+    label.textContent=`${item.codigo} — ${item.descricao} · Valor: R$ ${item.valor} · Desconto (R$)`;
+    input.type='number';input.min='0';input.step='0.01';input.value=item.desconto;input.disabled=_fatDetalheEnviado;
+    label.appendChild(input);linha.appendChild(label);lista.appendChild(linha);
+    _fatRateioCampos.push({id:item.id,input});
+  }
+  _fatRateioSnapshot=JSON.stringify(fatRateioDados());
+  _fatRateioVersao=r.versao;
+  document.getElementById('fat-rateio-salvar').hidden=_fatDetalheEnviado;
+  document.getElementById('fat-rateio-aviso').textContent=r.desatualizado?'O contrato ou os valores da fatura mudaram. Revise e salve novamente os descontos.':(r.salvo?'Descontos salvos.':'Informe o desconto individual de cada serviço e salve.');
+});}
+async function fatRateioSalvar(){return fatDetalheOperacao(async()=>{
+  if(JSON.stringify(fatDetalheDados())!==_fatDetalheSnapshot){fatDetalheStatus('Salve primeiro as alterações do faturamento.');return;}
+  const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/rateio-fiscal','PUT',{versao:_fatRateioVersao,descontos:fatRateioDados()});
+  if(r?.erro){fatDetalheStatus(r.erro);return;}
+  _fatRateioSnapshot=JSON.stringify(fatRateioDados());
+  document.getElementById('fat-rateio-aviso').textContent='Descontos salvos.';
+  fatDetalheStatus('Descontos por serviço salvos.',true);
+});}
+async function fatNfseHomologar(){return fatDetalheOperacao(async()=>{
+  if(fatDetalheTemAlteracoes()){fatDetalheStatus('Salve o faturamento e os descontos por serviço antes do teste.');return;}
+  const dados={
+    municipio_prestacao:document.getElementById('fat-nfse-municipio').value.trim(),
+    data_competencia:document.getElementById('fat-nfse-competencia').value,
+    tipo_total_tributos:document.getElementById('fat-nfse-total').value,
+    ibs_codigo_operacao:document.getElementById('fat-nfse-operacao').value.trim(),
+    ibs_finalidade:document.getElementById('fat-nfse-finalidade').value,
+    ibs_destinatario:document.getElementById('fat-nfse-destinatario').value,
+  };
+  if(!confirm('Enviar ou consultar DPS na homologação da SEFIN? As opções informadas serão usadas para todos os serviços somente na primeira preparação. O teste reserva números, mas não libera boleto nem envia faturamento.'))return;
+  const status=document.getElementById('fat-nfse-teste-status');
+  status.textContent='Processando teste na SEFIN de homologação...';
+  const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/nfse/homologar','POST',dados);
+  if(r?.erro){status.textContent=r.erro;fatDetalheStatus(r.erro);return;}
+  if(!Array.isArray(r?.notas)){status.textContent='Não foi possível confirmar o resultado do teste.';fatDetalheStatus(status.textContent);return;}
+  status.textContent=r.notas.map(n=>`Serviço ${n.servico_id}: DPS ${n.numero}/${n.serie} — ${n.estado}. ${n.retorno}`).join('\n')+'\n'+r.aviso;
+  rmMostrarAviso(status.textContent);
+});}
+function fatDetalheAtualizarLiquido(){const v=parseFloat(document.getElementById('fat-det-valor')?.value||0),d=parseFloat(document.getElementById('fat-det-desconto')?.value||0);document.getElementById('fat-det-liquido').value=Math.max(0,v-d).toFixed(2);}
+function fatDetalheAtualizarEmpresaStatus(){const id=document.getElementById('fat-det-empresa')?.value;const empresa=_fatDetalheEmpresas.find(e=>String(e.id)===String(id));const el=document.getElementById('fat-det-inter-status');if(el)el.textContent=empresa?(empresa.inter_configurada?'API Inter configurada para '+empresa.nome+'.':'Esta empresa não tem integração Inter completa. Não será emitido boleto automático; anexe um boleto ou configure a empresa.'):'Selecione uma empresa com integração Inter para emitir boleto automaticamente, ou anexe um boleto.';}
+async function fatDetalheCarregar(id){
+  const seq=++_fatDetalheSeq;
+  _fatDetalheId=Number(id)||0;
+  const r=await api('/api/cobranca/faturamento/'+_fatDetalheId);
+  if(seq!==_fatDetalheSeq)return false;
+  if(r?.erro){fatDetalheStatus(r.erro);return false;}
+  const empresas=await api('/api/empresas');
+  if(seq!==_fatDetalheSeq)return false;
+  if(!Array.isArray(empresas)){fatDetalheStatus(empresas?.erro||'Não foi possível carregar as empresas.');return false;}
+  const i=r.item||{};
+  const avisoEnvio=document.getElementById('fat-detalhe-aviso-envio');
+  avisoEnvio.textContent=i.envio_erro||'';
+  avisoEnvio.className='st '+(i.envio_erro?'info':'');
+  _fatDetalheEnviado=i.status==='enviado';
+  document.querySelectorAll('#pg-faturamento-envio-detalhe input, #pg-faturamento-envio-detalhe select, #pg-faturamento-envio-detalhe textarea').forEach(el=>{el.disabled=_fatDetalheEnviado;});
+  document.getElementById('fat-det-bloqueado').style.display=_fatDetalheEnviado?'block':'none';
+  ['fat-det-salvar','fat-det-gerar','fat-det-enviar'].forEach(id=>{document.getElementById(id).style.display=_fatDetalheEnviado?'none':'';});
+  document.getElementById('fat-det-cancelar-faturamento').style.display=_fatDetalheEnviado?'inline-flex':'none';
+  _fatDetalheMedicaoId=Number(i.medicao_id)||0;
+  const empresaSel=document.getElementById('fat-det-empresa');
+  _fatDetalheEmpresas=empresas;
+  empresaSel.innerHTML='<option value="">Configuração global do Inter</option>'+_fatDetalheEmpresas.map(e=>`<option value="${e.id}">${fatEnvioEsc(e.nome)}</option>`).join('');
+  empresaSel.value=i.empresa_id?String(i.empresa_id):'';
+  fatDetalheAtualizarEmpresaStatus();
+  document.getElementById('fat-det-nome').value=i.cliente_nome||'';
+  document.getElementById('fat-det-cnpj').value=i.cliente_cnpj||'';
+  document.getElementById('fat-det-comp').value=i.competencia||'';
+  document.getElementById('fat-det-data').value=i.data_faturamento||i.data_prevista||'';
+  document.getElementById('fat-det-venc').value=i.vencimento_boleto||i.data_vencimento||i.data_prevista||'';
+  document.getElementById('fat-det-venc-manual').checked=!!i.vencimento_manual;
+  document.getElementById('fat-det-email').value=i.cliente_email||'';
+  document.getElementById('fat-det-telefone').value=i.cliente_telefone||'';
+  document.getElementById('fat-det-whatsapp').value=i.whatsapp_faturamento===null||i.whatsapp_faturamento===undefined?'contrato':(i.whatsapp_faturamento?'sim':'nao');
+  document.getElementById('fat-det-endereco').value=i.cliente_endereco||'';
+  document.getElementById('fat-det-bairro').value=i.cliente_bairro||'';
+  document.getElementById('fat-det-cidade').value=i.cliente_cidade||'';
+  document.getElementById('fat-det-estado').value=i.cliente_estado||'';
+  document.getElementById('fat-det-cep').value=i.cliente_cep||'';
+  document.getElementById('fat-det-valor').value=i.valor||0;
+  document.getElementById('fat-det-desconto').value=i.desconto||0;
+  document.getElementById('fat-det-descricao').value=i.descricao_servico||'';
+  document.getElementById('fat-det-obs').value=i.observacoes||'';
+  const nfInfo=document.getElementById('fat-det-nf-info');
+  nfInfo.textContent=i.nf_anexada
+    ? `NF anexada${i.nf_numero?` — nº ${i.nf_numero}${i.nf_serie?' / série '+i.nf_serie:''}`:''}${i.nf_chave?' · Chave: '+i.nf_chave:' · Chave não identificada'}${!i.nf_valor?' · Informe o valor líquido da nota.':''}`
+    : 'Nenhuma NF anexada.';
+  document.getElementById('fat-det-nf-valor').value=i.nf_valor||'';
+  document.getElementById('fat-det-nf-chave').value=i.nf_chave||'';
+  const nfDownload=document.getElementById('fat-det-nf-baixar');
+  nfDownload.href=`/api/cobranca/faturamento/${_fatDetalheId}/nf/download`;
+  nfDownload.style.display=i.nf_anexada?'inline-flex':'none';
+  const boletoInfo=document.getElementById('fat-det-boleto-info');
+  boletoInfo.textContent=i.envio_automatico_pendente
+    ? 'Envio automático em andamento no servidor. Você pode fechar esta tela.'
+    : i.boleto_anexado
+    ? (i.inter_codigo?`Boleto disponível — Banco Inter (${i.inter_codigo}).`:'Boleto PDF anexado.')
+    : (i.inter_erro
+      ? `Não foi possível gerar pelo Banco Inter: ${i.inter_erro} Anexe o boleto PDF para continuar.`
+      : (i.inter_codigo&&i.inter_status==='EM_PROCESSAMENTO'
+        ? 'Cobrança registrada no Inter. Clique em enviar para iniciar o processamento automático.'
+        : 'Nenhum boleto anexado. Se o Banco Inter estiver configurado, o sistema tentará gerar o boleto ao enviar.'));
+  const boletoDownload=document.getElementById('fat-det-boleto-baixar');
+  boletoDownload.href=`/api/cobranca/faturamento/${_fatDetalheId}/boleto/download`;
+  boletoDownload.style.display=i.boleto_anexado?'inline-flex':'none';
+  const medicaoInfo=document.getElementById('fat-det-medicao-info');
+  medicaoInfo.textContent=i.medicao_id
+    ? `Medição ${i.medicao_numero||('#'+i.medicao_id)} gerada.`
+    : 'Gere e revise a medição antes do envio.';
+  const medicaoButton=document.getElementById('fat-det-medicao-abrir');
+  medicaoButton.style.display=i.medicao_id?'inline-flex':'none';
+  medicaoButton.textContent=_fatDetalheEnviado?'Ver medição':'Abrir medição';
+  document.getElementById('fat-det-cancelar').style.display=!_fatDetalheEnviado&&i.inter_codigo&&i.inter_status!=='CANCELADO'?'inline-flex':'none';
+  fatDetalheAtualizarLiquido();
+  _fatDetalheSnapshot=JSON.stringify(fatDetalheDados());
+  return true;
+}
+function fatDetalheDados(){const whatsapp=document.getElementById('fat-det-whatsapp').value;return {empresa_id:parseInt(document.getElementById('fat-det-empresa').value||'0',10)||null,cliente_nome:document.getElementById('fat-det-nome').value.trim(),cliente_cnpj:document.getElementById('fat-det-cnpj').value.trim(),competencia:document.getElementById('fat-det-comp').value,data_faturamento:document.getElementById('fat-det-data').value,data_prevista:document.getElementById('fat-det-data').value,data_vencimento:document.getElementById('fat-det-venc').value,vencimento_boleto:document.getElementById('fat-det-venc').value,vencimento_manual:document.getElementById('fat-det-venc-manual').checked,cliente_email:document.getElementById('fat-det-email').value.trim(),cliente_telefone:document.getElementById('fat-det-telefone').value.trim(),whatsapp_faturamento:whatsapp==='contrato'?null:whatsapp==='sim',cliente_endereco:document.getElementById('fat-det-endereco').value.trim(),cliente_bairro:document.getElementById('fat-det-bairro').value.trim(),cliente_cidade:document.getElementById('fat-det-cidade').value.trim(),cliente_estado:document.getElementById('fat-det-estado').value.trim().toUpperCase(),cliente_cep:document.getElementById('fat-det-cep').value.trim(),valor:parseFloat(document.getElementById('fat-det-valor').value||0),desconto:parseFloat(document.getElementById('fat-det-desconto').value||0),nf_valor:parseFloat(document.getElementById('fat-det-nf-valor').value||0),nf_chave:document.getElementById('fat-det-nf-chave').value.trim(),descricao_servico:document.getElementById('fat-det-descricao').value.trim(),observacoes:document.getElementById('fat-det-obs').value.trim()};}
+async function fatDetalheSalvar(){return fatDetalheOperacao(async()=>{const dados=fatDetalheDados(),alterado=JSON.stringify(dados)!==_fatDetalheSnapshot;const r=await api('/api/cobranca/faturamento/'+_fatDetalheId,'PUT',dados);if(r?.erro){fatDetalheStatus(r.erro);return false;}_fatDetalheSnapshot=JSON.stringify(dados);if(alterado&&_fatRateioSnapshot!==null)document.getElementById('fat-rateio-aviso').textContent='O faturamento foi alterado. Recarregue e confira os serviços e descontos.';fatDetalheStatus('Alterações salvas.',true);return true;});}
+async function fatDetalheAnexar(tipo,atualizar=true){return fatDetalheOperacao(async()=>{const el=document.getElementById('fat-det-'+tipo),file=el?.files?.[0];if(!file){fatDetalheStatus(tipo==='nf'?'Selecione a NF em PDF ou XML.':'Selecione o boleto em PDF.');return false;}const fd=new FormData();fd.append('arquivo',file);try{const resp=await fetch('/api/cobranca/faturamento/'+_fatDetalheId+'/'+tipo,{method:'POST',body:fd,credentials:'same-origin'});const r=await resp.json();if(!resp.ok||r?.erro){fatDetalheStatus(r?.erro||'Não foi possível anexar o arquivo.');return false;}el.value='';if(atualizar){await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus(tipo==='nf'?'NF anexada com sucesso.':'Boleto anexado com sucesso.',true);fatEnvioCarregar();}return true;}catch(e){fatDetalheStatus('Não foi possível enviar o arquivo. Verifique a conexão e tente novamente.');return false;}});}
+async function fatDetalheAnexarNF(){return fatDetalheOperacao(async()=>{if(await fatDetalheSalvar())return fatDetalheAnexar('nf');});}
+async function fatDetalheAnexarBoleto(){return fatDetalheOperacao(async()=>{if(await fatDetalheSalvar())return fatDetalheAnexar('boleto');});}
+function fatDetalheAbrirMedicao(){const id=_fatDetalheMedicaoId;if(id)window.open(_fatDetalheEnviado?'/api/cobranca/faturamento/'+_fatDetalheId+'/medicao/pdf':'/?medicao_id='+encodeURIComponent(id),'medicao-'+id,'noopener');}
+async function fatDetalheGerarAbrir(){const btn=document.getElementById('fat-det-gerar');if(btn.disabled)return;const janela=window.open('about:blank','_blank');btn.disabled=true;return fatDetalheOperacao(async()=>{try{if(!await fatDetalheSalvar()){janela?.close();return;}const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/medicao','POST',{});if(r?.erro||!r?.medicao_id){janela?.close();fatDetalheStatus(r?.erro||'Não foi possível gerar a medição.');return;}_fatDetalheMedicaoId=Number(r.medicao_id);if(janela){janela.opener=null;janela.location.href='/?medicao_id='+encodeURIComponent(r.medicao_id);}await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus(janela?'Medição aberta. Revise e salve; depois volte para enviar o faturamento.':'Medição gerada. Use Abrir medição para revisá-la; seu navegador bloqueou a nova aba.',true);}finally{btn.disabled=false;}});}
+async function fatDetalheEnviar(){const btn=document.getElementById('fat-det-enviar');if(btn.disabled)return;if(_fatRateioSnapshot!==null&&JSON.stringify(fatRateioDados())!==_fatRateioSnapshot){fatDetalheStatus('Salve ou descarte os descontos por serviço antes de enviar.');return;}btn.disabled=true;return fatDetalheOperacao(async()=>{try{if(!await fatDetalheSalvar())return;for(const tipo of ['nf','boleto']){if(document.getElementById('fat-det-'+tipo)?.files?.length&&!await fatDetalheAnexar(tipo,false))return;}const r=await fatEnviarProcesso(_fatDetalheId,{});await fatDetalheCarregar(_fatDetalheId);if(r?.erro){if(r.divergencias_cadastrais)document.getElementById('fat-det-medicao-info').textContent=r.erro;fatDetalheStatus(r.erro);return;}if(r?.processando_inter){fatMostrarAgendamento(r.mensagem);fatEnvioCarregar();return;}if(!r?.ok){fatDetalheStatus(((r?.erros||[]).join(' '))||'Não foi possível enviar o faturamento.');return;}fatDetalheStatus((r.erros||[]).join(' ')||`Faturamento enviado com a medição ${r.medicao_numero||''}, NF e boleto.`,!r.erros?.length);fatEnvioCarregar();}finally{btn.disabled=false;}});}
+async function fatDetalheCancelar(){if(fatDetalheTemAlteracoes()&&!confirm('As alterações não salvas serão descartadas. Continuar?'))return;const motivo=await rmPrompt('Motivo do cancelamento','Cancelamento solicitado pelo cliente')||'';if(!motivo)return;return fatDetalheOperacao(async()=>{const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/cancelar','POST',{motivo});if(r?.erro){fatDetalheStatus(r.erro);return;}await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus('Boleto cancelado no Banco Inter.',true);});}
+async function fatDetalheCancelarFaturamento(){if(fatDetalheTemAlteracoes()&&!confirm('As alterações não salvas serão descartadas. Continuar?'))return;return fatDetalheOperacao(async()=>{const r=await fatCancelarFaturamento(_fatDetalheId);if(!r)return;if(r.erro){fatDetalheStatus(r.erro);return;}await fatDetalheCarregar(_fatDetalheId);fatDetalheStatus('Faturamento cancelado e retornado para pendente.',true);fatEnvioCarregar();});}
+async function fatDetalheDiagnosticoInter(btn){
+  if(!_fatDetalheId){fatDetalheStatus('Abra um faturamento antes de gerar o diagnóstico.');return;}
+  await baixarDiagnosticoInter('/api/inter/diagnostico/faturamento/'+_fatDetalheId,btn,fatDetalheStatus);
+}
+document.addEventListener('DOMContentLoaded',async()=>{
+  const detalhe=new URLSearchParams(location.search).get('faturamento_envio');
+  if(detalhe&&/^\d+$/.test(detalhe)){
+    await _appInitPromise;
+    nav('cobrancas',document.querySelector('.nav-item[data-nav="cobrancas"]'),true);
+    setSubAba('pg-cobrancas',0);
+    fatDetalheAbrir(Number(detalhe));
+  }
+  const medicaoId=new URLSearchParams(location.search).get('medicao_id');
+  if(medicaoId&&/^\d+$/.test(medicaoId)){await _appInitPromise;await abrirMedicao(Number(medicaoId));}
+  document.addEventListener('keydown',event=>{
+    const modal=document.getElementById('pg-faturamento-envio-detalhe');
+    if(!modal?.classList.contains('on')||document.getElementById('modal-fat-agendado')?.style.display==='flex'||document.getElementById('modal-rm-aviso')?.style.display==='flex')return;
+    if(event.key==='Escape'){event.preventDefault();fatDetalheFechar();return;}
+    if(event.key==='Tab'){
+      const campos=[...modal.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]')].filter(el=>el.offsetParent!==null&&!el.closest('[inert]'));
+      if(!campos.length)return;
+      if(event.shiftKey&&document.activeElement===campos[0]){event.preventDefault();campos[campos.length-1].focus();}
+      else if(!event.shiftKey&&document.activeElement===campos[campos.length-1]){event.preventDefault();campos[0].focus();}
+    }
+  });
+  window.addEventListener('beforeunload',event=>{
+    if(_fatDetalheOcupado||fatDetalheTemAlteracoes()){event.preventDefault();event.returnValue='';}
+  });
+  document.addEventListener('visibilitychange',fatEnvioAgendar);
+  window.addEventListener('focus',fatEnvioAgendar);
+  setInterval(fatEnvioAgendar,20000);
+  fatEnvioAgendar();
+});
+async function cobrancarProcessar(){
+  const tipos=[];
+  if(document.getElementById('rg-d5')?.checked)tipos.push('D-5');
+  if(document.getElementById('rg-d1')?.checked)tipos.push('D-1');
+  if(document.getElementById('rg-d3')?.checked)tipos.push('D+3');
+    if(!tipos.length){alert('Selecione pelo menos um tipo de lembrete.');return;}
+  const r=await api('/api/cobrancas/processar','POST',{tipos});
+  const el=document.getElementById('cob-res');
+  if(el){
+    el.style.display='block';
+    el.innerHTML=`<div style='padding:10px;background:var(--verde-cl);border-radius:6px;color:var(--verde)'>
+      Enviados: <b>${r.processadas||0}</b> &nbsp;|&nbsp; Erros: <b>${r.erros||0}</b>
+      ${(r.detalhes||[]).length?'<ul style="margin:8px 0 0 18px">'+r.detalhes.map(d=>`<li>${d.numero} [${d.tipo}] ${d.ok?'✓':'✗ '+d.erro}</li>`).join('')+'</ul>':''}
+    </div>`;
+  }
+  cobLogCarregar();
+}
+async function cobLogCarregar(){
+  const r=await api('/api/cobrancas/logs?per_page=100');
+  const tb=document.getElementById('tb-cob-log');
+  if(!tb)return;
+  const items=r&&r.items?r.items:[];
+  if(!items.length){tb.innerHTML='<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-muted)">Nenhum envio registrado.</td></tr>';return;}
+  tb.innerHTML=items.map(l=>`<tr>
+    <td>${l.enviado_fmt||''}</td>
+    <td>${l.numero||''}</td>
+    <td>${l.cliente||''}</td>
+    <td><span class='pill'>${l.tipo||''}</span></td>
+    <td>${l.dest_email||''}</td>
+    <td><span class='pill ${l.status==='ok'?'p-vd':'p-vm'}'>${l.status||''}</span>${l.erro?`<span style='color:var(--verm);font-size:11px'> ${l.erro}</span>`:''}</td>
+  </tr>`).join('');
+}
+
+// === FATURAMENTO (Financeiro) ===
+</script>
+<script nonce="{{ g.csp_nonce }}">
+async function carregarFaturamento(){
+  const perSel=document.getElementById('fat-per-page');
+  if(perSel) FAT_STATE.per_page=parseInt(perSel.value||'20',10)||20;
+  const r=await api('/api/financeiro/faturamento?'+_fatQueryString(true));
+  const tb=document.getElementById('tb-faturamento');
+  const pag=document.getElementById('fat-pag');
+  if(r?.erro){
+    tb.innerHTML='<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--verm)">Erro ao carregar faturamento.</td></tr>';
+    document.getElementById('fat-res').textContent=r.erro;
+    if(pag) pag.innerHTML='';
+    return;
+  }
+  const lista=r.itens||[];
+  if(!lista.length){tb.innerHTML='<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--text-muted)">Nenhum faturamento encontrado.</td></tr>';document.getElementById('fat-res').textContent='';return;}
+  tb.innerHTML=lista.map(m=>{
+    const st=m.status||'emitida';
+    const hoje2=new Date().toISOString().split('T')[0];
+    const isVenc=m.dt_vencimento&&m.dt_vencimento<hoje2&&st==='emitida';
+    const stDisplay=isVenc?'Vencida':st.charAt(0).toUpperCase()+st.slice(1);
+    let pc='p-vd';
+    if(st==='paga')pc='p-vd';
+    else if(st==='pendente')pc='p-vm';
+    else if(st==='vencida')pc='p-ci';
+    else if(st==='cancelada')pc='p-ghr';
+    else if(isVenc)pc='p-ci';
+    else pc='p-gh';
+    const rowStyle=isVenc?'border-left:3px solid var(--verm)':'';
+    return `<tr class='row-clickable' onclick='abrirModalFatDetalhe(${m.id})' style='${rowStyle}'>
+      <td>${m.numero||''}</td>
+      <td><div style="font-weight:700;font-size:13px">${m.cliente_nome||''}</div><div style="font-size:11px;color:var(--text-muted)">${fmtDoc(m.cliente_cnpj)||''}</div></td>
+      <td style="font-size:12px">${escapeHtml(m.empresa_nome||'—'}</td>
+      <td style="font-size:12px">${m.mes_ref||'—'}</td>
+      <td style="font-size:12px">${m.dt_emissao||'—'}</td>
+      <td style="font-size:12px">${m.dt_vencimento||'—'}</td>
+      <td style="text-align:right;font-weight:700;color:var(--verde);white-space:nowrap">${brl(m.valor_bruto)}</td>
+      <td><span class="pill ${pc}">${stDisplay}</span></td>
+      <td><button class="btn b-gh b-sm" onclick="event.stopPropagation();imprimirPDF(${m.id})">PDF</button></td>
+    </tr>`;
+  }).join('');
+  const tot=(r.total_valor||0);
+  document.getElementById('fat-res').textContent=(r.total||0)+' registro(s) · Página '+(r.page||1)+'/'+(r.total_paginas||1)+' · Total da página: '+brl(tot);
+  if(pag){
+    pag.innerHTML=`<button class="btn b-sm" ${r.tem_anterior?'':'disabled'} onclick="fatGo(${(r.page||1)-1})">Anterior</button>
+      <span style="font-size:12px;color:var(--text-muted)">Página ${(r.page||1)} de ${(r.total_paginas||1)}</span>
+      <button class="btn b-sm" ${r.tem_proxima?'':'disabled'} onclick="fatGo(${(r.page||1)+1})">Próxima</button>`;
+  }
+}
+
+function fatGo(page){
+  FAT_STATE.page=Math.max(1,parseInt(page||1,10)||1);
+  carregarFaturamento();
+}
+
+function fatFiltrar(){
+  FAT_STATE.page=1;
+  carregarFaturamento();
+}
+
+function exportarFaturamento(tipo){
+  const qs=_fatQueryString(false);
+  if(tipo==='csv'){
+    window.open('/api/financeiro/faturamento/export.csv?'+qs,'_blank');
+  }else if(tipo==='pdf'){
+    window.print();
+  }
+}
+// Carregar ao abrir a subaba
+document.addEventListener('DOMContentLoaded',()=>{
+  if(document.getElementById('pg-faturamento')){
+    carregarFaturamento();
+  }
+});
+</script>
 {% include 'partials/toast_popup.html' ignore missing %}
 <script src="/static/js/rm-toast.js" defer></script>
 <script src="/static/js/rm-popup.js" defer></script>
