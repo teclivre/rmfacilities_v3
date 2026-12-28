@@ -6342,19 +6342,19 @@ function _notifRenderList(msgs, pendencias){
   };
   const itens=[];
   if(visiveis.msgs>0){
-    itens.push(`<button type="button" class="btn b-gh" style="width:100%;justify-content:flex-start;margin-bottom:6px" onclick="_notifAbrirChatApp()">💬 ${visiveis.msgs} mensagem(ns) não lida(s) no Chat App</button>`);
+    itens.push(`<button type="button" class="btn b-gh" style="width:100%;justify-content:flex-start;margin-bottom:6px" onclick="_notifAbrirChatApp()">💬 ${escapeHtml(visiveis.msgs)} mensagem(ns) não lida(s) no Chat App</button>`);
   }
   if(visiveis.correcoes>0){
-    itens.push(`<button type="button" class="btn b-gh" style="width:100%;justify-content:flex-start;margin-bottom:6px" onclick="_notifAbrirRH('correcoes')">📋 ${visiveis.correcoes} correção(ões) de ponto pendente(s)</button>`);
+    itens.push(`<button type="button" class="btn b-gh" style="width:100%;justify-content:flex-start;margin-bottom:6px" onclick="_notifAbrirRH('correcoes')">📋 ${escapeHtml(visiveis.correcoes)} correção(ões) de ponto pendente(s)</button>`);
   }
   if(visiveis.beneficios>0){
-    itens.push(`<button type="button" class="btn b-gh" style="width:100%;justify-content:flex-start;margin-bottom:6px" onclick="_notifAbrirBeneficios('beneficios')">🎯 ${visiveis.beneficios} benefício(s) pendente(s)</button>`);
+    itens.push(`<button type="button" class="btn b-gh" style="width:100%;justify-content:flex-start;margin-bottom:6px" onclick="_notifAbrirBeneficios('beneficios')">🎯 ${escapeHtml(visiveis.beneficios)} benefício(s) pendente(s)</button>`);
   }
   if(visiveis.calculos>0){
-    itens.push(`<button type="button" class="btn b-gh" style="width:100%;justify-content:flex-start;margin-bottom:6px" onclick="_notifAbrirBeneficios('calculos')">🧮 ${visiveis.calculos} cálculo(s) pendente(s)</button>`);
+    itens.push(`<button type="button" class="btn b-gh" style="width:100%;justify-content:flex-start;margin-bottom:6px" onclick="_notifAbrirBeneficios('calculos')">🧮 ${escapeHtml(visiveis.calculos)} cálculo(s) pendente(s)</button>`);
   }
   if(visiveis.aso>0){
-    itens.push(`<button type="button" class="btn b-gh" style="width:100%;justify-content:flex-start" onclick="_notifAbrirRH('aso')">⚠️ ${visiveis.aso} colaborador(es) sem ASO válido</button>`);
+    itens.push(`<button type="button" class="btn b-gh" style="width:100%;justify-content:flex-start" onclick="_notifAbrirRH('aso')">⚠️ ${escapeHtml(visiveis.aso)} colaborador(es) sem ASO válido</button>`);
   }
   if(btnReadAll) btnReadAll.style.display=itens.length?'':'none';
   box.innerHTML=itens.length?itens.join(''):'Sem notificações no momento.';
