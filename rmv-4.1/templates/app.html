@@ -1236,122 +1236,35 @@ document.addEventListener('DOMContentLoaded',()=>{
 
 <div class="layout">
 
-  <!-- SIDEBAR -->
-  <nav class="sidebar rm-app-header" id="sidebar" aria-label="Navegação principal">
-    <div class="sidebar-top">
+  <!-- SIDEBAR / HEADER -->
+  <nav class="sidebar rm-app-header" aria-label="Navegação principal">
+    <div class="header-left">
       <button type="button" class="sidebar-collapse" onclick="toggleMobileMenu()" title="Fechar menu" aria-label="Fechar menu">✕</button>
       <div class="sidebar-brand">
         <img src="https://rmfacilities.com.br/wp-content/uploads/2023/08/logo-rm-facilities-1.png" alt="RM Facilities" onerror="this.style.display='none'">
       </div>
     </div>
 
-    <div class="sidebar-main">
-      <div class="nav-module" id="mod-principal">
-        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-principal')">
-          <span class="mod-icon">🏠</span><span class="module-label">Principal</span><span class="module-caret">▾</span>
-        </button>
-        <div class="module-panel">
-          <a class="nav-item lv2 on" data-nav="dashboard" onclick="nav('dashboard',this)">
-            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-            <span class="nav-label">Dashboard</span>
-          </a>
-        </div>
-      </div>
+    <div class="header-center">
+      <button class="nav-item module-toggle" type="button" onclick="nav('dashboard',this)" title="Dashboard">🏠 Dashboard</button>
+      <button class="nav-item module-toggle" type="button" onclick="nav('clientes',this)" title="Comercial">🧾 Comercial</button>
+      <button class="nav-item module-toggle" type="button" onclick="nav('rh',this)" title="RH">👥 RH</button>
+      <button class="nav-item module-toggle" type="button" onclick="nav('financeiro',this)" title="Financeiro">💰 Financeiro</button>
+      <button class="nav-item module-toggle" type="button" onclick="nav('controle-ponto',this)" title="Controle de Ponto">⏱️ Controle de Ponto</button>
+      <button class="nav-item module-toggle" type="button" onclick="nav('documentos',this)" title="Documentos">📄 Documentos</button>
 
-      <div class="nav-module" id="mod-comercial">
-        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-comercial')">
-          <span class="mod-icon">🧾</span><span class="module-label">Comercial</span><span class="module-caret">▾</span>
-        </button>
-        <div class="module-panel">
-          <a class="nav-item lv2" onclick="nav('clientes',this)"><span class="nav-label">Clientes</span></a>
-          <a class="nav-item lv2" onclick="nav('documentos',this); setTimeout(()=>docsAbrirProposta(), 140)"><span class="nav-label">Propostas</span></a>
-        </div>
-      </div>
-
-      <div class="nav-module" id="mod-rh">
-        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-rh')">
-          <span class="mod-icon">👥</span><span class="module-label">RH</span><span class="module-caret">▾</span>
-        </button>
-        <div class="module-panel">
-          <a class="nav-item lv2" onclick="nav('beneficios',this)"><span class="nav-label">Beneficios</span></a>
-          <a class="nav-item lv2" data-nav="pagamento-salario" onclick="nav('pagamento-salario',this)"><span class="nav-label">Pagamento de Salário</span></a>
-          <a class="nav-item lv2" onclick="nav('sst',this)"><span class="nav-label">Seguranca do Trabalho</span></a>
-        </div>
-      </div>
-
-      <div class="nav-module" id="mod-financeiro">
-        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-financeiro')">
-          <span class="mod-icon">💰</span><span class="module-label">Financeiro</span><span class="module-caret">▾</span>
-        </button>
-        <div class="module-panel">
-          <a class="nav-item lv2" data-nav="financeiro" onclick="nav('financeiro',this)"><span class="nav-label">Pagamentos</span></a>
-          <a class="nav-item lv2" data-nav="cobrancas" onclick="nav('cobrancas',this)"><span class="nav-label">Cobranca</span></a>
-        </div>
-      </div>
-
-      <div class="nav-module" id="mod-controle-ponto">
-        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-controle-ponto')">
-          <span class="mod-icon">⏱️</span><span class="module-label">Controle de Ponto</span><span class="module-caret">▾</span>
-        </button>
-        <div class="module-panel">
-          <a class="nav-item lv2" onclick="nav('controle-ponto',this)"><span class="nav-label">Controle de Ponto</span></a>
-        </div>
-      </div>
-
-      <div class="nav-module" id="mod-comunicacao">
-        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-comunicacao')">
-          <span class="mod-icon">💬</span><span class="module-label">Comunicacao</span><span class="module-caret">▾</span>
-        </button>
-        <div class="module-panel">
-          <a class="nav-item lv2" onclick="nav('rh-digital',this)"><span class="nav-label">Comunicacao</span></a>
-        </div>
-      </div>
-
-      <div class="nav-module" id="mod-assinaturas">
-        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-assinaturas')">
-          <span class="mod-icon">✍️</span><span class="module-label">Assinaturas</span><span class="module-caret">▾</span>
-        </button>
-        <div class="module-panel">
-          <a class="nav-item lv2" onclick="nav('assinaturas',this)"><span class="nav-label">Assinaturas</span></a>
-          <a class="nav-item lv2" onclick="abrirAcompanhamentoAssinaturas()"><span class="nav-label">📬 Envios para assinatura</span></a>
-        </div>
-      </div>
-
-      <div class="nav-module" id="mod-documentos">
-        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-documentos')">
-          <span class="mod-icon">📄</span><span class="module-label">Documentos</span><span class="module-caret">▾</span>
-        </button>
-        <div class="module-panel">
-          <a class="nav-item lv2" onclick="nav('documentos',this)"><span class="nav-label">Documentos</span></a>
-          <a class="nav-item lv2" onclick="abrirEnvioMassaDocumentos()"><span class="nav-label">📤 Envio em massa</span></a>
-        </div>
-      </div>
-
-      <div class="nav-module" id="mod-operacional">
-        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-operacional')">
-          <span class="mod-icon">🏭</span><span class="module-label">Operacional</span><span class="module-caret">▾</span>
-        </button>
-        <div class="module-panel">
-          <a class="nav-item lv2" onclick="nav('operacional',this)"><span class="nav-label">Operacional</span></a>
-          <a class="nav-item lv2" onclick="nav('compras',this)"><span class="nav-label">Compras</span></a>
-        </div>
-      </div>
-
-      <div class="nav-module" id="mod-admin">
-        <button class="module-toggle" type="button" aria-expanded="false" onclick="toggleSidebarModule('mod-admin')">
-          <span class="mod-icon">⚙️</span><span class="module-label">Administracao</span><span class="module-caret">▾</span>
-        </button>
-        <div class="module-panel">
-          <a class="nav-item lv2" onclick="nav('empresas',this)"><span class="nav-label">Empresas</span></a>
-          <a class="nav-item lv2" onclick="nav('usuarios',this)"><span class="nav-label">Usuarios</span></a>
-          <a class="nav-item lv2" onclick="nav('config',this)"><span class="nav-label">Configuracoes</span></a>
-          <a class="nav-item lv2" onclick="nav('logs-app',this)"><span class="nav-label">Logs do App</span></a>
-          <a class="nav-item lv2" onclick="nav('catalogo-links',this)"><span class="nav-label">Links do Sistema</span></a>
+      <div class="module-mais" aria-haspopup="true">
+        <button class="nav-item module-toggle module-toggle--mais" type="button" onclick="toggleMaisMenu(event)" aria-expanded="false" aria-label="Mais módulos">⋯ Mais ▾</button>
+        <div class="module-mais-menu" id="module-mais-menu">
+          <a class="module-mais-item nav-item" href="javascript:void(0)" onclick="nav('rh-digital',this)">💬 Comunicação</a>
+          <a class="module-mais-item nav-item" href="javascript:void(0)" onclick="nav('assinaturas',this)">✍️ Assinaturas</a>
+          <a class="module-mais-item nav-item" href="javascript:void(0)" onclick="nav('operacional',this)">🏭 Operacional</a>
+          <a class="module-mais-item nav-item" href="javascript:void(0)" onclick="nav('empresas',this)">⚙️ Administração</a>
         </div>
       </div>
     </div>
 
-    <div class="sidebar-bottom">
+    <div class="header-right">
       <button class="btn-top navbar-icon-btn" type="button" id="theme-toggle" onclick="toggleTheme()" title="Ativar tema escuro" aria-label="Ativar tema escuro">🌙</button>
       <div class="navbar-icon-wrap">
         <button class="btn-top navbar-icon-btn" type="button" id="btn-notificacoes" onclick="togglePainelNotificacoes(event)" title="Notificações" aria-label="Notificações">
@@ -1370,8 +1283,8 @@ document.addEventListener('DOMContentLoaded',()=>{
         </div>
       </div>
       <div class="topbar-user">
-        <div id="relogio" class="relogio-linha"></div>
         <div class="usuario-linha">{{ nome }}</div>
+        <div id="relogio" class="relogio-linha"></div>
       </div>
       <a href="/logout" class="btn-top">Sair</a>
     </div>
@@ -6534,6 +6447,27 @@ function toggleMobileMenu(forceOpen){
   }
 }
 
+function toggleMaisMenu(e){
+  if(e)e.stopPropagation();
+  const wrap=document.querySelector('.module-mais');
+  if(!wrap)return;
+  const btn=wrap.querySelector('.module-toggle--mais');
+  const open=!wrap.classList.contains('open');
+  const p=document.getElementById('top-notif-panel');
+  if(p)p.style.display='none';
+  wrap.classList.toggle('open',open);
+  btn?.setAttribute('aria-expanded',String(open));
+}
+
+// Fecha o dropdown Mais ao clicar fora
+document.addEventListener('click',function(e){
+  const wrap=document.querySelector('.module-mais');
+  if(wrap && !wrap.contains(e.target)){
+    wrap.classList.remove('open');
+    wrap.querySelector('.module-toggle--mais')?.setAttribute('aria-expanded','false');
+  }
+});
+
 document.querySelectorAll('nav.sidebar .nav-item').forEach(item=>{
   item.tabIndex=0;
   item.setAttribute('role','button');
@@ -6694,7 +6628,7 @@ function tick(){
   const n=new Date();
   const rel=document.getElementById('relogio');
   if(rel){
-    rel.innerHTML=n.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'})+' '+n.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    rel.innerHTML=n.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'})+' · '+n.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   }
 }
 
