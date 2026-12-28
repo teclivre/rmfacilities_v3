@@ -42544,6 +42544,8 @@ def api_dashboard_ponto_dia():
 @app.route("/api/dashboard")
 @lr
 def api_dashboard():
+    _uid = session.get("uid") or "anon"
+    app.logger.info("api_dashboard: chamado por uid=%s", _uid)
     # BUG-FIX: usar localnow().date() para garantir fuso horário correto
     # (America/Sao_Paulo). date.today() usava o relógio do sistema (UTC em
     # produção), causando discrepâncias nos alertas próximos à meia-noite.
@@ -42557,6 +42559,7 @@ def api_dashboard():
     if not is_owner_user():
         _areas_dash = session.get("areas", []) or []
         if "dashboard" not in _areas_dash:
+            app.logger.warning("api_dashboard: acesso negado para uid=%s (areas=%s)", _uid, _areas_dash)
             return jsonify({"erro": "Acesso negado"}), 403
 
     # Cache isolado por usuario logado (evita que usuario A receba dados
@@ -43055,6 +43058,12 @@ def api_dashboard():
             ))(),
         }
     cache.set(_cache_key, _dados, timeout=15)
+    app.logger.info(
+        "api_dashboard: sucesso uid=%s ativos=%d receita=%.2f med_mes=%d ponto_bateram=%d ponto_falta=%d",
+        _uid, _dados.get("ativos", 0), _dados.get("receita", 0),
+        _dados.get("med_mes", 0), _dados.get("ponto_bateram_hoje", 0),
+        _dados.get("ponto_falta_folga", 0),
+    )
     return jsonify(_dados)
 
 
