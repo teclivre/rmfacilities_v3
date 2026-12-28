@@ -1273,16 +1273,48 @@ document.addEventListener('DOMContentLoaded',()=>{
 
     <!-- LINHA 2 — Barra de navegação horizontal (módulos), nowrap + scroll suave -->
     <div class="header-nav">
-      <button class="nav-item module-toggle" type="button" onclick="nav('dashboard',this)" title="Dashboard">🏠 DASHBOARD</button>
-      <button class="nav-item module-toggle" type="button" onclick="nav('clientes',this)" title="Comercial">🧾 COMERCIAL</button>
-      <button class="nav-item module-toggle" type="button" onclick="nav('rh',this)" title="RH">👥 RH</button>
-      <button class="nav-item module-toggle" type="button" onclick="nav('financeiro',this)" title="Financeiro">💰 FINANCEIRO</button>
-      <button class="nav-item module-toggle" type="button" onclick="nav('controle-ponto',this)" title="Controle de Ponto">⏱️ CONTROLE DE PONTO</button>
-      <button class="nav-item module-toggle" type="button" onclick="nav('documentos',this)" title="Documentos">📄 DOCUMENTOS</button>
-      <button class="nav-item module-toggle" type="button" onclick="nav('rh-digital',this)" title="Comunicação">💬 COMUNICAÇÃO</button>
-      <button class="nav-item module-toggle" type="button" onclick="nav('assinaturas',this)" title="Assinaturas">✍️ ASSINATURAS</button>
-      <button class="nav-item module-toggle" type="button" onclick="nav('operacional',this)" title="Operacional">🏭 OPERACIONAL</button>
-      <button class="nav-item module-toggle" type="button" onclick="nav('empresas',this)" title="Administração">⚙️ ADMINISTRAÇÃO</button>
+      <div class="nav-module">
+        <button class="nav-item module-toggle" type="button" onclick="nav('dashboard',this)" title="Dashboard">🏠 DASHBOARD</button>
+      </div>
+      <div class="nav-module">
+        <button class="nav-item module-toggle" type="button" onclick="nav('clientes',this)" title="Comercial">🧾 COMERCIAL</button>
+      </div>
+      <div class="nav-module" onclick="toggleSidebarModule('mod-rh', event)">
+        <button class="nav-item module-toggle nav-expand" type="button" title="RH">👥 RH <span style="font-size:8px">▾</span></button>
+        <div class="module-panel" id="mod-rh">
+          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('rh',this)">Cadastros</a>
+          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('rh',this)">Benefícios</a>
+          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('rh',this)">Folha / Salários</a>
+          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('rh',this)">Férias</a>
+          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('rh',this)">ASO</a>
+        </div>
+      </div>
+      <div class="nav-module" onclick="toggleSidebarModule('mod-financeiro', event)">
+        <button class="nav-item module-toggle nav-expand" type="button" title="Financeiro">💰 FINANCEIRO <span style="font-size:8px">▾</span></button>
+        <div class="module-panel" id="mod-financeiro">
+          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('financeiro',this)">Faturas</a>
+          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('financeiro',this)">Inadimplência</a>
+          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('financeiro',this)">Repasses</a>
+        </div>
+      </div>
+      <div class="nav-module">
+        <button class="nav-item module-toggle" type="button" onclick="nav('controle-ponto',this)" title="Controle de Ponto">⏱️ CONTROLE DE PONTO</button>
+      </div>
+      <div class="nav-module">
+        <button class="nav-item module-toggle" type="button" onclick="nav('documentos',this)" title="Documentos">📄 DOCUMENTOS</button>
+      </div>
+      <div class="nav-module">
+        <button class="nav-item module-toggle" type="button" onclick="nav('rh-digital',this)" title="Comunicação">💬 COMUNICAÇÃO</button>
+      </div>
+      <div class="nav-module">
+        <button class="nav-item module-toggle" type="button" onclick="nav('assinaturas',this)" title="Assinaturas">✍️ ASSINATURAS</button>
+      </div>
+      <div class="nav-module">
+        <button class="nav-item module-toggle" type="button" onclick="nav('operacional',this)" title="Operacional">🏭 OPERACIONAL</button>
+      </div>
+      <div class="nav-module">
+        <button class="nav-item module-toggle" type="button" onclick="nav('empresas',this)" title="Administração">⚙️ ADMINISTRAÇÃO</button>
+      </div>
     </div>
   </nav>
 
@@ -6411,9 +6443,24 @@ function toggleSidebarModule(moduleId,forceOpen){
   document.querySelectorAll('.nav-module.open').forEach(item=>{
     item.classList.remove('open');
     item.querySelector('.module-toggle')?.setAttribute('aria-expanded','false');
+    item.querySelector('.module-panel')?.style.removeProperty('top');
+    item.querySelector('.module-panel')?.style.removeProperty('left');
   });
-  mod.classList.toggle('open',open);
-  toggle?.setAttribute('aria-expanded',String(open));
+  if(open){
+    mod.classList.add('open');
+    toggle?.setAttribute('aria-expanded','true');
+    // Posiciona o panel fixo abaixo do botão (escapa do overflow-x:auto do header-nav)
+    const panel=mod.querySelector('.module-panel');
+    const rect=toggle.getBoundingClientRect();
+    if(panel){
+      panel.style.top=(rect.bottom+window.scrollY+4)+'px';
+      panel.style.left=(rect.left+window.scrollX)+'px';
+      panel.style.minWidth=rect.width+'px';
+    }
+  } else {
+    mod.classList.remove('open');
+    toggle?.setAttribute('aria-expanded','false');
+  }
 }
 
 function toggleMobileMenu(forceOpen){
