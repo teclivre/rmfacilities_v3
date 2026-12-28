@@ -42878,7 +42878,8 @@ def api_dashboard():
     funcionarios_ferias = Funcionario.query.filter_by(status="Férias").count()
     funcionarios_afastados = Funcionario.query.filter_by(status="Afastado").count()
 
-    # Ponto do dia: quem bateu e quem está em falta/folga (só ativos)
+    # Ponto do dia: quem bateu e quem está em falta/folga (só ativos,
+    # desconsiderando férias e afastados que não devem contar como falta)
     hoje_str = hoje.strftime("%Y-%m-%d")
     inicio_dia = datetime.combine(hoje, __import__("datetime").time.min)
     fim_dia = datetime.combine(hoje, __import__("datetime").time.max)
@@ -42893,8 +42894,15 @@ def api_dashboard():
     )
     # Filtra só funcionários ativos
     ids_ativos = set(funcs_ativos.keys())
-    ponto_bateram_hoje = len(ids_bateram & ids_ativos)
-    ponto_falta_folga = len(ids_ativos - ids_bateram)
+    # Remove férias e afastados: eles não devem entrar no cálculo de falta
+    ids_ferias_afastados = {
+        f.id for f in Funcionario.query.filter(
+            Funcionario.status.in_(["Férias", "Afastado"])
+        ).all()
+    }
+    ids_ativos_para_ponto = ids_ativos - ids_ferias_afastados
+    ponto_bateram_hoje = len(ids_bateram & ids_ativos_para_ponto)
+    ponto_falta_folga = len(ids_ativos_para_ponto - ids_bateram)
 
     _dados = {
             "ativos": len(ativos),

@@ -6818,11 +6818,11 @@ async function loadDash(){
   const pFalta=document.getElementById('dash-ponto-falta');
   if(pFalta) pFalta.textContent=d.ponto_falta_folga??'—';
   const pData=document.getElementById('dash-ponto-data');
-  if(pData) pData.textContent=new Date().toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'});
+  if(pData) pData.textContent=d.data?d.data:new Date().toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'});
   // Saudação e data
   const nomeBase=(typeof N==='string' && N.trim()) ? N.trim() : 'usuário';
   document.getElementById('dash-saudacao').textContent='Olá, '+nomeBase.split(' ')[0]+'!';
-  document.getElementById('dash-data').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+  document.getElementById('dash-data').textContent=d.data?d.data:new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
   const al=document.getElementById('dash-alertas');
   if(al){
     const aso=d.alerta_aso||{qtd:0,itens:[]};
