@@ -42490,6 +42490,15 @@ def api_dashboard():
     hoje = localnow().date()
     mes = hoje.strftime("%Y-%m")
 
+    # Verificacao explicita de area/perfil (defesa em profundidade)
+    # Além do decorador @lr, garante que apenas usuarios com a area "dashboard"
+    # (ou perfil dono) acessam este endpoint. O @lr so valida login e acesso
+    # generico; aqui restringimos especificamente ao escopo do dashboard.
+    if not is_owner_user():
+        _areas_dash = session.get("areas", []) or []
+        if "dashboard" not in _areas_dash:
+            return jsonify({"erro": "Acesso negado"}), 403
+
     # Cache isolado por usuario logado (evita que usuario A receba dados
     # de usuario B pela mesma chave global de cache)
     _uid = session.get("uid") or "anon"
