@@ -1835,6 +1835,15 @@ def api_cobranca_faturamento_avulso():
         item.cliente_email = (d.get("cliente_email") or "").strip()
     if "whatsapp_faturamento" in d:
         item.whatsapp_faturamento = d["whatsapp_faturamento"]
+    if "data_faturamento" in d:
+        item.data_faturamento = (d.get("data_faturamento") or "").strip()
+        item.data_prevista = item.data_faturamento or item.data_prevista
+    if "vencimento_boleto" in d:
+        item.vencimento_boleto = (d.get("vencimento_boleto") or "").strip()
+        item.data_vencimento = item.vencimento_boleto or item.data_vencimento
+    if ("data_faturamento" in d or "vencimento_boleto" in d or
+            "data_prevista" in d or "data_vencimento" in d):
+        item.vencimento_manual = True
     db.session.add(item)
     if servicos_avulsos is not None:
         try:
@@ -3635,15 +3644,25 @@ def api_cobranca_faturamento_enviar(id):
 def api_cobranca_faturamento_detalhe(id):
     item = db.get_or_404(FaturamentoEnvio, id)
     if not item.vencimento_manual and item.status == "pendente":
-        contrato = db.session.get(Contrato, item.contrato_id) if item.contrato_id else None
-        cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
-        if contrato or cliente:
-            nova_prevista = _faturamento_previsao(cliente, contrato, item.competencia)
-            novo_vencimento = _faturamento_vencimento(nova_prevista, contrato)
-            if nova_prevista != item.data_prevista or novo_vencimento != item.data_vencimento:
-                item.data_prevista = nova_prevista
-                item.data_vencimento = novo_vencimento
-                db.session.commit()
+        # Se já há data de faturamento/vencimento armazenada (definida pelo usuário em
+        # uma edição anterior), trata como fixação manual: preserva e não recalcula.
+        if item.data_faturamento or item.data_vencimento:
+            item.vencimento_manual = True
+            item.data_prevista = item.data_faturamento or item.data_prevista
+            item.data_vencimento = item.vencimento_boleto or item.data_vencimento
+            db.session.commit()
+        else:
+            contrato = db.session.get(Contrato, item.contrato_id) if item.contrato_id else None
+            cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
+            if contrato or cliente:
+                nova_prevista = _faturamento_previsao(cliente, contrato, item.competencia)
+                novo_vencimento = _faturamento_vencimento(nova_prevista, contrato)
+                if nova_prevista != item.data_prevista or novo_vencimento != item.data_vencimento:
+                    item.data_prevista = nova_prevista
+                    item.data_vencimento = novo_vencimento
+                    item.data_faturamento = nova_prevista
+                    item.vencimento_boleto = novo_vencimento
+                    db.session.commit()
     if _faturamento_recuperar_valor_nf(item):
         db.session.commit()
     payload = item.to_dict()
@@ -4406,13 +4425,38 @@ def api_cobranca_faturamento_editar(id):
         "cliente_cidade",
         "descricao_servico",
         "observacoes",
-        "data_prevista",
-        "data_vencimento",
         "competencia",
-        "vencimento_manual",
     ):
         if campo in d:
             setattr(item, campo, (d[campo] or "").strip() if isinstance(d[campo], str) else d[campo])
+
+    # Datas de faturamento / vencimento: aceita nomes novos (data_faturamento /
+    # vencimento_boleto) e antigos (data_prevista / data_vencimento). Quando o
+    # usuário informa alguma data, a fixação manual é ativada para preservar os
+    # valores no banco e evitar recálculo automático na próxima leitura.
+    if "data_faturamento" in d:
+        item.data_faturamento = (d["data_faturamento"] or "").strip()
+    elif "data_prevista" in d:
+        item.data_faturamento = (d["data_prevista"] or "").strip()
+    item.data_prevista = item.data_faturamento
+
+    if "vencimento_boleto" in d:
+        item.vencimento_boleto = (d["vencimento_boleto"] or "").strip()
+    elif "data_vencimento" in d:
+        item.vencimento_boleto = (d["data_vencimento"] or "").strip()
+    item.data_vencimento = item.vencimento_boleto
+
+    # Ativa a fixação manual quando datas são informadas, a menos que o campo
+    # vencimento_manual seja enviado explicitamente (resspeita a escolha do usuário).
+    datas_informadas = (
+        "data_faturamento" in d or "data_prevista" in d or
+        "vencimento_boleto" in d or "data_vencimento" in d
+    )
+    if datas_informadas and "vencimento_manual" not in d:
+        item.vencimento_manual = True
+    if "vencimento_manual" in d:
+        item.vencimento_manual = bool(d["vencimento_manual"])
+
     if "override_contrato" in d:
         item.vencimento_manual = bool(d["override_contrato"])
     if "cliente_cnpj" in d:
@@ -6196,6 +6240,8 @@ class FaturamentoEnvio(db.Model):
     competencia = db.Column(db.String(7), nullable=False, default="")
     data_prevista = db.Column(db.String(10), nullable=False, default="")
     data_vencimento = db.Column(db.String(10), default="")
+    data_faturamento = db.Column(db.String(10), default="")
+    vencimento_boleto = db.Column(db.String(10), default="")
     data_envio = db.Column(db.DateTime)
     documentos_versao = db.Column(db.String(80), default="")
     valor = db.Column(db.Float, nullable=False, default=0)
@@ -6240,6 +6286,8 @@ class FaturamentoEnvio(db.Model):
         d["data_envio"] = self.data_envio.strftime("%d/%m/%Y %H:%M") if self.data_envio else ""
         d["criado_em"] = self.criado_em.strftime("%d/%m/%Y %H:%M") if self.criado_em else ""
         d["data_vencimento"] = self.data_vencimento or self.data_prevista
+        d["data_faturamento"] = self.data_faturamento or self.data_prevista
+        d["vencimento_boleto"] = self.vencimento_boleto or self.data_vencimento or self.data_prevista
         d["nf_anexada"] = bool(self.nf_caminho)
         d["boleto_anexado"] = bool(self.boleto_caminho)
         return d
@@ -46869,8 +46917,10 @@ with app.app_context(), _StartupSchemaLock():
             "inter_retry_lock_until DATETIME",
             "inter_retry_attempts INTEGER NOT NULL DEFAULT 0",
             'inter_retry_base_url VARCHAR(500) DEFAULT ""',
-            "inter_retry_enviando BOOLEAN NOT NULL DEFAULT 0",
+            'inter_retry_enviando BOOLEAN NOT NULL DEFAULT 0',
             "vencimento_manual BOOLEAN DEFAULT 0",
+            'data_faturamento VARCHAR(10) DEFAULT ""',
+            'vencimento_boleto VARCHAR(10) DEFAULT ""',
         ],
     )
     ensure_cols(

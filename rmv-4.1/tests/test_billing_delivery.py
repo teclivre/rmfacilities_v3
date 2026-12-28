@@ -2972,6 +2972,71 @@ class BillingDeliveryTests(unittest.TestCase):
         self.assertIn("Cancele", response.get_json()["erro"])
         self.assertEqual(item.valor, 100)
 
+    def test_data_faturamento_e_vencimento_boleto_manual_persistem_no_banco(self):
+        """Salvar datas manualmente deve persistir: fechar/reabrir mantém os valores (sem recalcular)."""
+        with app_module.app.app_context():
+            item = app_module.FaturamentoEnvio(
+                cliente_nome="SJC CLINICA DE FISIOTERAPIA E ATENDIMENTO PERS",
+                cliente_cnpj="12345678000195",
+                competencia="2026-12",
+                data_prevista="2026-12-10",
+                data_vencimento="2026-12-20",
+                valor=5223.88,
+                desconto=0,
+                status="pendente",
+            )
+            app_module.db.session.add(item)
+            app_module.db.session.commit()
+            item_id = item.id
+        try:
+            # 1. Usuário altera as datas no modal e salva (PUT)
+            with app_module.app.test_request_context(
+                f"/api/cobranca/faturamento/{item_id}", method="PUT",
+                json={
+                    "data_faturamento": "2026-12-15",
+                    "vencimento_boleto": "2026-12-30",
+                    "valor": 5223.88,
+                    "cliente_endereco": "Rua das Flores, 123",
+                    "cliente_bairro": "Centro",
+                    "cliente_cidade": "Sao Jose dos Campos",
+                    "cliente_estado": "SP",
+                    "cliente_cep": "12345678",
+                },
+            ):
+                resp = app_module.api_cobranca_faturamento_editar.__wrapped__(item_id)
+            self.assertEqual(resp.status_code, 200, resp.get_json())
+            salvo = resp.get_json()["item"]
+            self.assertEqual(salvo["data_faturamento"], "2026-12-15")
+            self.assertEqual(salvo["vencimento_boleto"], "2026-12-30")
+            self.assertTrue(salvo["vencimento_manual"])
+
+            # 2. Fecha o modal e reabre (GET detalhe): datas devem permanecer idênticas
+            with app_module.app.test_request_context(f"/api/cobranca/faturamento/{item_id}"):
+                resp2 = app_module.api_cobranca_faturamento_detalhe.__wrapped__(item_id)
+            self.assertEqual(resp2.status_code, 200, resp2.get_json())
+            reaberto = resp2.get_json()["item"]
+            self.assertEqual(reaberto["data_faturamento"], "2026-12-15")
+            self.assertEqual(reaberto["vencimento_boleto"], "2026-12-30")
+            self.assertTrue(reaberto["vencimento_manual"])
+
+            # 3. Confere no banco: flag e datas gravadas, endereço/CEP/valor não resetam
+            with app_module.app.app_context():
+                bd = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                self.assertEqual(bd.data_faturamento, "2026-12-15")
+                self.assertEqual(bd.vencimento_boleto, "2026-12-30")
+                self.assertTrue(bd.vencimento_manual)
+                self.assertEqual(bd.cliente_endereco, "Rua das Flores, 123")
+                self.assertEqual(bd.cliente_cep, "12345678")
+                self.assertEqual(bd.valor, 5223.88)
+                self.assertEqual(bd.cliente_cidade, "Sao Jose dos Campos")
+                self.assertEqual(bd.cliente_estado, "SP")
+        finally:
+            with app_module.app.app_context():
+                obj = app_module.db.session.get(app_module.FaturamentoEnvio, item_id)
+                if obj:
+                    app_module.db.session.delete(obj)
+                    app_module.db.session.commit()
+
 
 if __name__ == "__main__":
     unittest.main()
