@@ -7103,7 +7103,7 @@ async function renderHist(page){
     return`<div class="hist-item row-clickable${isVencHist?' hist-vencida':''}" onclick="abrirMedicao(${m.id})" style="${isVencHist?'border-left:3px solid var(--verm)':''}">
     <div>
       <div class="hist-tit">${m.tipo||'Medição'} ${m.numero} — ${escapeHtml(m.cliente_nome)}</div>
-      <div class="hist-sub">${escapeHtml(m.empresa_nome||'Empresa não informada'} · Ref.: ${fmtMes(m.mes_ref)} · Emitida em ${m.criado_fmt}</div>
+      <div class="hist-sub">${escapeHtml(m.empresa_nome||'Empresa não informada')} · Ref: ${fmtMes(m.mes_ref)} · Emitida em ${m.criado_fmt}</div>
       ${isVencHist?`<div style="font-size:11px;color:var(--verm);font-weight:700">Vencida em ${m.dt_vencimento}</div>`:''}
       ${m.dt_pagamento?`<div style="font-size:11px;color:var(--verde)">Pago em ${m.dt_pagamento}${m.forma_pagamento?' ('+m.forma_pagamento+')':''}</div>`:''}
     </div>
@@ -7313,7 +7313,7 @@ async function renderContratosCli(){
     const total=(ct.limpeza||0)+(ct.jardinagem||0)+(ct.portaria||0)+(ct.materiais_equip_locacao||0);
     const pc=ct.status==='Ativo'?'p-vd':ct.status==='Inativo'?'p-ci':'p-vm';
     return `<tr class="row-clickable" onclick="openModalContrato(${ct.cliente_id},${ct.id})">
-      <td><div style="font-weight:700;font-size:13px">${escapeHtml(c.nome||'—'}</div><div style="font-size:11px;color:var(--text-muted)">${emp?escapeHtml(emp.nome):'—'}</div></td>
+      <td><div style="font-weight:700;font-size:13px">${escapeHtml(c.nome||'—')}</div><div style="font-size:11px;color:var(--text-muted)">${emp?escapeHtml(emp.nome):'—'}</div></td>
       <td style="font-size:11px">${ct.numero||'—'}</td>
       <td style="font-size:12px">${Math.max(0,parseInt(ct.qtd_funcionarios_posto||0,10)||0)}</td>
       <td style="font-size:11px">Limpeza ${brl(ct.limpeza||0)} · Jardinagem ${brl(ct.jardinagem||0)} · Portaria ${brl(ct.portaria||0)} · Mat/Equip/Loc ${brl(ct.materiais_equip_locacao||0)}<br><strong style="color:var(--verde)">Total: ${brl(total)}</strong></td>
@@ -7352,7 +7352,7 @@ async function verFaturasCliente(clienteId, clienteNome){
     const label=st==='paga'?'Paga':st==='cancelada'?'Cancelada':isV?'VENCIDA':st.charAt(0).toUpperCase()+st.slice(1);
     return`<div style="padding:8px 0;border-bottom:1px solid var(--borda);cursor:pointer" onclick="fecharModalFatDetalhe();abrirMedicao(${m.id})">
       <div style="font-weight:700">${m.tipo||'Medição'} Nº ${m.numero||'—'} — ${fmtMes(m.mes_ref)}</div>
-      <div style="font-size:12px;color:var(--text-muted)">${escapeHtml(m.empresa_nome||'—'} · Emit. ${m.dt_emissao||'—'} · Venc. ${m.dt_vencimento||'—'}</div>
+      <div style="font-size:12px;color:var(--text-muted)">${escapeHtml(m.empresa_nome||'—')} · Emit. ${m.dt_emissao||'—'} · Venc. ${m.dt_vencimento||'—'}</div>
       <div style="font-size:13px;font-weight:700;color:var(--verde)">${brl(m.valor_bruto)} <span style="font-size:11px;color:${cor};font-weight:600">[${label}]</span></div>
     </div>`;
   }).join('');
@@ -8009,7 +8009,7 @@ async function renderEmps(){
   el.innerHTML=lista.map(e=>`<div class="row-clickable" onclick="openModalEmp('editar',${e.id})" style="background:var(--azul-cc);border:1.5px solid var(--azul-cl);border-radius:var(--r);padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
     <div>
       <div style="font-weight:700;font-size:15px;color:var(--azul)">${e.nome}</div>
-      <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${escapeHtml(e.razao||''} ${e.cnpj?'· CNPJ: '+fmtDoc(e.cnpj):''}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${escapeHtml(e.razao||'')} ${e.cnpj?'· CNPJ: '+fmtDoc(e.cnpj):''}</div>
       <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${e.end_fmt||''} ${e.site?'| <a onclick="event.stopPropagation()" href="'+normUrl(e.site)+'" target="_blank" rel="noopener noreferrer">'+e.site+'</a>':''}</div>
       <div style="font-size:11px;color:var(--preto);opacity:.8;margin-top:4px">Certificado: ${e.cert_configurado?(e.cert_ativo?'ativo na empresa':'cadastrado e inativo'):'não cadastrado'} · Política atual: ${certPolicyLabel(document.getElementById('cfg-pdf-cert-policy')?.value||'prefer_empresa')}</div>
     </div>
@@ -10014,7 +10014,7 @@ async function rhJornadaVincularSelecionados(){
   const r=await api('/api/jornadas/'+jid+'/funcionarios','POST',{funcionario_ids:ids});
   if(r?.erro){
     if(Array.isArray(r.conflitos) && r.conflitos.length){
-      const nomes=r.conflitos.slice(0,6).map(c=>`${escapeHtml(c.nome||c.funcionario_id} (${c.jornada_atual_nome||'outra jornada'})`).join(', ');
+      const nomes=r.conflitos.slice(0,6).map(c=>`${escapeHtml(c.nome||c.funcionario_id)} (${c.jornada_atual_nome||'outra jornada'})`).join(', ');
       const sufixo=r.conflitos.length>6?'...':'';
       showSt('rh-jornada-st',`Não foi possível vincular: ${nomes}${sufixo}. Cada funcionário pode estar em apenas 1 jornada.`,true);
       return;
@@ -20607,7 +20607,7 @@ async function carregarFaturamento(){
     return `<tr class='row-clickable' onclick='abrirModalFatDetalhe(${m.id})' style='${rowStyle}'>
       <td>${m.numero||''}</td>
       <td><div style="font-weight:700;font-size:13px">${m.cliente_nome||''}</div><div style="font-size:11px;color:var(--text-muted)">${fmtDoc(m.cliente_cnpj)||''}</div></td>
-      <td style="font-size:12px">${escapeHtml(m.empresa_nome||'—'}</td>
+      <td style="font-size:12px">${escapeHtml(m.empresa_nome||'—')}</td>
       <td style="font-size:12px">${m.mes_ref||'—'}</td>
       <td style="font-size:12px">${m.dt_emissao||'—'}</td>
       <td style="font-size:12px">${m.dt_vencimento||'—'}</td>
