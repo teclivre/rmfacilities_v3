@@ -490,6 +490,27 @@ html[data-theme='dark'] .rm-dash-tendencia {
   background: rgba(255,255,255,0.06);
 }
 
+/* Botao toggle de tema (sidebar) */
+.sidebar-theme-toggle {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--rm-border);
+  background: var(--rm-bg-card);
+  color: var(--rm-ink);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 10px;
+  transition: all 0.2s ease;
+}
+.sidebar-theme-toggle:hover {
+  background: var(--rm-surface-cl);
+  border-color: var(--rm-border-brand);
+}
+
 /* ========================================================================
    FIM rm-base.css
    ======================================================================== */

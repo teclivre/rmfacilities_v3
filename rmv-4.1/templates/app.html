@@ -1243,6 +1243,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       <div class="sidebar-brand">
         <img src="https://rmfacilities.com.br/wp-content/uploads/2023/08/logo-rm-facilities-1.png" alt="RM Facilities" onerror="this.style.display='none'">
       </div>
+      <button type="button" class="sidebar-theme-toggle" id="sidebar-theme-toggle" onclick="try{toggleDarkMode();}catch(e){console.warn('toggleDarkMode erro',e);}" title="Alternar tema escuro/claro" aria-label="Alternar tema escuro/claro">🌙/☀️</button>
     </div>
 
     <div class="sidebar-main">
@@ -6493,6 +6494,34 @@ function toggleSidebarCollapse(force){
   try{ localStorage.setItem(SIDEBAR_COLLAPSE_KEY,collapsed?'1':'0'); }catch(_){ }
 }
 
+const THEME_KEY='rm_dark_theme_v1';
+function toggleDarkMode(){
+  try{
+    const html=document.documentElement;
+    const isDark=html.getAttribute('data-theme')==='dark';
+    const next=isDark?'light':'dark';
+    html.setAttribute('data-theme',next);
+    localStorage.setItem(THEME_KEY,next);
+    const btn=document.getElementById('sidebar-theme-toggle');
+    if(btn) btn.textContent=next==='dark'?'☀️':'🌙';
+  }catch(e){console.warn('toggleDarkMode erro',e);}
+}
+function initDarkTheme(){
+  try{
+    const saved=localStorage.getItem(THEME_KEY);
+    const html=document.documentElement;
+    if(saved){
+      html.setAttribute('data-theme',saved);
+      const btn=document.getElementById('sidebar-theme-toggle');
+      if(btn) btn.textContent=saved==='dark'?'☀️':'🌙';
+    }else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){
+      html.setAttribute('data-theme','dark');
+      const btn=document.getElementById('sidebar-theme-toggle');
+      if(btn) btn.textContent='☀️';
+    }
+  }catch(e){console.warn('initDarkTheme erro',e);}
+}
+
 function toggleSidebarModule(moduleId,forceOpen){
   const mod=document.getElementById(moduleId);
   if(!mod) return;
@@ -6588,6 +6617,7 @@ function initSidebarLayout(){
 
 async function init(){
   initSidebarLayout();
+  try{ initDarkTheme(); }catch(e){console.warn('initDarkTheme erro',e);}
   tick(); setInterval(tick,1000);
   const h=new Date();
   document.getElementById('mesref').value=h.toISOString().slice(0,7);
@@ -6782,16 +6812,21 @@ async function loadDash(){
   _pontoDiaData = null; // invalidar cache ao recarregar dashboard
   const d=await api('/api/dashboard');
   if(d?.erro){
-    const al=document.getElementById('dash-alertas');
-    if(al) al.style.display='none';
+    try{
+      const al=document.getElementById('dash-alertas');
+      if(al){
+        al.style.display='grid';
+        al.innerHTML='<div style="grid-column:1/-1;background:var(--rm-bad-cl);color:var(--rm-bad);border:1px solid var(--rm-bad);border-radius:8px;padding:12px 16px;font-size:13px;text-align:left">Não foi possível carregar o dashboard. Verifique sua conexão e tente novamente em alguns instantes.</div>';
+      }
+    }catch(e){console.warn('erro ao renderizar alerta dashboard',e);}
     console.error('Falha em /api/dashboard:', d.erro);
     return;
   }
   // Cards RH/Operacional
   const elFuncAtivos=document.getElementById('d-func-ativos');
-  if(elFuncAtivos) elFuncAtivos.textContent=d.funcionarios_ativos??'—';
+  if(elFuncAtivos) elFuncAtivos.textContent=d.funcionarios_ativos??'Sem dados';
   const elFerias=document.getElementById('d-ferias');
-  if(elFerias) elFerias.textContent=d.funcionarios_ferias??'—';
+  if(elFerias) elFerias.textContent=d.funcionarios_ferias??'Sem dados';
   const elSemAso=document.getElementById('d-sem-aso');
   if(elSemAso) elSemAso.textContent=(d.alerta_sem_aso_valido?.qtd??0);
   const elAsoVenc=document.getElementById('d-aso-venc');
@@ -6799,34 +6834,33 @@ async function loadDash(){
   const elBenefPend=document.getElementById('d-benef-pend');
   if(elBenefPend) elBenefPend.textContent=(d.alerta_beneficios_pendentes?.qtd??0);
   const elAt=document.getElementById('d-at');
-  if(elAt) elAt.textContent=d.ativos;
+  if(elAt) elAt.textContent=d.ativos??'Sem dados';
   const elContratos=document.getElementById('d-contratos');
   if(elContratos) elContratos.textContent=(d.alerta_contratos?.qtd??0);
   const elCorrecoesPonto=document.getElementById('d-correcoes-ponto');
   if(elCorrecoesPonto){
     const nCorrecoes=d.correcoes_ponto_pendentes??0;
     elCorrecoesPonto.textContent=nCorrecoes;
-    elCorrecoesPonto.closest('.metric')?.classList.toggle('vm',nCorrecoes>0);
-    elCorrecoesPonto.closest('.metric')?.style.setProperty('--metric-c',nCorrecoes>0?'var(--verm)':'var(--laranja)');
+    try{ elCorrecoesPonto.closest('.rm-dash-card')?.classList.toggle('rm-dash-card--bad',nCorrecoes>0); }catch(e){}
   }
   const elCalcBenef=document.getElementById('d-calc-benef');
   if(elCalcBenef) elCalcBenef.textContent=(d.alerta_calculo_beneficios?.qtd??0);
   const elAfastados=document.getElementById('d-afastados');
-  if(elAfastados) elAfastados.textContent=d.funcionarios_afastados??'—';
+  if(elAfastados) elAfastados.textContent=d.funcionarios_afastados??'Sem dados';
   // Resumo colaboradores
   const rAtivos=document.getElementById('dash-resumo-ativos');
-  if(rAtivos) rAtivos.textContent=d.funcionarios_ativos??'—';
+  if(rAtivos) rAtivos.textContent=d.funcionarios_ativos??'Sem dados';
   const rFerias=document.getElementById('dash-resumo-ferias');
-  if(rFerias) rFerias.textContent=d.funcionarios_ferias??'—';
+  if(rFerias) rFerias.textContent=d.funcionarios_ferias??'Sem dados';
   const rAfastados=document.getElementById('dash-resumo-afastados');
-  if(rAfastados) rAfastados.textContent=d.funcionarios_afastados??'—';
+  if(rAfastados) rAfastados.textContent=d.funcionarios_afastados??'Sem dados';
   const rPontoHoje=document.getElementById('dash-resumo-ponto-hoje');
-  if(rPontoHoje) rPontoHoje.textContent=d.ponto_bateram_hoje??'—';
+  if(rPontoHoje) rPontoHoje.textContent=d.ponto_bateram_hoje??'Sem dados';
   // Ponto do dia
   const pBateram=document.getElementById('dash-ponto-bateram');
-  if(pBateram) pBateram.textContent=d.ponto_bateram_hoje??'—';
+  if(pBateram) pBateram.textContent=d.ponto_bateram_hoje??'Sem dados';
   const pFalta=document.getElementById('dash-ponto-falta');
-  if(pFalta) pFalta.textContent=d.ponto_falta_folga??'—';
+  if(pFalta) pFalta.textContent=d.ponto_falta_folga??'Sem dados';
   const pData=document.getElementById('dash-ponto-data');
   if(pData) pData.textContent=d.data?d.data:new Date().toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'});
   // Saudação e data
