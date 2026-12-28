@@ -42483,13 +42483,20 @@ def api_dashboard_ponto_dia():
 
 @app.route("/api/dashboard")
 @lr
-@cache.cached(timeout=15, key_prefix="api_dashboard")
 def api_dashboard():
     # BUG-FIX: usar localnow().date() para garantir fuso horário correto
     # (America/Sao_Paulo). date.today() usava o relógio do sistema (UTC em
     # produção), causando discrepâncias nos alertas próximos à meia-noite.
     hoje = localnow().date()
     mes = hoje.strftime("%Y-%m")
+
+    # Cache isolado por usuario logado (evita que usuario A receba dados
+    # de usuario B pela mesma chave global de cache)
+    _uid = session.get("uid") or "anon"
+    _cache_key = f"api_dashboard:{_uid}"
+    _cached = cache.get(_cache_key)
+    if _cached is not None:
+        return _cached
 
     ativos = Cliente.query.filter_by(status="Ativo").all()
     # sum revenue from Contrato table; fall back to Cliente fields for clients without contracts
@@ -42872,8 +42879,7 @@ def api_dashboard():
     ponto_bateram_hoje = len(ids_bateram & ids_ativos)
     ponto_falta_folga = len(ids_ativos - ids_bateram)
 
-    return jsonify(
-        {
+    _dados = {
             "ativos": len(ativos),
             "receita": receita,
             "total_med": Medicao.query.count(),
@@ -42948,7 +42954,8 @@ def api_dashboard():
                 ),
             ))(),
         }
-    )
+    cache.set(_cache_key, _dados, timeout=15)
+    return jsonify(_dados)
 
 
 @app.route("/api/backup")
