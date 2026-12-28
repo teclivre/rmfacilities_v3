@@ -28,24 +28,40 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;ba
 .mobile-nav-btn{border:1.5px solid var(--borda);background:var(--branco);color:var(--preto);border-radius:999px;padding:8px 14px;font-size:12px;font-weight:700;font-family:'Manrope',sans-serif;white-space:nowrap;cursor:pointer;transition:all .15s;flex:0 0 auto}
 .mobile-nav-btn.on{background:var(--azul);border-color:var(--azul);color:#fff;box-shadow:0 6px 16px rgba(32,93,138,.18)}
 .mobile-nav-btn:active{transform:scale(.98)}
-.sidebar{width:100%;background:linear-gradient(90deg,#0a2037 0%,#0b2844 100%);flex-shrink:0;display:flex;align-items:center;justify-content:flex-start;gap:10px;position:fixed;top:0;left:0;right:0;min-height:52px;height:auto;overflow:visible;border-right:none;border-bottom:1px solid rgba(126,194,255,.18);box-shadow:0 2px 16px rgba(0,0,0,.25);z-index:200;padding:0 10px}
+.sidebar{width:100%;background:linear-gradient(90deg,#0a2037 0%,#0b2844 100%);flex-shrink:0;display:flex;flex-direction:column;align-items:stretch;position:fixed;top:0;left:0;right:0;height:auto;overflow:visible;border-right:none;border-bottom:1px solid rgba(126,194,255,.18);box-shadow:0 2px 16px rgba(0,0,0,.25);z-index:200;padding:0 10px}
+
+/* LINHA 1 — Barra superior: logo à esquerda, controles de usuário à direita */
+.header-top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;flex-shrink:0}
+.header-top-left{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.header-top-right{display:flex;align-items:center;gap:10px;flex-shrink:0}
+
+/* LINHA 2 — Barra de navegação horizontal: todos os módulos lado a lado, sem quebrar */
+.header-nav{width:100%;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:4px 0;flex-shrink:0;-webkit-overflow-scrolling:touch}
+.header-nav::-webkit-scrollbar{height:6px}
+.header-nav::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:3px}
+
 .sidebar-top{display:flex;align-items:center;justify-content:center;gap:8px;width:76px;min-width:76px;max-width:76px;padding:0 8px;border-bottom:none;border-right:1px solid rgba(126,194,255,.2);flex-shrink:0}
 .sidebar-brand{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 8px;min-width:56px;width:100%;flex-shrink:0}
 .sidebar-brand img{height:30px;width:auto;object-fit:contain;flex:0 0 auto;min-width:28px}
-.header-left{display:flex;align-items:center;gap:8px;flex-shrink:0}
-.header-center{overflow:visible;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px}
-.header-right{flex-shrink:0;margin-left:auto;display:flex;align-items:center;gap:10px;position:relative;z-index:30}
-.brand-label{font-family:'Space Grotesk',sans-serif;color:#fff;font-weight:700;letter-spacing:.2px;white-space:nowrap}
 .sidebar-collapse{display:none}
-.module-toggle{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;background:rgba(255,255,255,.06);border:1px solid transparent;border-radius:999px;color:rgba(255,255,255,.9);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.2px;white-space:nowrap;cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s;min-width:0}
+.module-toggle{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;background:rgba(255,255,255,.06);border:1px solid transparent;border-radius:999px;color:rgba(255,255,255,.9);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.2px;white-space:nowrap;cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s;min-width:0;width:auto;flex:0 0 auto;height:36px}
 .module-toggle:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.22)}
 .module-toggle:active{background:rgba(255,255,255,.2)}
 .module-toggle--mais{padding:6px 10px}
 .mod-icon{display:none}
 
+/* Módulos na linha de navegação: compactos, lado a lado, sem altura fixa que empilhe */
+.header-nav .module-toggle{margin:0;padding:5px 10px;font-size:10.5px;height:34px}
+.header-nav .module-toggle.on{background:rgba(255,255,255,.18);color:#fff}
+
+/* topbar-user: nome em cima, data/hora embaixo (bloco da direita mantido) */
+.topbar-user{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;text-align:right;margin:0;font-size:11px;opacity:.85;color:rgba(255,255,255,.86);white-space:nowrap}
+.topbar-user .usuario-linha{font-size:12px;font-weight:700;opacity:.95;white-space:nowrap}
+.topbar-user .relogio-linha{font-size:11px;font-weight:600;opacity:.85;white-space:nowrap}
+
 /* Garante que dropdowns/submenus do header (RH, Financeiro, etc.) nunca sejam recortados
-   e fiquem sempre acima do conteúdo, mesmo quando a barra de navegação quebrar de linha. */
-.sidebar,.header-center,.header-right{overflow:visible}
+   e fiquem sempre acima do conteúdo, mesmo com overflow-x:auto na barra de navegação. */
+.sidebar,.header-top,.header-nav,.header-right{overflow:visible}
 .module-panel,.module-mais-menu,[role="menu"],.dropdown-menu{position:relative;z-index:600;overflow:visible}
 .module-panel{display:none;padding:8px;position:absolute;top:100%;left:0;min-width:210px;background:linear-gradient(180deg,#0d2640,#0b2844);border:1px solid rgba(126,194,255,.2);border-top:none;border-radius:0 0 12px 12px;box-shadow:0 14px 36px rgba(0,0,0,.4);z-index:300}
 .nav-module:hover .module-panel,.nav-module.open .module-panel{display:block}
