@@ -167,7 +167,7 @@
 </div>
 <!-- ════ FIM MODAIS UTILITÁRIOS ═══════════════════════════════════════ -->
 <!-- Modal Ponto do Dia (centralizado, com backdrop) -->
-<div class="rm-modal-overlay" id="modal-ponto-dia" onclick="if(e.target===this)fecharModalPontoDia()">
+<div class="rm-modal-overlay" id="modal-ponto-dia" onclick="if(event.target===this)fecharModalPontoDia()">
   <div class="rm-modal">
     <div class="rm-modal-header">
       <div>
@@ -1502,11 +1502,11 @@ document.addEventListener('DOMContentLoaded',()=>{
         </button>
         <!-- Popover Acesso Rápido -->
         <div class="rm-popover" id="dash-popover-acesso-rapido">
-          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('rh',document.querySelector('.nav-item[data-nav=\'rh\\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>RH</span></button>
+          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('rh',document.querySelector('.nav-item[data-nav=\'rh\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>RH</span></button>
           <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('clientes',document.querySelector('[onclick*=clientes]'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Clientes</span></button>
-          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('operacional',document.querySelector('.nav-item[data-nav=\'operacional\\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12H2m21 6a9 9 0 11-18-9a9 9 0 0118 9z"/><path d="M5 12h14\"/></svg><span>Operacional</span></button>
-          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('beneficios',document.querySelector('.nav-item[onclick*=\\'beneficios\\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4\"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11\"/></svg><span>Benefícios</span></button>
-          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('sst',document.querySelector('.nav-item[onclick*=\\'sst\\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5Z\"/><path d="M2 17l10 5 10-5\"/><path d="M2 12l10 5 10-5\"/></svg><span>Segurança</span></button>
+          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('operacional',document.querySelector('.nav-item[data-nav=\'operacional\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12H2m21 6a9 9 0 11-18-9a9 9 0 0118 9z"/><path d="M5 12h14\"/></svg><span>Operacional</span></button>
+          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('beneficios',document.querySelector('.nav-item[onclick*=\'beneficios\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4\"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11\"/></svg><span>Benefícios</span></button>
+          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('sst',document.querySelector('.nav-item[onclick*=\'sst\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5Z\"/><path d="M2 17l10 5 10-5\"/><path d="M2 12l10 5 10-5\"/></svg><span>Segurança</span></button>
         </div>
       </div>
       <!-- ══ EMPRESAS (cards compactos) ══ -->
@@ -6038,7 +6038,6 @@ document.addEventListener('DOMContentLoaded',()=>{
 const N='{{ nome }}', P='{{ perfil }}';
 const USER_AREAS={{ areas|safe }};
 const USER_PERMISSIONS={{ permissoes|safe }};
-const THEME_KEY='rm_theme';
 const AREAS=['dashboard','medicoes','historico','clientes','empresas','usuarios','config','rh','operacional','compras','beneficios','sst','rh-digital','documentos'];
 const RBAC_ACTIONS=['view','create','edit','delete','approve','export'];
 const AREA_LABELS={dashboard:'Dashboard',medicoes:'Medições',historico:'Histórico',clientes:'Clientes',empresas:'Empresas',usuarios:'Usuários',config:'Config.',rh:'RH',operacional:'Operacional',compras:'Compras',beneficios:'Benefícios',sst:'SST','rh-digital':'RH Digital',documentos:'Documentos'};
