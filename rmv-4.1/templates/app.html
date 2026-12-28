@@ -166,20 +166,20 @@
   </div>
 </div>
 <!-- ════ FIM MODAIS UTILITÁRIOS ═══════════════════════════════════════ -->
-<!-- Modal Ponto do Dia -->
-<div id="modal-ponto-dia" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1100;overflow-y:auto;padding:24px 16px">
-  <div style="background:var(--branco);color:var(--preto);border-radius:var(--r2);max-width:700px;margin:40px auto;padding:0;position:relative;box-shadow:var(--shadow-md);border:1px solid var(--borda)">
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--borda)">
+<!-- Modal Ponto do Dia (centralizado, com backdrop) -->
+<div class="rm-modal-overlay" id="modal-ponto-dia" onclick="if(e.target===this)fecharModalPontoDia()">
+  <div class="rm-modal">
+    <div class="rm-modal-header">
       <div>
-        <div style="font-size:16px;font-weight:700;color:var(--preto)" id="modal-ponto-titulo">Ponto do dia</div>
-        <div style="font-size:12px;opacity:.55;color:var(--preto);margin-top:2px" id="modal-ponto-subtitulo"></div>
+        <div class="rm-modal-title" id="modal-ponto-titulo">Ponto do dia</div>
+        <div class="rm-modal-subtitle" id="modal-ponto-subtitulo"></div>
       </div>
-      <button type="button" onclick="document.getElementById('modal-ponto-dia').style.display='none'" style="background:none;border:none;font-size:22px;cursor:pointer;opacity:.5;color:var(--preto);line-height:1">&times;</button>
+      <button type="button" class="rm-modal-close" onclick="fecharModalPontoDia()">&times;</button>
     </div>
-    <div style="padding:4px 12px 8px;border-bottom:1px solid var(--borda)">
-      <input type="text" id="modal-ponto-busca" placeholder="Buscar por nome, posto ou empresa..." oninput="_pontoDiaFiltrar()" style="width:100%;margin:10px 0;box-sizing:border-box;background:var(--cinza-cl);color:var(--preto);border:1.5px solid var(--borda);border-radius:var(--r);padding:8px 10px;font-size:13px">
+    <div style="padding:4px 12px 8px;border-bottom:1px solid var(--rm-border)">
+      <input type="text" id="modal-ponto-busca" placeholder="Buscar por nome, posto ou empresa..." oninput="_pontoDiaFiltrar()" style="width:100%;margin:10px 0;box-sizing:border-box;background:var(--cinza-cl);color:var(--preto);border:1px solid var(--rm-border);border-radius:var(--r);padding:8px 10px;font-size:13px">
     </div>
-    <div id="modal-ponto-body" style="padding:0 12px 20px;max-height:60vh;overflow-y:auto">Carregando...</div>
+    <div class="rm-modal-body" id="modal-ponto-body">Carregando...</div>
   </div>
 </div>
 
@@ -1483,49 +1483,34 @@ document.addEventListener('DOMContentLoaded',()=>{
         <canvas id="graf-inadimplencia"></canvas>
         <canvas id="graf-ponto-dia"></canvas>
       </div>
-      <div class="card" style="margin-bottom:12px">
-        <div class="card-header"><span class="card-title">Resumo de colaboradores</span></div>
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:12px 0;text-align:center">
-          <div>
-            <div style="font-size:28px;font-weight:700;color:var(--azul)" id="dash-resumo-ativos">—</div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:4px">Ativos</div>
-          </div>
-          <div>
-            <div style="font-size:28px;font-weight:700;color:var(--verde)" id="dash-resumo-ferias">—</div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:4px">Em férias</div>
-          </div>
-          <div>
-            <div style="font-size:28px;font-weight:700;color:var(--laranja)" id="dash-resumo-afastados">—</div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:4px">Afastados</div>
-          </div>
-          <div>
-            <div style="font-size:28px;font-weight:700;color:var(--text-muted)" id="dash-resumo-ponto-hoje">—</div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:4px">Ponto hoje</div>
-          </div>
+      <!-- ══ BARRA DE AÇÕES SUPERIOR (segmented control) ══ -->
+      <div class="rm-dash-actions">
+        <button type="button" class="rm-dash-action rm-dash-action--active" onclick="abrirModalPontoDia('bateram')" aria-label="Ponto do dia - colaboradores que bateram ponto">
+          <svg class="rm-dash-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6m4 4v6m-4-4h6m-6 0h-6"/></svg>
+          <span>Ponto do dia</span>
+          <span class="rm-dash-action-count" id="dash-acao-ponto-bateram">0</span>
+        </button>
+        <button type="button" class="rm-dash-action" onclick="abrirModalPontoDia('falta')" aria-label="Ponto do dia - faltas e sem registro">
+          <svg class="rm-dash-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Faltas</span>
+          <span class="rm-dash-action-count" id="dash-acao-ponto-falta">0</span>
+        </button>
+        <button type="button" class="rm-dash-action" id="dash-acao-acesso-rapido" aria-label="Acesso rápido" onclick="toggleAcessoRapidoPopover(event)">
+          <svg class="rm-dash-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          <span>Acesso rápido</span>
+          <svg class="rm-dash-action-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <!-- Popover Acesso Rápido -->
+        <div class="rm-popover" id="dash-popover-acesso-rapido">
+          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('rh',document.querySelector('.nav-item[data-nav=\'rh\\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>RH</span></button>
+          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('clientes',document.querySelector('[onclick*=clientes]'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Clientes</span></button>
+          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('operacional',document.querySelector('.nav-item[data-nav=\'operacional\\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12H2m21 6a9 9 0 11-18-9a9 9 0 0118 9z"/><path d="M5 12h14\"/></svg><span>Operacional</span></button>
+          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('beneficios',document.querySelector('.nav-item[onclick*=\\'beneficios\\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4\"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11\"/></svg><span>Benefícios</span></button>
+          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('sst',document.querySelector('.nav-item[onclick*=\\'sst\\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5Z\"/><path d="M2 17l10 5 10-5\"/><path d="M2 12l10 5 10-5\"/></svg><span>Segurança</span></button>
         </div>
       </div>
-      <div class="card" style="margin-bottom:12px">
-        <div class="card-header"><span class="card-title">Ponto do dia</span><span style="font-size:11px;color:var(--text-muted)" id="dash-ponto-data"></span></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:12px 0;text-align:center">
-          <button type="button" class="metric metric-btn" style="background:none;border:2px solid var(--verde);border-radius:10px;padding:16px 8px;cursor:pointer" onclick="abrirModalPontoDia('bateram')">
-            <div style="font-size:36px;font-weight:700;color:var(--verde)" id="dash-ponto-bateram">—</div>
-            <div style="font-size:13px;color:var(--text-muted);margin-top:4px">✅ Bateram ponto</div>
-          </button>
-          <button type="button" class="metric metric-btn" style="background:none;border:2px solid var(--verm);border-radius:10px;padding:16px 8px;cursor:pointer" onclick="abrirModalPontoDia('falta')">
-            <div style="font-size:36px;font-weight:700;color:var(--verm)" id="dash-ponto-falta">—</div>
-            <div style="font-size:13px;color:var(--text-muted);margin-top:4px">❌ Falta / sem registro</div>
-          </button>
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-header"><span class="card-title">Acesso rápido</span></div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
-          <button class="btn b-az b-lg" style="justify-content:center" onclick="nav('rh',document.querySelector('.nav-item[data-nav=\'rh\']'))">RH</button>
-          <button class="btn b-gh b-lg" style="justify-content:center" onclick="nav('clientes',document.querySelector('[onclick*=clientes]'))">Clientes</button>
-          <button class="btn b-ghl b-lg" style="justify-content:center" onclick="nav('operacional',document.querySelector('.nav-item[data-nav=\'operacional\']'))">Operacional</button>
-        </div>
-      </div>
-      <div id="dash-empresas" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"></div>
+      <!-- ══ EMPRESAS (cards compactos) ══ -->
+      <div id="dash-empresas" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px"></div>
     </div>
 
     <!-- ══ ABA FINANCEIRO ══ -->
@@ -6861,6 +6846,10 @@ async function loadDash(){
   if(pBateram) pBateram.textContent=d.ponto_bateram_hoje??'Sem dados';
   const pFalta=document.getElementById('dash-ponto-falta');
   if(pFalta) pFalta.textContent=d.ponto_falta_folga??'Sem dados';
+  const acaoBateram=document.getElementById('dash-acao-ponto-bateram');
+  if(acaoBateram) acaoBateram.textContent=d.ponto_bateram_hoje??0;
+  const acaoFalta=document.getElementById('dash-acao-ponto-falta');
+  if(acaoFalta) acaoFalta.textContent=d.ponto_falta_folga??0;
   const pData=document.getElementById('dash-ponto-data');
   if(pData) pData.textContent=d.data?d.data:new Date().toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'});
   // Saudação e data
@@ -7945,8 +7934,43 @@ function _pontoDiaRenderizar() {
   }).join('');
 }
 
-document.getElementById('modal-ponto-dia').addEventListener('click', function(e) {
-  if (e.target === this) this.style.display = 'none';
+function fecharModalPontoDia(){
+  try{ document.getElementById('modal-ponto-dia').style.display='none'; }catch(_){}
+}
+
+let _popoverAcessoRapidoAberto=false;
+function toggleAcessoRapidoPopover(ev){
+  const pop=document.getElementById('dash-popover-acesso-rapido');
+  const btn=document.getElementById('dash-acao-acesso-rapido');
+  if(!pop||!btn) return;
+  const rect=btn.getBoundingClientRect();
+  if(_popoverAcessoRapidoAberto){
+    fecharAcessoRapidoPopover();
+    return;
+  }
+  pop.style.left=rect.left+'px';
+  pop.style.top=(rect.bottom+6)+'px';
+  pop.style.display='block';
+  // reflow para ativar transição
+  requestAnimationFrame(()=>{pop.style.opacity='1';pop.style.transform='translateY(0)';});
+  _popoverAcessoRapidoAberto=true;
+  if(ev) ev.stopPropagation();
+}
+function fecharAcessoRapidoPopover(){
+  const pop=document.getElementById('dash-popover-acesso-rapido');
+  if(!pop) return;
+  pop.style.opacity='0';
+  pop.style.transform='translateY(-8px)';
+  setTimeout(()=>{pop.style.display='none';},150);
+  _popoverAcessoRapidoAberto=false;
+}
+// Fechar popover ao clicar fora
+document.addEventListener('click',function(e){
+  const pop=document.getElementById('dash-popover-acesso-rapido');
+  const btn=document.getElementById('dash-acao-acesso-rapido');
+  if(pop&&btn&&_popoverAcessoRapidoAberto&&!pop.contains(e.target)&&!btn.contains(e.target)){
+    fecharAcessoRapidoPopover();
+  }
 });
 // Fechar sugestões de geocodificação ao clicar fora
 document.addEventListener('click', function(e) {

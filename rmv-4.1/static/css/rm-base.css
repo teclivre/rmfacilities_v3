@@ -512,5 +512,231 @@ html[data-theme='dark'] .rm-dash-tendencia {
 }
 
 /* ========================================================================
+   10. DASHBOARD — BARRA DE AÇÕES SUPERIOR (segmented control, popover, modal)
+   Modernização da UI do dashboard: cabelo de cavalo dark, pills sutis,
+   popover de acesso rápido e modal centralizado de ponto do dia.
+   ======================================================================== */
+
+/* Barra de ações — container */
+.rm-dash-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 0 4px;
+  flex-wrap: wrap;
+}
+
+/* Pill individual do segmented control */
+.rm-dash-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--rm-border);
+  border-radius: var(--rm-r);
+  background: var(--rm-bg-card);
+  color: var(--rm-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 150ms ease;
+  white-space: nowrap;
+}
+.rm-dash-action svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.rm-dash-action:hover {
+  border-color: var(--rm-border-brand);
+  background: var(--rm-surface-cl);
+}
+.rm-dash-action--active {
+  border-color: var(--rm-brand);
+  background: var(--rm-brand-cl);
+  color: var(--rm-brand-esc);
+}
+html[data-theme='dark'] .rm-dash-action--active {
+  background: var(--rm-brand-cc);
+  color: var(--rm-brand);
+}
+.rm-dash-action-count {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-left: auto;
+}
+.rm-dash-action-chevron {
+  width: 10px;
+  height: 10px;
+  opacity: 0.6;
+}
+
+/* Popover — Acesso rápido */
+.rm-popover {
+  position: absolute;
+  z-index: 1200;
+  background: var(--rm-bg-card);
+  border: 1px solid var(--rm-border);
+  border-radius: var(--rm-r);
+  box-shadow: var(--rm-shadow-md);
+  padding: 8px;
+  min-width: 210px;
+  display: none;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+html[data-theme='dark'] .rm-popover {
+  background: var(--rm-bg-card);
+}
+.rm-popover::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 14px;
+  border-width: 0 6px 6px 6px;
+  border-style: solid;
+  border-color: transparent transparent var(--rm-border) transparent;
+}
+.rm-popover-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: none;
+  background: none;
+  color: var(--rm-ink);
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 8px;
+  width: 100%;
+  text-align: left;
+  transition: all 150ms ease;
+}
+.rm-popover-item:hover {
+  background: var(--rm-surface-cl);
+  color: var(--rm-brand);
+}
+.rm-popover-item svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--rm-ink-muted);
+}
+
+/* Modal — ponto do dia (centralizado, com backdrop) */
+.rm-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  z-index: 1100;
+  display: none;
+  backdrop-filter: blur(4px);
+  transition: opacity 150ms ease;
+}
+.rm-modal {
+  background: var(--rm-bg-card);
+  border: 1px solid var(--rm-border);
+  border-radius: var(--rm-r2);
+  max-width: 700px;
+  max-height: 86vh;
+  margin: 40px auto;
+  padding: 0;
+  position: relative;
+  box-shadow: var(--shadow-md);
+  transition: transform 150ms ease, opacity 150ms ease;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+html[data-theme='dark'] .rm-modal {
+  background: var(--rm-bg-card);
+}
+.rm-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--rm-border);
+}
+.rm-modal-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--rm-ink);
+}
+.rm-modal-subtitle {
+  font-size: 12px;
+  opacity: 0.6;
+  color: var(--rm-ink);
+  margin-top: 2px;
+}
+.rm-modal-close {
+  background: none;
+  border: none;
+  font-size: 22px;
+  cursor: pointer;
+  opacity: 0.5;
+  color: var(--rm-ink);
+  line-height: 1;
+  padding: 4px;
+  transition: all 150ms ease;
+}
+.rm-modal-close:hover {
+  opacity: 0.8;
+}
+.rm-modal-body {
+  padding: 16px 20px 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+/* Empresas — cards compactos */
+.rm-dash-company {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--rm-border);
+  border-radius: var(--rm-r);
+  background: var(--rm-bg-card);
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+.rm-dash-company:hover {
+  border-color: var(--rm-border-brand);
+  background: var(--rm-surface-cl);
+}
+.rm-dash-company-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--rm-brand);
+}
+html[data-theme='dark'] .rm-dash-company-name {
+  color: var(--rm-info);
+}
+.rm-dash-company-count {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--rm-warn);
+}
+
+/* prefers-reduced-motion — desativa transições */
+@media (prefers-reduced-motion: reduce) {
+  .rm-dash-action,
+  .rm-popover,
+  .rm-popover-item,
+  .rm-modal,
+  .rm-modal-close,
+  .rm-dash-company,
+  .rm-modal-overlay {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ========================================================================
    FIM rm-base.css
    ======================================================================== */
