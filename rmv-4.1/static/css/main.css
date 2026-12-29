@@ -43,6 +43,13 @@ body { overflow-x: clip; }
 .header-top-center{display:flex;align-items:center;gap:12px;flex:1 1 auto;max-width:460px}
 .header-top-right{display:flex;align-items:center;gap:8px;flex-shrink:0;white-space:nowrap}
 
+/* Saudação e data ao lado do logo (header-top-left) */
+.header-top-userinfo{display:flex;flex-direction:column;gap:2px;flex-shrink:0}
+.header-saudacao-logo{font-weight:700;font-size:13px;color:#F1F5F9;white-space:nowrap}
+html[data-theme='dark'] .header-saudacao-logo{color:#F1F5F9}
+.header-date-logo{font-size:11px;color:#94A3B8;white-space:nowrap}
+html[data-theme='dark'] .header-date-logo{color:#94A3B8}
+
 /* Data ao lado do logo no topo */
 .header-date-logo{
   font:600 12.5px 'Inter',sans-serif;

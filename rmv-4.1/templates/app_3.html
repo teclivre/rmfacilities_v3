@@ -66,7 +66,10 @@
           <img src="https://rmfacilities.com.br/wp-content/uploads/2023/08/logo-rm-facilities-1.png" alt="RM Facilities" onerror="this.style.display='none'">
           <span class="brand-label" style="display:none">RM Facilities</span>
         </div>
-        <span id="header-data-logo" class="header-date-logo"></span>
+        <div class="header-top-userinfo">
+          <div id="header-saudacao-logo" class="header-saudacao-logo">Olá, …</div>
+          <div id="header-data-logo" class="header-data-logo"></div>
+        </div>
       </div>
       <div class="header-top-center">
         <!-- Seletor de empresa / unidade -->
@@ -219,8 +222,8 @@
   <main class="content rm-shell">
 
     <!-- ══ DASHBOARD ══ -->
-    <div id="pg-dashboard" class="pg on">
-      <div class="pg-head">
+    <div id="pg-dashboard" class="pg on" style="padding-top:20px;">
+      <div class="pg-head" style="display:none !important;">
         <div class="pg-head-left">
           <div class="pg-head-title" id="dash-saudacao">Olá!</div>
           <div class="pg-head-sub" id="dash-data"></div>
@@ -5809,8 +5812,14 @@ async function loadDash(){
   if(pData) pData.textContent=d.data?d.data:new Date().toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'});
   // Saudação e data
   const nomeBase=(typeof N==='string' && N.trim()) ? N.trim() : 'usuário';
-  document.getElementById('dash-saudacao').textContent='Olá, '+nomeBase.split(' ')[0]+'!';
-  document.getElementById('dash-data').textContent=d.data?d.data:new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+  const saudacao='Olá, '+nomeBase.split(' ')[0]+'!';
+  const dataFmt=d.data?d.data:new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+  document.getElementById('dash-saudacao').textContent=saudacao;
+  document.getElementById('dash-data').textContent=dataFmt;
+  const hsl=document.getElementById('header-saudacao-logo');
+  if(hsl) hsl.textContent=saudacao;
+  const hdl=document.getElementById('header-data-logo');
+  if(hdl) hdl.textContent=dataFmt;
   const al=document.getElementById('dash-alertas');
   if(al){
     const aso=d.alerta_aso||{qtd:0,itens:[]};
