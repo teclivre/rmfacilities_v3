@@ -5,6 +5,7 @@
 <title>RM Facilities — Sistema</title>
 <meta name="theme-color" content="#0d2e58">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/static/img/pwa-icon.svg">
@@ -352,9 +353,9 @@
         <div class="rm-popover" id="dash-popover-acesso-rapido">
           <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('rh',document.querySelector('.nav-item[data-nav=\'rh\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>RH</span></button>
           <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('clientes',document.querySelector('[onclick*=clientes]'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Clientes</span></button>
-          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('operacional',document.querySelector('.nav-item[data-nav=\'operacional\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12H2m21 6a9 9 0 11-18-9a9 9 0 0118 9z"/><path d="M5 12h14\"/></svg><span>Operacional</span></button>
-          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('beneficios',document.querySelector('.nav-item[onclick*=\'beneficios\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4\"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11\"/></svg><span>Benefícios</span></button>
-          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('sst',document.querySelector('.nav-item[onclick*=\'sst\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5Z\"/><path d="M2 17l10 5 10-5\"/><path d="M2 12l10 5 10-5\"/></svg><span>Segurança</span></button>
+          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('operacional',document.querySelector('.nav-item[data-nav=\'operacional\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12H2m21 6a9 9 0 11-18-9a9 9 0 0118 9z"/><path d="M5 12h14"/></svg><span>Operacional</span></button>
+          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('beneficios',document.querySelector('.nav-item[onclick*=\'beneficios\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Benefícios</span></button>
+          <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('sst',document.querySelector('.nav-item[onclick*=\'sst\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5Z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg><span>Segurança</span></button>
         </div>
       </div>
       <!-- ══ EMPRESAS (cards compactos) - OCULTO ══ -->
@@ -979,10 +980,10 @@
         <div style="padding:12px 0;color:var(--text-muted);font-size:13px">Faturamentos automáticos são gerados somente para contratos ativos de clientes ativos. O envio avulso aceita um CNPJ e busca o cadastro automaticamente.</div>
         <div class="g4" style="margin-bottom:10px">
           <div class="f"><label>Buscar cliente ou CNPJ</label><input id="fat-envio-busca" placeholder="Digite o CNPJ" oninput="fatEnvioBuscarCliente()"><div id="fat-envio-sugestoes" style="font-size:11px"></div></div>
-          <div class="f"><label>Competência</label><input id="fat-envio-comp" type="month" onchange="fatEnvioCarregar()"></div>
-          <div class="f"><label>Dia inicial</label><input id="fat-envio-dia-ini" type="number" min="1" max="31" placeholder="1" style="width:80px" onchange="fatEnvioCarregar()"></div>
-          <div class="f"><label>Dia final</label><input id="fat-envio-dia-fim" type="number" min="1" max="31" placeholder="31" style="width:80px" onchange="fatEnvioCarregar()"></div>
-          <div class="f"><label>Filtro</label><select id="fat-envio-filtro" onchange="fatEnvioCarregar()"><option value="">Todos</option><option value="pendente">Pendentes</option><option value="enviado">Enviados</option><option value="erro">Com erro</option></select></div>
+          <div class="f"><label>Competência</label><input id="fat-envio-comp" type="month" onchange="if(typeof fatEnvioCarregar==='function')fatEnvioCarregar()"></div>
+          <div class="f"><label>Dia inicial</label><input id="fat-envio-dia-ini" type="number" min="1" max="31" placeholder="1" style="width:80px" onchange="if(typeof fatEnvioCarregar==='function')fatEnvioCarregar()"></div>
+          <div class="f"><label>Dia final</label><input id="fat-envio-dia-fim" type="number" min="1" max="31" placeholder="31" style="width:80px" onchange="if(typeof fatEnvioCarregar==='function')fatEnvioCarregar()"></div>
+          <div class="f"><label>Filtro</label><select id="fat-envio-filtro" onchange="if(typeof fatEnvioCarregar==='function')fatEnvioCarregar()"><option value="">Todos</option><option value="pendente">Pendentes</option><option value="enviado">Enviados</option><option value="erro">Com erro</option></select></div>
           <div class="f"><label>Data de envio</label><input id="fat-envio-data" type="date"></div>
         </div>
         <div id="fat-envio-status" class="st"></div>
@@ -1020,8 +1021,8 @@
         <div id="fat-avulso-empresa-erro" class="st"></div>
           <div class="g4">
             <div class="f"><label>Empresa emissora do boleto</label><select id="fat-avulso-empresa"><option value="">Selecione a empresa emissora</option></select></div>
-            <div class="f"><label>Nome *</label><input id="fat-avulso-nome" autocomplete="off" placeholder="Digite para buscar no cadastro" oninput="fatAvulsoBuscar('nome')"></div>
-            <div class="f"><label>CNPJ *</label><input id="fat-avulso-cnpj" autocomplete="off" placeholder="Digite o CNPJ para buscar no cadastro" oninput="fatAvulsoBuscar('cnpj')"></div>
+            <div class="f"><label>Nome *</label><input id="fat-avulso-nome" autocomplete="off" placeholder="Digite para buscar no cadastro" oninput="if(typeof fatAvulsoBuscar==='function')fatAvulsoBuscar('nome')"></div>
+            <div class="f"><label>CNPJ *</label><input id="fat-avulso-cnpj" autocomplete="off" placeholder="Digite o CNPJ para buscar no cadastro" oninput="if(typeof fatAvulsoBuscar==='function')fatAvulsoBuscar('cnpj')"></div>
             <div class="f"><label>E-mail</label><input id="fat-avulso-email" type="email"></div>
           </div>
           <div id="fat-avulso-servicos">
@@ -5109,8 +5110,10 @@ function restoreAutosaveFields(root=document){
       if((el.value||'')===next) return;
       el.value=next;
     }
-    if(el.hasAttribute('oninput')) el.dispatchEvent(new Event('input',{bubbles:true}));
-    else if(el.hasAttribute('onchange')) el.dispatchEvent(new Event('change',{bubbles:true}));
+    try{
+      if(el.hasAttribute('oninput')) el.dispatchEvent(new Event('input',{bubbles:true}));
+      else if(el.hasAttribute('onchange')) el.dispatchEvent(new Event('change',{bubbles:true}));
+    }catch(_){ /* handler ainda não definido; não travar a inicialização */ }
   });
 }
 
@@ -6013,21 +6016,20 @@ function renderGraficosDashboard(d){
     const pontoOptions = {responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{position:'bottom',labels:{padding:24,font:{weight:700},color:muted},onClick:(event, legendItem, legend) => {
       try{ const idx = legendItem.index; window.abrirModalPontoDia(idx === 0 ? 'bateram' : 'falta'); }catch(e){ console.error('[graf-ponto-dia] erro na legenda', e); }
     }},tooltip:{backgroundColor:'rgba(0,0,0,0.75)',titleColor:'#fff',bodyColor:'#fff',displayColors:false,padding:6,cornerRadius:6,callbacks:{label:ctx=>ctx.label+': '+ctx.parsed+' funcionário(s)'}}},onClick:(evt, elements, chart) => {
-      try{ if (elements && elements.length) { const idx = elements[0].index; window.abrirModalPontoDia(idx === 0 ? 'bateram' : 'falta'); } }catch(e){ console.error('[graf-ponto-dia] erro na fatia', e); }
+      try{
+        const els = chart.getElementsAtEventForMode(evt, 'nearest', { intersect: true }, true);
+        if (els && els.length) { const idx = els[0].index; window.abrirModalPontoDia(idx === 0 ? 'bateram' : 'falta'); }
+      }catch(e){ console.error('[graf-ponto-dia] erro na fatia', e); }
     },interaction:{mode:'nearest',intersect:true},hover:{mode:'nearest',intersect:true}};
     _grafPontoDia = new Chart(cp.getContext('2d'),{type:'doughnut',data:{labels:['Bateram ponto','Sem registro'],datasets:[pontoDataSet]},options:pontoOptions});
     cp.style.cursor = 'pointer';
     cp.title = 'Clique para ver funcionários';
     // Fallback direto no canvas (caso o onClick do Chart.js não dispare)
     cp.onclick = (ev) => {
-      const rect = cp.getBoundingClientRect();
-      const x = ev.clientX - rect.left;
-      const y = ev.clientY - rect.top;
-      const meta = _grafPontoDia ? _grafPontoDia.getDatasetMeta(0) : null;
-      if(meta){
-        const el = meta.data.find(e => e.hasProperty ? e.hasProperty('x') && Math.hypot(e.x-x, e.y-y) < e.outerRadius+e.innerRadius : false);
-        if(el) _abrirPorSlice(el.index);
-      }
+      try{
+        const els = _grafPontoDia ? _grafPontoDia.getElementsAtEventForMode(ev, 'nearest', { intersect: true }, true) : null;
+        if (els && els.length) { const idx = els[0].index; _abrirPorSlice(idx); }
+      }catch(e){ console.error('[graf-ponto-dia] erro no onclick canvas', e); }
     };
   }else if(cp){
     cp.getContext('2d').clearRect(0,0,cp.width,cp.height);
