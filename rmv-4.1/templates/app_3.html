@@ -1363,7 +1363,7 @@
             </select>
             <select id="fs" onchange="renderCli()" style="height:36px;padding:0 12px;font-size:13px;font-weight:500;border-radius:8px;background:#0F172A;border:1.5px solid rgba(148,163,184,0.22);color:#F1F5F9">
               <option value="">Todos os status</option>
-              <option>Ativo</option><option>Inativo</option><option>Suspenso</option><option>Aviso prévio</option><option>Afastado</option><option>Demitido</option>
+              <option>Ativo</option><option>Inativo</option><option>Suspenso</option>
             </select>
             <input id="fb" placeholder="Buscar..." oninput="renderCli()" style="height:36px;padding:0 12px;font-size:13px;font-weight:500;border-radius:8px;background:#0F172A;border:1.5px solid rgba(148,163,184,0.22);color:#F1F5F9;width:170px">
             <button class="btn b-az b-sm" onclick="openModal('novo')" style="height:36px;border-radius:8px;font-size:13px;font-weight:500;background:#3B82F6;border:none;color:#FFFFFF">+ Novo cliente</button>
@@ -4800,7 +4800,7 @@
           <select id="memp"><option value="">Selecione...</option></select>
         </div>
         <div class="f"><label>Status</label>
-          <select id="mst"><option>Ativo</option><option>Inativo</option><option>Suspenso</option><option>Aviso prévio</option><option>Afastado</option><option>Demitido</option></select>
+          <select id="mst"><option>Ativo</option><option>Inativo</option><option>Suspenso</option></select>
         </div>
       </div>
       <div class="f"><label>Observação interna</label><input id="mob"></div>
@@ -8026,6 +8026,11 @@ async function openModal(modo,id){
   document.getElementById('mod-cli').classList.add('on');
   setTimeout(()=>document.getElementById('mn').focus(),120);
 }
+
+// Expor handlers no escopo global para onclick inline (evita problemas de escopo/CSP)
+window.openModal = openModal;
+window.salvarCliente = salvarCliente;
+window.excluirCli = excluirCli;
 
 async function closeModal(t,force=false){
   if(t==='func'){
