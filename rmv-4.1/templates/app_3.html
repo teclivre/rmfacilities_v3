@@ -233,7 +233,7 @@
         </div>
       </div>
       <div class="rm-dash-grid">
-        <div class="rm-dash-card rm-dash-card--ok" role="button" tabindex="0" onclick="nav('rh',document.querySelector('.nav-item[data-nav=\'rh\']'))" aria-label="Abrir RH - funcionários ativos" onkeypress="if(event.key==='Enter'||event.key===' ')nav('rh',document.querySelector('.nav-item[data-nav=\'rh\']'))">
+        <div class="rm-dash-card rm-dash-card--ok" role="button" tabindex="0" onclick="abrirRhFuncionariosAtivos(document.querySelector('.nav-item[data-nav=\'rh\']'))" aria-label="Abrir RH - funcionários ativos (direto)" onkeypress="if(event.key==='Enter'||event.key===' ')abrirRhFuncionariosAtivos(document.querySelector('.nav-item[data-nav=\'rh\']'))">
           <div class="rm-dash-head">
             <svg class="rm-dash-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
             <span class="rm-dash-tendencia rm-dash-tendencia--neutral">—</span>
@@ -1397,25 +1397,88 @@
     </div>
 
     <!-- ══ RH ══ -->
+    <style>
+      /* ── RH: atalhos superiores como cards (modo RH completo) ── */
+      #pg-rh .rh-subabas{
+        display:grid!important;
+        grid-template-columns:repeat(auto-fill,minmax(190px,1fr))!important;
+        gap:10px!important;
+        margin:8px 0 14px 0!important;
+      }
+      #pg-rh .rh-subabas .subaba-bloco.rh-atalho{
+        display:flex!important;
+        flex-direction:column!important;
+        align-items:center!important;
+        justify-content:center!important;
+        text-align:center!important;
+        width:100%;
+        min-height:132px;
+        height:100%;
+        padding:12px 8px 10px 8px;
+        gap:8px;
+        border:1.5px solid rgba(148,163,184,0.16)!important;
+        border-radius:10px!important;
+        background:#0F172A!important;
+        color:#F1F5F9!important;
+        font-size:12px;
+        font-weight:700;
+        line-height:1.3;
+        white-space:normal!important;
+        overflow:hidden;
+        box-sizing:border-box;
+        cursor:pointer;
+        transition:all .18s ease;
+      }
+      #pg-rh .rh-subabas .subaba-bloco.rh-atalho:hover{
+        border-color:rgba(59,130,246,0.55)!important;
+        box-shadow:0 10px 26px rgba(2,6,23,0.40);
+        transform:translateY(-2px);
+      }
+      #pg-rh .rh-subabas .subaba-bloco.rh-atalho.on{
+        border-color:rgba(59,130,246,0.7)!important;
+        background:rgba(59,130,246,0.12)!important;
+        color:#3B82F6!important;
+        box-shadow:0 10px 22px rgba(59,130,246,0.22);
+      }
+      #pg-rh .rh-subabas .subaba-bloco.rh-atalho .rh-atalho-icon{
+        font-size:24px;
+        line-height:1;
+        display:block;
+      }
+      #pg-rh .rh-subabas .subaba-bloco.rh-atalho .rh-atalho-label{
+        display:-webkit-box;
+        -webkit-line-clamp:4;
+        -webkit-box-orient:vertical;
+        overflow:hidden;
+        white-space:normal!important;
+        line-height:1.3;
+      }
+      @media(max-width:900px){
+        #pg-rh .rh-subabas{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))!important}
+      }
+      @media(max-width:480px){
+        #pg-rh .rh-subabas{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))!important}
+      }
+    </style>
     <div id="pg-rh" class="pg">
       <div id="st-rh" class="st"></div>
       <div id="rh-subabas" class="subaba-blocos rh-subabas">
-        <button type="button" id="rh-subtab-funcionarios" class="subaba-bloco on" onclick="rhSetSubAba('funcionarios',this)">Cadastro de Funcionários</button>
-        <button type="button" id="rh-subtab-candidatos" class="subaba-bloco" onclick="rhSetSubAba('candidatos',this)">Fichas de Candidatos</button>
-        <button type="button" id="rh-subtab-ferias-gestao" class="subaba-bloco" onclick="rhSetSubAba('ferias-gestao',this)">Gestão de Férias</button>
-        <button type="button" id="rh-subtab-exportar" class="subaba-bloco" onclick="rhSetSubAba('exportar',this)">Exportar colaboradores ativos</button>
-        <button type="button" id="rh-subtab-escalas" class="subaba-bloco" onclick="rhSetSubAba('escalas',this)">Escalas de Turnos</button>
-        <button type="button" id="rh-subtab-feriados" class="subaba-bloco" onclick="rhSetSubAba('feriados',this)">Calendário de Feriados</button>
-        <button type="button" id="rh-subtab-envio" class="subaba-bloco" onclick="rhSetSubAba('envio',this)">Envio em massa de documentos</button>
-        <button type="button" id="rh-subtab-auditoria-ponto" class="subaba-bloco" onclick="rhSetSubAba('auditoria-ponto',this)">Auditoria de Ponto</button>
-        <button type="button" id="rh-subtab-ficha-epi" class="subaba-bloco" onclick="rhSetSubAba('ficha-epi',this)">🦺 Ficha de EPI</button>
-        <button type="button" id="rh-subtab-req-vt" class="subaba-bloco" onclick="rhSetSubAba('req-vt',this)">🚌 Requisição VT</button>
-        <button type="button" id="rh-subtab-uniforme" class="subaba-bloco" onclick="rhSetSubAba('uniforme',this)">👕 Termo Uniforme</button>
-        <button type="button" id="rh-subtab-decl-acumulo" class="subaba-bloco" onclick="rhSetSubAba('decl-acumulo',this)">📋 Decl. Acúmulo</button>
-        <button type="button" id="rh-subtab-advertencia" class="subaba-bloco" onclick="rhSetSubAba('advertencia',this)">⚠️ Advertência</button>
-        <button type="button" id="rh-subtab-os-nr01" class="subaba-bloco" onclick="rhSetSubAba('os-nr01',this)">🦺 OS NR-01</button>
-        <button type="button" id="rh-subtab-aviso-previo" class="subaba-bloco" onclick="rhSetSubAba('aviso-previo',this)">📅 Aviso Prévio</button>
-        <button type="button" id="rh-subtab-simples-nacional" class="subaba-bloco" onclick="rhSetSubAba('simples-nacional',this)">📜 Simples Nacional</button>
+        <button type="button" id="rh-subtab-funcionarios" class="subaba-bloco rh-atalho on" onclick="rhSetSubAba('funcionarios',this)"><span class="rh-atalho-icon">👤</span><span class="rh-atalho-label">Cadastro de Funcionários</span></button>
+        <button type="button" id="rh-subtab-candidatos" class="subaba-bloco rh-atalho" onclick="rhSetSubAba('candidatos',this)"><span class="rh-atalho-icon">📄</span><span class="rh-atalho-label">Fichas de Candidatos</span></button>
+        <button type="button" id="rh-subtab-ferias-gestao" class="subaba-bloco rh-atalho" onclick="rhSetSubAba('ferias-gestao',this)"><span class="rh-atalho-icon">🏖️</span><span class="rh-atalho-label">Gestão de Férias</span></button>
+        <button type="button" id="rh-subtab-exportar" class="subaba-bloco rh-atalho" onclick="rhSetSubAba('exportar',this)"><span class="rh-atalho-icon">📥</span><span class="rh-atalho-label">Exportar colaboradores ativos</span></button>
+        <button type="button" id="rh-subtab-escalas" class="subaba-bloco rh-atalho" onclick="rhSetSubAba('escalas',this)"><span class="rh-atalho-icon">🗓️</span><span class="rh-atalho-label">Escalas de Turnos</span></button>
+        <button type="button" id="rh-subtab-feriados" class="subaba-bloco rh-atalho" onclick="rhSetSubAba('feriados',this)"><span class="rh-atalho-icon">📅</span><span class="rh-atalho-label">Calendário de Feriados</span></button>
+        <button type="button" id="rh-subtab-envio" class="subaba-bloco rh-atalho" onclick="rhSetSubAba('envio',this)"><span class="rh-atalho-icon">📦</span><span class="rh-atalho-label">Envio em massa de documentos</span></button>
+        <button type="button" id="rh-subtab-auditoria-ponto" class="subaba-bloco rh-atalho" onclick="rhSetSubAba('auditoria-ponto',this)"><span class="rh-atalho-icon">🕒</span><span class="rh-atalho-label">Auditoria de Ponto</span></button>
+        <button type="button" id="rh-subtab-ficha-epi" class="subaba-bloco rh-atalho" onclick="rhSetSubAba('ficha-epi',this)"><span class="rh-atalho-icon">🦺</span><span class="rh-atalho-label">Ficha de EPI</span></button>
+        <button type="button" id="rh-subtab-req-vt" class="subaba-bloco rh-atalho" onclick="rhSetSubAba('req-vt',this)"><span class="rh-atalho-icon">🚌</span><span class="rh-atalho-label">Requisição VT</span></button>
+        <button type="button" id="rh-subtab-uniforme" class="subaba-bloco rh-atalho" onclick="rhSetSubAba('uniforme',this)"><span class="rh-atalho-icon">👕</span><span class="rh-atalho-label">Termo Uniforme</span></button>
+        <button type="button" id="rh-subtab-decl-acumulo" class="subaba-bloco rh-atalho" onclick="rhSetSubAba('decl-acumulo',this)"><span class="rh-atalho-icon">📋</span><span class="rh-atalho-label">Decl. Acúmulo</span></button>
+        <button type="button" id="rh-subtab-advertencia" class="subaba-bloco rh-atalho" onclick="rhSetSubAba('advertencia',this)"><span class="rh-atalho-icon">⚠️</span><span class="rh-atalho-label">Advertência</span></button>
+        <button type="button" id="rh-subtab-os-nr01" class="subaba-bloco rh-atalho" onclick="rhSetSubAba('os-nr01',this)"><span class="rh-atalho-icon">🦺</span><span class="rh-atalho-label">OS NR-01</span></button>
+        <button type="button" id="rh-subtab-aviso-previo" class="subaba-bloco rh-atalho" onclick="rhSetSubAba('aviso-previo',this)"><span class="rh-atalho-icon">📅</span><span class="rh-atalho-label">Aviso Prévio</span></button>
+        <button type="button" id="rh-subtab-simples-nacional" class="subaba-bloco rh-atalho" onclick="rhSetSubAba('simples-nacional',this)"><span class="rh-atalho-icon">📜</span><span class="rh-atalho-label">Simples Nacional</span></button>
       </div>
       <div class="card rh-pane" id="rh-pane-funcionarios" data-rh-pane="funcionarios">
         <div class="card-header">
@@ -5015,7 +5078,7 @@ function rbacLimpar(){
     if(el) el.checked=false;
   }));
 }
-let todos=[], emps=[], funcs=[], pontoFuncs=[], bancosBR=[], beneficiosMensais=[], benTab='ativos', rhFuncTab='ativos', rhSubAba='funcionarios', acIdx=-1, svcId=0, cliAtual=null, empAtual=null;
+let todos=[], emps=[], funcs=[], pontoFuncs=[], bancosBR=[], beneficiosMensais=[], benTab='ativos', rhFuncTab='ativos', rhSubAba='funcionarios', rhDiretoAtivos=false, acIdx=-1, svcId=0, cliAtual=null, empAtual=null;
 let rhJornadas=[], rhJornadaInitDone=false;
 let rhEscalas=[], rhEscalaInitDone=false;
 let rhExportFuncsAtivos=[];
@@ -6122,6 +6185,18 @@ async function copiarLinkSistema(botao,url){
   }
 }
 
+/**
+ * Abre o módulo RH diretamente no modo "Funcionários Ativos":
+ * oculta o container de atalhos/cards superiores do RH e vai direto para
+ * CADASTRO DE FUNCIONÁRIOS com o filtro "Ativos" selecionado e a tabela no topo.
+ * O modo (direto vs. RH completo) é lido dentro de nav() via estado rhDiretoAtivos.
+ */
+function abrirRhFuncionariosAtivos(el){
+  rhDiretoAtivos=true;
+  const alvo=el || document.querySelector('.nav-item[data-nav="rh"]') || null;
+  nav('rh',alvo);
+}
+
 function nav(id,el,force=false){
   // Restaurar sidebar ao sair da página de Assinaturas
   if(document.getElementById('pg-assinaturas')?.classList.contains('on') && id!=='assinaturas'){
@@ -6179,11 +6254,25 @@ function nav(id,el,force=false){
   if(targetId==='logs-app'){logsCarregar();}
   if(targetId==='catalogo-links'){renderCatalogoLinks();}
   if(targetId==='rh'){
-    renderFuncionarios();
+    const sub=document.getElementById('rh-subabas');
+    const direto=rhDiretoAtivos;
+    rhDiretoAtivos=false; // consome a flag: vale apenas para esta abertura
+    if(direto && sub) sub.style.setProperty('display','none','important');
+    else if(sub) sub.style.removeProperty('display');
+
+    if(direto){
+      // Modo Funcionários Ativos direto: cadastro com filtro Ativos e tabela no topo
+      rhFuncTab='ativos';
+      rhSetSubAba('funcionarios');
+      switchRhFuncTab('ativos', null);
+    }else{
+      // Modo RH completo: exibe cards/atalhos e a seção de cadastro abaixo
+      renderFuncionarios();
+      rhSetSubAba(rhSubAba || 'funcionarios');
+    }
     painelAssInicializar();
     rhExportCarregarFiltros();
     rhEscalaInit();
-    rhSetSubAba(rhSubAba || 'funcionarios');
   }
   if(targetId==='operacional'){renderOperDocs();renderOperPostos();renderSupervisaoRelatorios();}
   if(targetId==='operacional'){forListar();}
