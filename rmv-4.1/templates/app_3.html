@@ -1567,6 +1567,44 @@
         background:#1E2A47!important;
         border-color:rgba(59,130,246,0.4)!important;
       }
+      /* ── COMERCIAL: tabela - coluna Ações simplificada ── */
+      #pg-clientes .cli-actions{
+        display:inline-flex!important;
+        gap:6px!important;
+        white-space:nowrap!important;
+      }
+      #pg-clientes .cli-btn-editar,
+      #pg-clientes .cli-btn-excluir{
+        height:30px!important;
+        padding:0 10px!important;
+        border-radius:6px!important;
+        font-size:12px!important;
+        font-weight:500!important;
+        border:none!important;
+        cursor:pointer!important;
+        white-space:nowrap!important;
+        display:inline-flex!important;
+        align-items:center!important;
+        justify-content:center!important;
+        gap:4px!important;
+        box-sizing:border-box!important;
+      }
+      #pg-clientes .cli-btn-editar{
+        background:#3B82F6!important;
+        color:#FFFFFF!important;
+      }
+      #pg-clientes .cli-btn-editar:hover{
+        background:#2563EB!important;
+      }
+      #pg-clientes .cli-btn-excluir{
+        background:#131E35!important;
+        color:#E2E8F0!important;
+        border:1px solid rgba(148,163,184,0.24)!important;
+      }
+      #pg-clientes .cli-btn-excluir:hover{
+        background:#1E2A47!important;
+        border-color:rgba(59,130,246,0.4)!important;
+      }
     </style>
     <div id="pg-rh" class="pg">
       <div id="st-rh" class="st"></div>
@@ -7750,12 +7788,9 @@ async function renderCli(){
       <td style="font-size:12px">${emp?escapeHtml(emp.nome):'—'}</td>
       <td style="font-size:11px">${[c.responsavel,fmtTelefone(c.telefone),c.email].filter(Boolean).join(' · ')||'—'}</td>
       <td><span class="pill ${pc}">${c.status}</span></td>
-      <td><div class="tac">
-        <button class="btn b-gh b-sm" onclick="event.stopPropagation();emitirCli(${c.id})">Emitir</button>
-        <button class="btn b-ghv b-sm" onclick="event.stopPropagation();openModal('editar',${c.id})">Editar</button>
-        <button class="btn b-gh b-sm" onclick="event.stopPropagation();openModalContrato(${c.id},null)">+ Contrato</button>
-        <button class="btn b-az b-sm" onclick="event.stopPropagation();verFaturasCliente(${c.id},'${c.nome.replace(/'/g,"\\'")}')">Faturas</button>
-        <button class="btn b-ghr b-sm" onclick="event.stopPropagation();excluirCli(${c.id},'${c.nome.replace(/'/g,"\\'")}')">Excluir</button>
+      <td><div class="cli-actions" style="display:inline-flex;gap:6px;white-space:nowrap">
+        <button class="btn cli-btn-editar" onclick="event.stopPropagation();openModal('editar',${c.id})">Editar</button>
+        <button class="btn cli-btn-excluir" onclick="event.stopPropagation();excluirCli(${c.id},'${c.nome.replace(/'/g,"\\'")}')">Excluir</button>
       </div></td>
     </tr>`;
   }).join('');
