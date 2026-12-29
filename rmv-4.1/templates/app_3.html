@@ -9,11 +9,11 @@
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/static/img/pwa-icon.svg">
 <link rel="apple-touch-icon" href="/static/img/pwa-icon.svg">
-<link rel="stylesheet" href="/static/css/main.css?v=folha-ux-1">
-<link rel="stylesheet" href="/static/css/rm-express-theme.css?v=toast-1">
-<link rel="stylesheet" href="/static/css/rm-base.css?v=base-1">
+<link rel="stylesheet" href="/static/css/main.css?v=folha-ux-2">
+<link rel="stylesheet" href="/static/css/rm-express-theme.css?v=toast-2">
+<link rel="stylesheet" href="/static/css/rm-base.css?v=base-2">
 <link rel="stylesheet" href="/static/css/rm-popup.css?v=popup-1">
-<link rel="stylesheet" href="/static/css/rm-mobile.css?v=mobile-1">
+<link rel="stylesheet" href="/static/css/rm-mobile.css?v=mobile-2">
 <script src="/static/vendor/pdfjs/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
@@ -5294,11 +5294,7 @@ function toggleSidebarModule(moduleId,forceOpen){
   if(!mod) return;
   const toggle=mod.querySelector('.module-toggle');
   const isMobile=window.matchMedia('(max-width: 768px)').matches;
-  // Se estiver colapsado (desktop), expande o sidebar antes de abrir o submenu
-  if(document.body.classList.contains('sidebar-collapsed')&&!isMobile){
-    document.body.classList.remove('sidebar-collapsed');
-    try{ localStorage.setItem(SIDEBAR_COLLAPSE_KEY,'0'); }catch(_){ }
-  }
+  if(document.body.classList.contains('sidebar-collapsed')&&!isMobile) return;
   const open=typeof forceOpen==='boolean'?forceOpen:!mod.classList.contains('open');
   document.querySelectorAll('.nav-module.open').forEach(item=>{
     item.classList.remove('open');
@@ -5356,6 +5352,15 @@ document.addEventListener('click',function(e){
     wrap.classList.remove('open');
     wrap.querySelector('.module-toggle--mais')?.setAttribute('aria-expanded','false');
   }
+});
+
+// Fecha submenus/dropdowns de módulos ao clicar fora do acionador e do painel
+document.addEventListener('click',function(e){
+  if(e.target.closest('.nav-module, .module-panel')) return;
+  document.querySelectorAll('.nav-module.open').forEach(mod=>{
+    mod.classList.remove('open');
+    mod.querySelector('.module-toggle')?.setAttribute('aria-expanded','false');
+  });
 });
 
 document.querySelectorAll('nav.sidebar .nav-item').forEach(item=>{
@@ -5770,6 +5775,30 @@ function _destroyGrafico(ref){
   return null;
 }
 
+/* Mantém tooltips do Chart.js dentro da área do canvas (não vazam da tela nem
+   sobram cobrindo barras em telas pequenas). Executa uma única vez no carregamento. */
+try{
+  Chart.register({
+    id: 'rm-tooltip-inside',
+    afterDraw: function(chart){
+      var tip = chart.tooltip;
+      var el = tip && tip._element;
+      if(!el || tip.opacity === undefined || !tip.opacity) return;
+      var box = chart.canvas.getBoundingClientRect();
+      var eb = el.getBoundingClientRect();
+      var st = el.style;
+      var L = parseFloat(st.left || '0') || 0;
+      var T = parseFloat(st.top || '0') || 0;
+      L = Math.max(6, Math.min(L, box.width - eb.width - 6));
+      T = Math.max(6, Math.min(T, box.height - eb.height - 6));
+      st.left = L + 'px';
+      st.top = T + 'px';
+    }
+  });
+}catch(e){
+  // Chart.js sem suporte a register: ignora silenciosamente
+}
+
 function renderGraficosDashboard(d){
   d = d || {};
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
@@ -5793,7 +5822,7 @@ function renderGraficosDashboard(d){
   const cf = document.getElementById('graf-faturamento-mensal');
   if(cf && fatLabels.length){
     const fatDataSet = {label:'Faturamento (R$)',data:fatData,borderColor:brand,backgroundColor:brandCl,borderWidth:3,fill:true,tension:0.4,pointRadius:4,pointHoverRadius:7,pointBackgroundColor:brand,pointBorderColor:surface};
-    const fatOptions = {responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,backgroundColor:'rgba(0,0,0,0.75)',titleColor:'#fff',bodyColor:'#fff'}},scales:{x:{grid:{display:false},ticks:{color:muted}},y:{grid:{color:'rgba(255,255,255,0.06)'},ticks:{callback:v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),color:muted}}}};
+    const fatOptions = {responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,backgroundColor:'rgba(0,0,0,0.75)',titleColor:'#fff',bodyColor:'#fff',displayColors:false,padding:6,cornerRadius:6}},scales:{x:{grid:{display:false},ticks:{color:muted}},y:{grid:{color:'rgba(255,255,255,0.06)'},ticks:{callback:v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),color:muted}}}};
     _grafFaturamento = new Chart(cf.getContext('2d'),{type:'line',data:{labels:fatLabels,datasets:[fatDataSet]},options:fatOptions});
   }
 
@@ -5806,7 +5835,7 @@ function renderGraficosDashboard(d){
   const ci = document.getElementById('graf-inadimplencia');
   if(ci && inadLabels.length){
     const inadDataSet = {label:'Valor atrasado (R$)',data:inadData,backgroundColor:warn,borderColor:surface,borderWidth:2,borderRadius:4};
-    const inadOptions = {indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false,labels:{color:muted}}},scales:{x:{grid:{display:false},ticks:{callback:v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0}),color:muted}},y:{grid:{display:false},ticks:{color:muted}}}};
+    const inadOptions = {indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false,labels:{color:muted}},tooltip:{backgroundColor:'rgba(0,0,0,0.75)',titleColor:'#fff',bodyColor:'#fff',displayColors:false,padding:6,cornerRadius:6,position:'average',intersect:false}},scales:{x:{grid:{display:false},ticks:{callback:v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0}),color:muted}},y:{grid:{display:false},ticks:{color:muted}}}};
     _grafInadimplencia = new Chart(ci.getContext('2d'),{type:'bar',data:{labels:inadLabels,datasets:[inadDataSet]},options:inadOptions});
   }
 
@@ -5817,7 +5846,7 @@ function renderGraficosDashboard(d){
   const cp = document.getElementById('graf-ponto-dia');
   if(cp && (bateram+falta)>0){
     const pontoDataSet = {data:[bateram,falta],backgroundColor:[ok,bad],borderColor:[surface,surface],borderWidth:4,hoverOffset:24};
-    const pontoOptions = {responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{position:'bottom',labels:{padding:24,font:{weight:700},color:muted}},tooltip:{backgroundColor:'rgba(0,0,0,0.75)',titleColor:'#fff',bodyColor:'#fff',callbacks:{label:ctx=>ctx.label+': '+ctx.parsed+' funcionário(s)'}}}};
+    const pontoOptions = {responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{position:'bottom',labels:{padding:24,font:{weight:700},color:muted}},tooltip:{backgroundColor:'rgba(0,0,0,0.75)',titleColor:'#fff',bodyColor:'#fff',displayColors:false,padding:6,cornerRadius:6,callbacks:{label:ctx=>ctx.label+': '+ctx.parsed+' funcionário(s)'}}}};
     _grafPontoDia = new Chart(cp.getContext('2d'),{type:'doughnut',data:{labels:['Bateram ponto','Sem registro'],datasets:[pontoDataSet]},options:pontoOptions});
   }else if(cp){
     cp.getContext('2d').clearRect(0,0,cp.width,cp.height);
@@ -5934,6 +5963,11 @@ function nav(id,el,force=false){
   }
   document.querySelectorAll('.pg').forEach(p=>p.classList.remove('on'));
   document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('on'));
+  // Fecha submenus/dropdowns abertos ao trocar de módulo/página
+  document.querySelectorAll('.nav-module.open').forEach(mod=>{
+    mod.classList.remove('open');
+    mod.querySelector('.module-toggle')?.setAttribute('aria-expanded','false');
+  });
   document.getElementById('pg-'+targetId).classList.add('on');
   // Sempre resetar scroll ao trocar de página (imediato e pós-render)
   resetMainScroll();
@@ -6058,7 +6092,7 @@ function ativarSubAbaPagina(targetId){
 
 function navFromMobile(id){
   if(!id)return;
-  const item=document.querySelector(`.nav-item[data-nav="${id}"]`)||null;
+  const item=document.querySelector(`.nav-item[onclick*="'${id}'"]`)||null;
   nav(id,item);
 }
 
@@ -20700,5 +20734,41 @@ document.addEventListener('DOMContentLoaded',()=>{
 <script src="/static/js/rm-toast.js" defer></script>
 <script src="/static/js/rm-popup.js" defer></script>
 <script src="/static/js/rm-mobile.js" defer></script>
+<script nonce="{{ g.csp_nonce }}">
+(function rmShellMeasure(){
+  'use strict';
+  var root=document.documentElement;
+  var sidebar=document.querySelector('nav.sidebar, nav.rm-app-header');
+  var headerTop = sidebar ? sidebar.querySelector('.header-top') : null;
+  var headerNav = sidebar ? sidebar.querySelector('.header-nav') : null;
+  function measure(){
+    if(!sidebar){
+      root.style.setProperty('--header-h','52px');
+      root.style.setProperty('--nav-h','44px');
+      root.style.setProperty('--shell-top','96px');
+      return;
+    }
+    var hTop = headerTop ? headerTop.getBoundingClientRect().height : 0;
+    var hNav = headerNav ? headerNav.getBoundingClientRect().height : 0;
+    var total = sidebar.getBoundingClientRect().height || (hTop + hNav);
+    root.style.setProperty('--header-h', hTop ? hTop + 'px' : '52px');
+    root.style.setProperty('--nav-h', hNav ? hNav + 'px' : '44px');
+    root.style.setProperty('--shell-top', total ? total + 'px' : '96px');
+  }
+  if(document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', measure);
+  } else {
+    measure();
+  }
+  window.addEventListener('load', measure);
+  window.addEventListener('resize', measure);
+  if(typeof ResizeObserver !== 'undefined'){
+    var ro = new ResizeObserver(measure);
+    if(sidebar) ro.observe(sidebar);
+    if(headerTop) ro.observe(headerTop);
+    if(headerNav) ro.observe(headerNav);
+  }
+})();
+</script>
 </body>
 </html>
