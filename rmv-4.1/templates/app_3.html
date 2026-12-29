@@ -1341,26 +1341,34 @@
       <div id="st-cli" class="st"></div>
       <div class="card">
         <div class="card-header">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <button class="btn b-az b-sm" id="cli-subtab-cadastro" onclick="switchCliSubtab('cadastro',this)">Cadastro de clientes</button>
-            <button class="btn b-gh b-sm" id="cli-subtab-contratos" onclick="switchCliSubtab('contratos',this)">Contratos</button>
+          <div id="cli-subabas" class="cli-subabas" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:10px 0 14px 0">
+            <button type="button" id="cli-subtab-cadastro" class="cli-atalho on" onclick="switchCliSubtab('cadastro',this)">
+              <span class="cli-atalho-icon">👥</span>
+              <span class="cli-atalho-label">Cadastro de clientes</span>
+              <span class="cli-atalho-desc" id="cli-count-cadastro">Base de clientes</span>
+            </button>
+            <button type="button" id="cli-subtab-contratos" class="cli-atalho" onclick="switchCliSubtab('contratos',this)">
+              <span class="cli-atalho-icon">📄</span>
+              <span class="cli-atalho-label">Contratos</span>
+              <span class="cli-atalho-desc" id="cli-count-contratos">Contratos por cliente</span>
+            </button>
           </div>
         </div>
         <div id="cli-pane-cadastro">
         <div class="card-header">
           <span class="card-title">Base de clientes</span>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <select id="fe" onchange="renderCli()" style="padding:6px 9px;font-size:12px;border:1.5px solid var(--borda);border-radius:var(--r)">
+            <select id="fe" onchange="renderCli()" style="padding:6px 9px;font-size:12px;background:#0F172A;border:1.5px solid rgba(148,163,184,0.22);border-radius:var(--r);color:#F1F5F9">
               <option value="">Todas as empresas</option>
             </select>
-            <select id="fs" onchange="renderCli()" style="padding:6px 9px;font-size:12px;border:1.5px solid var(--borda);border-radius:var(--r)">
+            <select id="fs" onchange="renderCli()" style="padding:6px 9px;font-size:12px;background:#0F172A;border:1.5px solid rgba(148,163,184,0.22);border-radius:var(--r);color:#F1F5F9">
               <option value="">Todos os status</option>
               <option>Ativo</option><option>Inativo</option><option>Suspenso</option><option>Aviso prévio</option><option>Afastado</option><option>Demitido</option>
             </select>
-            <input id="fb" placeholder="Buscar..." oninput="renderCli()" style="padding:6px 11px;font-size:12px;border:1.5px solid var(--borda);border-radius:var(--r);width:160px">
-            <button class="btn b-az b-sm" onclick="openModal('novo')">+ Novo cliente</button>
-            <a class="btn b-gh b-sm" href="/api/clientes/modelo">Modelo planilha</a>
-            <label class="btn b-ghl b-sm" for="cli-import-file" style="cursor:pointer">Importar planilha</label>
+            <input id="fb" placeholder="Buscar..." oninput="renderCli()" style="padding:6px 11px;font-size:12px;background:#0F172A;border:1.5px solid rgba(148,163,184,0.22);border-radius:var(--r);color:#F1F5F9;width:160px">
+            <button class="btn b-az b-sm" onclick="openModal('novo')" style="height:34px">+ Novo cliente</button>
+            <a class="btn b-gh b-sm" href="/api/clientes/modelo" style="height:34px">Modelo planilha</a>
+            <label class="btn b-ghl b-sm" for="cli-import-file" style="cursor:pointer;height:34px">Importar planilha</label>
             <input type="file" id="cli-import-file" accept=".csv,.xlsx" style="display:none" onchange="importarClientesPlanilha(event)">
           </div>
         </div>
@@ -1460,6 +1468,87 @@
       }
       @media(max-width:480px){
         #pg-rh .rh-subabas{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))!important}
+      }
+      /* ── COMERCIAL: cards de atalho (Cadastro de clientes / Contratos) ── */
+      #pg-clientes{padding-top:26px!important}
+      #pg-clientes .cli-subabas{
+        display:grid!important;
+        grid-template-columns:repeat(auto-fill,minmax(220px,1fr))!important;
+        gap:12px!important;
+        margin:10px 0 14px 0!important;
+      }
+      #pg-clientes .cli-atalho{
+        display:flex!important;
+        flex-direction:column!important;
+        align-items:flex-start!important;
+        justify-content:center!important;
+        width:100%;
+        min-height:132px;
+        padding:14px 12px;
+        gap:8px;
+        border:1px solid rgba(148,163,184,0.16)!important;
+        border-radius:12px!important;
+        background:#0F172A!important;
+        color:#F1F5F9!important;
+        font-size:13px;
+        font-weight:700;
+        line-height:1.3;
+        white-space:normal!important;
+        overflow:hidden;
+        box-sizing:border-box;
+        cursor:pointer;
+        transition:all .18s ease;
+        text-align:left;
+      }
+      #pg-clientes .cli-atalho:hover{
+        border-color:rgba(59,130,246,0.55)!important;
+        box-shadow:0 10px 26px rgba(2,6,23,0.40);
+        transform:translateY(-2px);
+      }
+      #pg-clientes .cli-atalho.on{
+        border-color:#3B82F6!important;
+        background:rgba(59,130,246,0.12)!important;
+        color:#3B82F6!important;
+        box-shadow:0 10px 22px rgba(59,130,246,0.22);
+      }
+      #pg-clientes .cli-atalho .cli-atalho-icon{
+        font-size:26px;
+        line-height:1;
+        display:block;
+        margin-bottom:4px;
+      }
+      #pg-clientes .cli-atalho .cli-atalho-label{
+        font-size:13px;
+        font-weight:800;
+        white-space:normal!important;
+        line-height:1.3;
+        display:block;
+      }
+      #pg-clientes .cli-atalho .cli-atalho-desc{
+        font-size:11px;
+        font-weight:500;
+        color:#94A3B8;
+        white-space:normal!important;
+        line-height:1.3;
+        display:block;
+        margin-top:4px;
+      }
+      @media(max-width:900px){
+        #pg-clientes .cli-subabas{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))!important}
+      }
+      @media(max-width:480px){
+        #pg-clientes .cli-subabas{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))!important}
+      }
+      /* ── COMERCIAL: barra de filtros tema escuro ── */
+      #pg-clientes #fb::placeholder{color:#94A3B8!important;opacity:1}
+      #pg-clientes #fe,#pg-clientes #fs,#pg-clientes #fb{
+        background:#0F172A!important;
+        border:1.5px solid rgba(148,163,184,0.22)!important;
+        color:#F1F5F9!important;
+      }
+      #pg-clientes #fe option,#pg-clientes #fs option{
+        background:#0F172A!important;
+        color:#F1F5F9!important;
       }
     </style>
     <div id="pg-rh" class="pg">
@@ -7662,10 +7751,9 @@ function switchCliSubtab(tab,btn){
   _cliSubtab=(tab==='contratos')?'contratos':'cadastro';
   document.getElementById('cli-pane-cadastro').style.display=_cliSubtab==='cadastro'?'block':'none';
   document.getElementById('cli-pane-contratos').style.display=_cliSubtab==='contratos'?'block':'none';
-  const bCad=document.getElementById('cli-subtab-cadastro');
-  const bCon=document.getElementById('cli-subtab-contratos');
-  if(bCad){ bCad.classList.toggle('b-az',_cliSubtab==='cadastro'); bCad.classList.toggle('b-gh',_cliSubtab!=='cadastro'); }
-  if(bCon){ bCon.classList.toggle('b-az',_cliSubtab==='contratos'); bCon.classList.toggle('b-gh',_cliSubtab!=='contratos'); }
+  Array.from(document.querySelectorAll('#cli-subabas .cli-atalho')).forEach(b=>b.classList.remove('on'));
+  const alvo=document.getElementById('cli-subtab-'+tab);
+  if(alvo) alvo.classList.add('on');
   if(_cliSubtab==='contratos') renderContratosCli();
 }
 
