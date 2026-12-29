@@ -60,9 +60,17 @@
   --rm-btn-font: 700 12px 'Manrope', sans-serif;
   /* Cabeçalho fixo compacto */
   --rm-header-height: 52px;
-  /* Escala z-index do shell */
+  /* Altura real do shell (header + barra de módulos), medida pelo ResizeObserver em app_3.html.
+     Fallback seguro para quando o JS ainda não executou. */
+  --header-h: 52px;        /* barra superior (logo/usuário) */
+  --nav-h: 44px;           /* barra de navegação horizontal de módulos */
+  --shell-top: calc(var(--header-h) + var(--nav-h)); /* topo do conteúdo abaixo do header fixo */
+  /* Escala z-index do shell (backdrop < conteúdo < submenus/dropdowns < popovers < modais) */
   --rm-z-sidebar: 200;
-  --rm-z-popup: 600;
+  --rm-z-backdrop: 1050;
+  --rm-z-dropdown: 1100;   /* submenus / dropdowns / módulos */
+  --rm-z-popup: 600;       /* toasts/popups RM Express */
+  --rm-z-popover: 1200;
   --rm-z-modal: 3000;
 }
 
@@ -136,7 +144,7 @@ html[data-theme='dark'] {
    3. LAYOUT — cabeçalho fixo compacto + concha de conteúdo
    ──────────────────────────────────────────────────────────────────── */
 .layout {
-  padding-top: var(--rm-header-height, 52px);
+  padding-top: var(--shell-top, 96px);
 }
 .sidebar,
 .rm-app-header {
@@ -144,8 +152,27 @@ html[data-theme='dark'] {
   z-index: var(--rm-z-sidebar);
 }
 .rm-shell {
-  padding: 20px 22px;
-  min-height: calc(100vh - var(--rm-header-height, 52px));
+  padding: 0 22px 22px 22px;
+  min-height: calc(100vh - var(--shell-top, 96px));
+}
+.pg {
+  scroll-margin-top: var(--shell-top);
+}
+
+/* Mobile (<=768px): sidebar é escondido (aparece o mobile-nav/drawer),
+   então não deve haver padding de topo — o conteúdo começa no início da tela.
+   O drawer móvel (body.mobile-menu-open) cobre a tela inteira por cima do conteúdo. */
+@media (max-width: 768px) {
+  .layout {
+    padding-top: 0 !important;
+  }
+  .rm-shell {
+    padding-top: 0 !important;
+    min-height: 100vh !important;
+  }
+  .pg {
+    scroll-margin-top: 0 !important;
+  }
 }
 
 /* ────────────────────────────────────────────────────────────────────

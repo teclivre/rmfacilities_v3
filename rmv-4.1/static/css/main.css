@@ -17,6 +17,12 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;ba
 .btn-top:hover{background:rgba(255,255,255,.24);transform:translateY(-1px)}
 .navbar-icon-wrap{position:relative;display:flex;align-items:center;justify-content:center}
 .navbar-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;min-width:34px;padding:0;border-radius:50%;font-size:15px;line-height:1}
+
+/* Sem barra de rolagem lateral na página inteira.
+   'overflow-x: clip' recorta sem criar container de scroll, portanto não quebra
+   position: sticky nem dropdowns fixos (eles escapam pelo position: fixed). */
+html { overflow-x: clip; }
+body { overflow-x: clip; }
 .layout{display:flex;flex-direction:column;height:100vh;padding-top:96px;overflow:hidden}
 .mobile-nav{display:none;position:sticky;top:0;z-index:250;background:var(--branco);border-bottom:1px solid var(--borda);padding:8px 12px}
 .mobile-nav-inner{display:flex;flex-direction:column;gap:4px}
@@ -35,10 +41,14 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;ba
 .header-top-left{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .header-top-right{display:flex;align-items:center;gap:10px;flex-shrink:0}
 
-/* LINHA 2 — Barra de navegação horizontal: todos os módulos lado a lado, sem quebrar */
-.header-nav{width:100%;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:6px 0;flex-shrink:0;min-height:44px;-webkit-overflow-scrolling:scroll}
+/* LINHA 2 — Barra de navegação horizontal: todos os módulos lado a lado, sem quebrar e sem vazar da tela */
+.header-nav{width:100%;max-width:100vw;box-sizing:border-box;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding:6px 0;flex-shrink:0;min-height:44px;-webkit-overflow-scrolling:touch}
 .header-nav::-webkit-scrollbar{height:6px}
 .header-nav::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:3px}
+
+/* Itens/botões do módulo: nunca quebram linha nem esticam (white-space nowrap + flex 0 0 auto) */
+.header-nav .nav-item,
+.header-nav .module-toggle{width:auto!important;margin:0!important;padding:5px 10px!important;font-size:10.5px!important;height:34px!important;flex:0 0 auto!important;white-space:nowrap!important}
 
 .sidebar-top{display:flex;align-items:center;justify-content:center;gap:8px;width:76px;min-width:76px;max-width:76px;padding:0 8px;border-bottom:none;border-right:1px solid rgba(126,194,255,.2);flex-shrink:0}
 .sidebar-brand{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 8px;min-width:56px;width:100%;flex-shrink:0}
@@ -64,7 +74,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;ba
    e fiquem sempre acima do conteúdo, mesmo com overflow-x:auto na barra de navegação. */
 .sidebar,.header-top,.header-nav,.header-right{overflow:visible}
 .module-panel,.module-mais-menu,[role="menu"],.dropdown-menu{position:relative;z-index:600;overflow:visible}
-.module-panel{display:none;padding:8px;position:fixed;top:0;left:0;min-width:220px;background:linear-gradient(180deg,#0d2640,#0b2844);border:1px solid rgba(126,194,255,.2);border-radius:0 0 10px 10px;box-shadow:0 14px 36px rgba(0,0,0,.4);z-index:1000;overflow:visible}
+.module-panel{display:none;padding:8px;position:fixed;top:0;left:0;min-width:220px;background:linear-gradient(180deg,#0d2640,#0b2844);border:1px solid rgba(126,194,255,.2);border-radius:0 0 10px 10px;box-shadow:0 14px 36px rgba(0,0,0,.4);z-index: var(--rm-z-dropdown, 1100);overflow:visible}
 .nav-module.open .module-panel{display:block}
 .subnav-lv3{margin-top:2px;padding-left:8px;border-left:1px dashed rgba(134,190,242,.3);margin-left:10px}
 .nav-item{display:flex;align-items:center;gap:9px;padding:10px 12px;color:rgba(255,255,255,.75);text-decoration:none;font-size:12px;font-weight:600;transition:all .22s ease;border-left:3px solid transparent;cursor:pointer;border-radius:10px;margin:2px 0;border:none;background:transparent;width:100%;text-align:left;font-family:'Manrope',sans-serif}
@@ -77,7 +87,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;ba
 .nav-item.sub{opacity:.94}
 .nav-label{white-space:nowrap}
 .nav-sep{border:none;border-top:1px solid rgba(255,255,255,.08);margin:6px 0}
-.content{flex:1;padding:130px 22px 22px 22px;overflow:auto;min-width:0;overflow-anchor:none}
+.content{flex:1;padding:0 22px 22px 22px;overflow:auto;min-width:0;overflow-anchor:none}
 
 @media(max-width:1400px){
 	.module-toggle{padding:0 8px;font-size:9.5px;letter-spacing:.25px}
@@ -1036,3 +1046,156 @@ html[data-theme='dark'] ::-webkit-scrollbar-thumb:hover{background:rgba(103,184,
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(32,93,138,.4)}70%{box-shadow:0 0 0 8px rgba(32,93,138,0)}}
 @keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 @keyframes gradShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+
+/* ========================================================================
+   DESKTOP — Barra Superior + Mega Menu (>= 901px)
+   ======================================================================== */
+@media (min-width: 901px){
+  /* Busca rápida de módulo no header-top-right */
+  .header-top-right .busca-modulo{
+    position: relative;
+    margin-left: 12px;
+    display: flex;
+    align-items: center;
+  }
+  .header-top-right .busca-modulo input{
+    width: 200px;
+    padding: 6px 10px;
+    font-size: 12px;
+    border-radius: 20px;
+    border: 1px solid var(--borda);
+    background: var(--branco);
+    outline: none;
+  }
+  .header-top-right .busca-modulo input:focus{
+    border-color: var(--azul);
+    box-shadow: 0 0 0 2px rgba(32,93,138,.15);
+  }
+
+  /* Mega Menu container */
+  .mega-menu{
+    position: fixed;
+    top: var(--header-h, 52px);
+    left: 0;
+    right: 0;
+    z-index: var(--rm-z-dropdown, 1100);
+    display: none;
+    padding: 16px 22px;
+    background: var(--branco);
+    border-bottom: 1px solid var(--borda);
+    box-shadow: var(--shadow-md);
+    box-sizing: border-box;
+  }
+  html[data-theme='dark'] .mega-menu{
+    background: var(--rm-surface);
+    border-bottom-color: var(--rm-border);
+  }
+  .mega-menu.open{
+    display: block;
+    animation: megaFadeIn 180ms ease both;
+  }
+  @keyframes megaFadeIn{
+    from{opacity:0;transform:translateY(-6px)}
+    to{opacity:1;transform:translateY(0)}
+  }
+
+  .mega-grid{
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  .mega-col{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .mega-col-title{
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(0,0,0,0.06);
+  }
+  html[data-theme='dark'] .mega-col-title{
+    color: var(--rm-ink-muted);
+    border-bottom-color: rgba(255,255,255,0.06);
+  }
+
+  .mega-item{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    color: var(--preto);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+    border: 1px solid transparent;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mega-item:hover{
+    background: var(--azul-cl);
+    color: var(--azul);
+    border-color: var(--azul);
+  }
+  html[data-theme='dark'] .mega-item:hover{
+    background: var(--rm-brand-cl);
+    color: var(--rm-brand);
+    border-color: var(--rm-brand);
+  }
+  .mega-item svg{
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    color: var(--text-muted);
+  }
+  .mega-item:hover svg{
+    color: var(--azul);
+  }
+  html[data-theme='dark'] .mega-item:hover svg{
+    color: var(--rm-brand);
+  }
+
+  .mega-actions{
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 10px;
+    margin-top: 8px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(0,0,0,0.06);
+  }
+  html[data-theme='dark'] .mega-actions{
+    border-top-color: rgba(255,255,255,0.06);
+  }
+
+  /* Ajuste header-nav para não cortar itens */
+  .header-nav{
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--borda) transparent;
+  }
+  .header-nav .nav-item,
+  .header-nav .module-toggle{
+    flex: 0 0 auto;
+    white-space: nowrap;
+    max-width: none;
+  }
+
+  /* Esconder o antigo module-panel no desktop quando mega menu está ativo */
+  body:not(.mobile-menu-open) .module-panel{
+    display: none !important;
+  }
+}

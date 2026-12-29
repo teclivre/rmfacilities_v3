@@ -92,6 +92,70 @@
       </div>
     </div>
 
+    <!-- Busca rápida de módulo (desktop) -->
+    <div class="busca-modulo">
+      <input type="search" id="busca-modulo" placeholder="Buscar módulo..." aria-label="Buscar módulo"
+             autocomplete="off" spellcheck="false">
+    </div>
+
+    <!-- Mega Menu desktop (colunas agrupadas) -->
+    <div class="mega-menu" id="mega-menu" role="menu" aria-label="Mega Menu de módulos">
+      <div class="mega-grid">
+        <div class="mega-col">
+          <div class="mega-col-title">Pessoal</div>
+          <a class="mega-item" onclick="nav('rh',this)" data-nav="rh">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 00-4-4H9a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            RH
+          </a>
+          <a class="mega-item" onclick="nav('pagamento-salario',this)" data-nav="pagamento-salario">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5Z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            Salários
+          </a>
+        </div>
+        <div class="mega-col">
+          <div class="mega-col-title">Financeiro</div>
+          <a class="mega-item" onclick="nav('financeiro',this)" data-nav="financeiro">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C2.05 2 0 4.05 0 7s2.05 5 4.5 5 4.5-2.05 4.5-5c0-2.05-2-4-4.5-4zm0 2c1.38 0 2.5 1.12 2.5 2.5S13.38 12 12 12s-2.5-1.12-2.5-2.5S10.62 7 12 7z"/></svg>
+            Faturamento
+          </a>
+          <a class="mega-item" onclick="nav('cobrancas',this)" data-nav="cobrancas">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+            Cobranças
+          </a>
+        </div>
+        <div class="mega-col">
+          <div class="mega-col-title">Operacional</div>
+          <a class="mega-item" onclick="nav('controle-ponto',this)" data-nav="controle-ponto">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><line x1="7" y1="11" x2="7" y2="14"/><line x1="13" y1="11" x2="13" y2="14"/></svg>
+            Ponto
+          </a>
+          <a class="mega-item" onclick="nav('documentos',this)" data-nav="documentos">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            Documentos
+          </a>
+        </div>
+        <div class="mega-col mega-actions">
+          <div class="mega-col-title">Ações Rápidas</div>
+          <a class="mega-item" onclick="nav('beneficios',this)" data-nav="beneficios">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2z"/><path d="M13 2L7 12m6 6L13 2"/></svg>
+            Benefícios
+          </a>
+          <a class="mega-item" onclick="nav('assinaturas',this)" data-nav="assinaturas">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 13l-4 3M6 15l4-3M11 13l4-3M17 12l4 3"/></svg>
+            Assinaturas
+          </a>
+          <a class="mega-item" onclick="nav('compras',this)" data-nav="compras">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 20l-4-4-4 4"/><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="17" y1="3" x2="17" y2="21"/></svg>
+            Compras
+          </a>
+          <a class="mega-item" onclick="nav('config',this)" data-nav="config">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15A1.65 1.65 0 0020.44 8 1.65 1.65 0 0018.08 6.24 1.65 1.65 0 0016 5 1.65 1.65 0 008 5c-.52 0-1.01.17-1.43.43-.47.3-.72.84-.72 1.48 0 .64.25 1.18.72 1.48A1.65 1.65 0 004 10.67A1.65 1.65 0 005.04 12a1.65 1.65 0 001.43.9c.47.31.72.84.72 1.48 0 .64-.25 1.18-.72 1.48A1.65 1.65 0 004 16a1.65 1.65 0 002.08 1.06 1.65 1.65 0 004.44-.21L12 16l3.48-.52a1.65 1.65 0 001.92-1.29"/></svg>
+            Configurações
+          </a>
+        </div>
+      </div>
+    </div>
+
     <!-- LINHA 2 — Barra de navegação horizontal (módulos), nowrap + scroll suave -->
     <div class="header-nav">
       <div class="nav-module">
@@ -5771,15 +5835,19 @@ let _grafInadimplencia = null;
 let _grafPontoDia = null;
 
 function _destroyGrafico(ref){
-  if(ref){ try{ ref.destroy(); }catch(_){} }
+  if(ref){
+    try{
+      if(ref.tooltip) ref.tooltip._view = null;
+      ref.destroy();
+    }catch(_){}
+  }
   return null;
 }
 
-/* Mantém tooltips do Chart.js dentro da área do canvas (não vazam da tela nem
-   sobram cobrindo barras em telas pequenas). Executa uma única vez no carregamento. */
+/* Tooltip do Chart.js: null-safe, fecha anterior, não vaza da tela */
 try{
   Chart.register({
-    id: 'rm-tooltip-inside',
+    id: 'rm-tooltip-safe',
     afterDraw: function(chart){
       var tip = chart.tooltip;
       var el = tip && tip._element;
@@ -5798,6 +5866,28 @@ try{
 }catch(e){
   // Chart.js sem suporte a register: ignora silenciosamente
 }
+
+/* Fecha qualquer tooltip aberto ao navegar / destruir gráfico */
+function _fechaTooltips(){
+  try{
+    Chart.instances.forEach(function(inst){
+      if(inst && inst.tooltip) inst.tooltip._view = null;
+    });
+  }catch(_){}
+}
+
+/* ESC fecha mega menu, submenus e toasts */
+document.addEventListener('keydown',function(e){
+  if(e.key === 'Escape'){
+    document.querySelectorAll('.nav-module.open, .mega-menu.open').forEach(function(el){
+      el.classList.remove('open');
+    });
+    var tg = document.querySelector('.nav-module.open .module-toggle');
+    if(tg) tg.setAttribute('aria-expanded','false');
+    var mm = document.getElementById('mega-menu');
+    if(mm) mm.classList.remove('open');
+  }
+});
 
 function renderGraficosDashboard(d){
   d = d || {};
@@ -6092,7 +6182,10 @@ function ativarSubAbaPagina(targetId){
 
 function navFromMobile(id){
   if(!id)return;
-  const item=document.querySelector(`.nav-item[onclick*="'${id}'"]`)||null;
+  // Busca por data-nav (mega menu) primeiro, cai para onclick (header legado)
+  const item=document.querySelector(`.nav-item[data-nav="${id}"]`)
+           || document.querySelector(`.nav-item[onclick*="'${id}'"]`)
+           || document.querySelector(`.nav-item[onclick*="${id}"]`) || null;
   nav(id,item);
 }
 
@@ -20768,6 +20861,77 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(headerTop) ro.observe(headerTop);
     if(headerNav) ro.observe(headerNav);
   }
+})();
+</script>
+
+<script>
+/* ========================================================================
+   Mega Menu + Busca rápida (desktop)
+   ======================================================================== */
+(function(){
+  var btnToggle = document.querySelectorAll('.nav-module .module-toggle.nav-expand');
+  var mega = document.getElementById('mega-menu');
+  var busca = document.getElementById('busca-modulo');
+  var input = busca ? busca.querySelector('input') : null;
+  var itens = mega ? mega.querySelectorAll('.mega-item') : [];
+
+  function fecharMega(){
+    if(mega) mega.classList.remove('open');
+    document.querySelectorAll('.nav-module.open').forEach(function(mod){
+      mod.classList.remove('open');
+      mod.querySelector('.module-toggle')?.setAttribute('aria-expanded','false');
+    });
+  }
+
+  // Toggle ao clicar em módulo com seta (nav-expand)
+  btnToggle.forEach(function(btn){
+    btn.addEventListener('click',function(e){
+      e.stopPropagation();
+      var aberto = mega.classList.contains('open');
+      fecharMega();
+      if(!aberto){
+        mega.classList.add('open');
+        if(input) input.focus();
+        btn.setAttribute('aria-expanded','true');
+      }
+    });
+  });
+
+  // Fecha ao clicar fora
+  document.addEventListener('click',function(e){
+    if(!mega.contains(e.target) && !btnToggle.forEach){}
+    if(mega && !mega.contains(e.target)){
+      var clicouBtn = false;
+      btnToggle.forEach(function(b){ if(b.contains(e.target)) clicouBtn = true; });
+      if(!clicouBtn) fecharMega();
+    }
+  });
+
+  // Busca rápida
+  if(input && itens.length){
+    input.addEventListener('input',function(){
+      var q = input.value.toLowerCase().trim();
+      itens.forEach(function(it){
+        var txt = (it.textContent||'').toLowerCase();
+        var match = q === '' || txt.indexOf(q) > -1;
+        it.style.display = match ? 'flex' : 'none';
+      });
+    });
+    // Limpa busca ao fechar
+    document.addEventListener('click',function(){
+      if(!mega.classList.contains('open') && input && input.value !== ''){
+        input.value = '';
+        itens.forEach(function(it){ it.style.display = 'flex'; });
+      }
+    });
+  }
+
+  // Clique em item do mega menu fecha e navega
+  itens.forEach(function(it){
+    it.addEventListener('click',function(){
+      fecharMega();
+    });
+  });
 })();
 </script>
 </body>
