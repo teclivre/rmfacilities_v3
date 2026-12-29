@@ -66,6 +66,7 @@
           <img src="https://rmfacilities.com.br/wp-content/uploads/2023/08/logo-rm-facilities-1.png" alt="RM Facilities" onerror="this.style.display='none'">
           <span class="brand-label" style="display:none">RM Facilities</span>
         </div>
+        <span id="header-data-logo" class="header-date-logo"></span>
       </div>
       <div class="header-top-center">
         <!-- Seletor de empresa / unidade -->
@@ -224,10 +225,7 @@
           <div class="pg-head-title" id="dash-saudacao">Olá!</div>
           <div class="pg-head-sub" id="dash-data"></div>
         </div>
-        <div class="pg-head-actions">
-          <button type="button" class="btn b-az b-lg" onclick="abrirModalPontoDia('bateram')" aria-label="Registrar ponto do dia">
-            Bater ponto
-          </button>
+        <div class="pg-head-actions" style="display:none">
         </div>
       </div>
       <div class="rm-dash-grid">
@@ -5650,6 +5648,10 @@ function tick(){
   const rel=document.getElementById('relogio');
   if(rel){
     rel.innerHTML=n.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'})+' · '+n.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  }
+  const hdl=document.getElementById('header-data-logo');
+  if(hdl){
+    hdl.textContent=n.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
   }
 }
 
