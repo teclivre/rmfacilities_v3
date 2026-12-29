@@ -59,11 +59,28 @@
 
   <!-- SIDEBAR / HEADER -->
   <nav class="sidebar rm-app-header" aria-label="Navegação principal">
-    <!-- LINHA 1 — Barra superior: logo à esquerda, controles de usuário à direita -->
+    <!-- LINHA 1 — Barra superior: marca, seletor empresa/unidade, busca rápida, tema, notificações, perfil -->
     <div class="header-top">
       <div class="header-top-left">
         <div class="sidebar-brand">
           <img src="https://rmfacilities.com.br/wp-content/uploads/2023/08/logo-rm-facilities-1.png" alt="RM Facilities" onerror="this.style.display='none'">
+          <span class="brand-label" style="display:none">RM Facilities</span>
+        </div>
+      </div>
+      <div class="header-top-center">
+        <!-- Seletor de empresa / unidade -->
+        <div class="rm-company-select" id="empresa-select" role="combobox" aria-expanded="false"
+             aria-label="Empresa / unidade" onclick="toggleEmpresaSelect()">
+          <div class="rm-company-badge" id="empresa-badge">RM</div>
+          <span id="empresa-nome">Carregando…</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </div>
+        <div id="empresa-dropdown" class="empresa-dropdown" style="display:none" role="listbox" aria-label="Empresas disponíveis"></div>
+        <!-- Busca rápida de módulo / funcionário / documento -->
+        <div class="busca-modulo" style="flex:1 1 auto;max-width:420px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="search" id="busca-modulo" placeholder="Buscar módulo, funcionário ou documento…" aria-label="Buscar módulo"
+                 autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter'){var v=this.value.toLowerCase().trim();if(v){var m=_modulos&&_modulos.find(function(x){return x.nome.toLowerCase().indexOf(v)>-1||x.id.indexOf(v)>-1});if(m)nav(m.id,null);}}">
         </div>
       </div>
       <div class="header-top-right">
@@ -90,12 +107,6 @@
         </div>
         <a href="/logout" class="btn-top">Sair</a>
       </div>
-    </div>
-
-    <!-- Busca rápida de módulo (desktop) -->
-    <div class="busca-modulo">
-      <input type="search" id="busca-modulo" placeholder="Buscar módulo..." aria-label="Buscar módulo"
-             autocomplete="off" spellcheck="false">
     </div>
 
     <!-- Mega Menu desktop (colunas agrupadas) -->
@@ -208,9 +219,16 @@
 
     <!-- ══ DASHBOARD ══ -->
     <div id="pg-dashboard" class="pg on">
-      <div style="margin-bottom:20px">
-        <div style="font-size:22px;font-weight:700;color:var(--azul)" id="dash-saudacao">Olá!</div>
-        <div style="font-size:13px;color:var(--text-muted)" id="dash-data"></div>
+      <div class="pg-head">
+        <div class="pg-head-left">
+          <div class="pg-head-title" id="dash-saudacao">Olá!</div>
+          <div class="pg-head-sub" id="dash-data"></div>
+        </div>
+        <div class="pg-head-actions">
+          <button type="button" class="btn b-az b-lg" onclick="abrirModalPontoDia('bateram')" aria-label="Registrar ponto do dia">
+            Bater ponto
+          </button>
+        </div>
       </div>
       <div class="rm-dash-grid">
         <div class="rm-dash-card rm-dash-card--ok" role="button" tabindex="0" onclick="nav('rh',document.querySelector('.nav-item[data-nav=\'rh\']'))" aria-label="Abrir RH - funcionários ativos" onkeypress="if(event.key==='Enter'||event.key===' ')nav('rh',document.querySelector('.nav-item[data-nav=\'rh\']'))">
@@ -441,8 +459,17 @@
       </div>
     </div>
     <div id="pg-despesas" class="pg">
+      <div class="pg-head">
+        <div class="pg-head-left">
+          <div class="pg-head-title">Despesas</div>
+          <div class="pg-head-sub">Cadastro de despesas operacionais</div>
+        </div>
+        <div class="pg-head-actions">
+          <button type="button" class="btn b-az b-sm" onclick="document.getElementById('form-despesa').reportValidity();if(document.getElementById('form-despesa').checkValidity())cadastrarDespesa(new Event('submit'))">+ Nova despesa</button>
+        </div>
+      </div>
       <div class="card">
-        <div class="card-header"><span class="card-title">Despesas</span></div>
+        <div class="card-header"><div style="display:flex;align-items:center;gap:8px"><span class="card-title">Despesas</span></div></div>
         <form id="form-despesa" onsubmit="cadastrarDespesa(event)" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:18px">
           <div><label>Descrição</label><input name="descricao" required style="width:180px"></div>
           <div><label>Valor</label><input name="valor" type="number" step="0.01" required style="width:90px"></div>
@@ -879,13 +906,34 @@
     });
     </script>
     <div id="pg-fluxo-caixa" class="pg">
-      <div class="card"><div class="card-header"><span class="card-title">Fluxo de Caixa</span></div><div style="padding:20px 0">Entradas, saídas e saldo.</div></div>
+      <div class="pg-head">
+        <div class="pg-head-left">
+          <div class="pg-head-title">Fluxo de Caixa</div>
+          <div class="pg-head-sub">Entradas, saídas e saldo.</div>
+        </div>
+        <div class="pg-head-actions"></div>
+      </div>
+      <div class="card"><div style="padding:20px 0">Entradas, saídas e saldo.</div></div>
     </div>
     <div id="pg-contas" class="pg">
-      <div class="card"><div class="card-header"><span class="card-title">Contas a Pagar/Receber</span></div><div style="padding:20px 0">Controle de contas e vencimentos.</div></div>
+      <div class="pg-head">
+        <div class="pg-head-left">
+          <div class="pg-head-title">Contas a Pagar/Receber</div>
+          <div class="pg-head-sub">Controle de contas e vencimentos.</div>
+        </div>
+        <div class="pg-head-actions"></div>
+      </div>
+      <div class="card"><div style="padding:20px 0">Controle de contas e vencimentos.</div></div>
     </div>
     <div id="pg-relatorios" class="pg">
-      <div class="card"><div class="card-header"><span class="card-title">Relatórios</span></div><div style="padding:20px 0">Relatórios financeiros customizáveis.</div></div>
+      <div class="pg-head">
+        <div class="pg-head-left">
+          <div class="pg-head-title">Relatórios</div>
+          <div class="pg-head-sub">Relatórios financeiros customizáveis.</div>
+        </div>
+        <div class="pg-head-actions"></div>
+      </div>
+      <div class="card"><div style="padding:20px 0">Relatórios financeiros customizáveis.</div></div>
     </div>
 
     <!-- ══ CONCILIAÇÃO OFX ══ -->
@@ -2708,6 +2756,13 @@
 
     <!-- ══ OPERACIONAL ══ -->
     <div id="pg-operacional" class="pg">
+      <div class="pg-head">
+        <div class="pg-head-left">
+          <div class="pg-head-title">Documentação operacional</div>
+          <div class="pg-head-sub">Procedimentos, políticas e normas da operação.</div>
+        </div>
+        <div class="pg-head-actions"></div>
+      </div>
       <div id="st-op" class="st"></div>
       <div class="card">
         <div class="card-header"><span class="card-title">Documentação operacional</span></div>
@@ -2778,6 +2833,13 @@
 
     <!-- ══ COMPRAS ══ -->
     <div id="pg-compras" class="pg">
+      <div class="pg-head">
+        <div class="pg-head-left">
+          <div class="pg-head-title">Ordem de Compra</div>
+          <div class="pg-head-sub">Cotações, pedidos e compras de materiais.</div>
+        </div>
+        <div class="pg-head-actions"></div>
+      </div>
       <div id="st-compras" class="st"></div>
       <div class="card">
         <div class="card-header"><span class="card-title">Ordem de Compra</span></div>
@@ -20933,6 +20995,104 @@ document.addEventListener('DOMContentLoaded',()=>{
     });
   });
 })();
+
+/* ========================================================================
+   Seletor de empresa/unidade + busca rápida de módulo (header)
+   ======================================================================== */
+var _empresas = [];
+var _empresaAtual = null;
+async function carregarEmpresas(){
+  try{
+    var r = await fetch('/api/empresas');
+    if(!r.ok) return;
+    _empresas = await r.json();
+  }catch(_){ _empresas = []; }
+  var sel = document.getElementById('empresa-select');
+  var dd = document.getElementById('empresa-dropdown');
+  var nomeEl = document.getElementById('empresa-nome');
+  var badgeEl = document.getElementById('empresa-badge');
+  if(!sel || !dd) return;
+  var atual = null;
+  if(_empresas.length){
+    atual = _empresas[0];
+    _empresaAtual = atual;
+  }
+  if(atual){
+    nomeEl.textContent = (atual.nome||'Empresa');
+    badgeEl.textContent = (atual.nome||'E').substring(0,2).toUpperCase();
+  }
+  dd.innerHTML = '';
+  _empresas.forEach(function(e){
+    var item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'empresa-item';
+    item.style.width='100%';
+    item.style.textAlign='left';
+    item.style.padding='8px 12px';
+    item.style.border='none';
+    item.style.background='transparent';
+    item.style.color = '#F1F5F9';
+    item.style.font = '500 13px Inter,sans-serif';
+    item.style.cursor='pointer';
+    item.onclick = function(ev){ ev.stopPropagation(); selecionarEmpresa(e.id, e.nome); };
+    item.innerHTML = '<div style="font-weight:700">'+(e.nome||'Empresa')+'</div><div style="font-size:11px;opacity:0.6">CNPJ: '+(e.cnpj||'—')+'</div>';
+    dd.appendChild(item);
+  });
+}
+function toggleEmpresaSelect(){
+  var dd = document.getElementById('empresa-dropdown');
+  var sel = document.getElementById('empresa-select');
+  if(!dd) return;
+  var aberto = dd.style.display === 'block';
+  dd.style.display = aberto ? 'none' : 'block';
+  if(sel) sel.setAttribute('aria-expanded', aberto?'false':'true');
+}
+function selecionarEmpresa(id, nome){
+  _empresaAtual = {id:id, nome:nome};
+  var nomeEl = document.getElementById('empresa-nome');
+  var badgeEl = document.getElementById('empresa-badge');
+  if(nomeEl) nomeEl.textContent = nome;
+  if(badgeEl) badgeEl.textContent = (nome||'E').substring(0,2).toUpperCase();
+  toggleEmpresaSelect();
+}
+
+/* Busca rápida de módulo (header): digite e navega ao melhor match */
+var _modulos = [
+  {id:'dashboard',nome:'Dashboard'}, {id:'clientes',nome:'Clientes'},
+  {id:'rh',nome:'RH'}, {id:'controle-ponto',nome:'Controle de Ponto'},
+  {id:'rh-digital',nome:'Comunicação'}, {id:'assinaturas',nome:'Assinaturas'},
+  {id:'documentos',nome:'Documentos'}, {id:'operacional',nome:'Operacional'},
+  {id:'compras',nome:'Compras'}, {id:'beneficios',nome:'Benefícios'},
+  {id:'pagamento-salario',nome:'Salários'}, {id:'sst',nome:'SST'},
+  {id:'empresas',nome:'Empresas'}, {id:'usuarios',nome:'Usuários'},
+  {id:'config',nome:'Configurações'}, {id:'financeiro',nome:'Financeiro'},
+  {id:'cobrancas',nome:'Cobranças'}
+];
+function buscaRapidaModulo(q){
+  q = (q||'').toLowerCase().trim();
+  if(!q) return;
+  var alvo = null;
+  _modulos.some(function(m){ if(m.nome.toLowerCase().indexOf(q)===0){ alvo=m; return true; } });
+  if(!alvo) _modulos.some(function(m){ if(m.nome.toLowerCase().indexOf(q)>-1){ alvo=m; return true; } });
+  if(!alvo) _modulos.some(function(m){ if(m.id.indexOf(q)>-1){ alvo=m; return true; } });
+  if(alvo) nav(alvo.id, null);
+}
+
+/* Fecha dropdown da empresa ao clicar fora */
+document.addEventListener('click',function(e){
+  var sel = document.getElementById('empresa-select');
+  var dd = document.getElementById('empresa-dropdown');
+  if(dd && sel && !sel.contains(e.target) && !dd.contains(e.target)){
+    dd.style.display = 'none';
+    if(sel) sel.setAttribute('aria-expanded','false');
+  }
+});
+
+if(document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded', carregarEmpresas);
+} else {
+  carregarEmpresas();
+}
 </script>
 </body>
 </html>

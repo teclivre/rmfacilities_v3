@@ -45,6 +45,16 @@
     max-height: 100dvh !important;
   }
 
+  /* No mobile, busca e seletor de empresa ficam ocultos (mobile-nav já é a
+     navegação principal) para evitar corte/clipping no header fixo. */
+  .header-top{padding:8px 14px!important}
+  .header-top-center{display:none!important}
+  .header-top-right{gap:8px!important}
+  .btn-top{padding:6px 10px!important;font-size:11px!important}
+  .topbar-user{font-size:11px!important}
+  .topbar-user .usuario-linha{font-size:12px!important}
+  a.btn-top[href="/logout"]{padding:5px 10px!important;font-size:11px!important}
+
   /* Conteúdo respeita header + bottom nav, sem esconder atrás do teclado */
   .rm-shell {
     padding-top: var(--rm-m-hh) !important;

@@ -24,9 +24,25 @@
   --rm-toast-success: var(--verde, #168357);
   --rm-toast-info: var(--azul, #205d8a);
   --rm-toast-error: var(--verm, #bf2e2e);
-  --rm-toast-top: 60px;                              /* abaixo do header fixo (52px) */
+  --rm-toast-top: 60px;                              /* abaixo do header fixo (56px) */
   --rm-toast-duration: 5000;
 }
+
+/* Tema escuro — toasts/popups com superfícies uniformes e texto suave */
+html[data-theme='dark'] {
+  --rm-toast-bg: #0F172A;
+  --rm-toast-text: #CBD5E1;
+  --rm-toast-close: #94A3B8;
+  --rm-toast-success: #34D399;
+  --rm-toast-info: #60A5FA;
+  --rm-toast-error: #F87171;
+  --rm-toast-warn: #FBBF24;
+  --rm-toast-shadow: var(--shadow-md);
+}
+html[data-theme='dark'] .rm-toast--success .rm-toast-icon { background: rgba(52,211,153,0.14); box-shadow: 0 4px 10px rgba(52,211,153,0.16); }
+html[data-theme='dark'] .rm-toast--info .rm-toast-icon { background: rgba(96,165,250,0.14); box-shadow: 0 4px 10px rgba(96,165,250,0.16); }
+html[data-theme='dark'] .rm-toast--error .rm-toast-icon { background: rgba(248,113,113,0.14); box-shadow: 0 4px 10px rgba(248,113,113,0.16); }
+html[data-theme='dark'] .rm-toast-close:hover { color: #F1F5F9; background: rgba(255,255,255,0.08); }
 
 /* Container fixo: canto superior direito, abaixo do header, sem backdrop */
 .rm-toast-container {
