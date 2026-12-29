@@ -14944,7 +14944,7 @@ def pagina_codigo_conduta():
 @lr
 def index():
     return render_template(
-        "app.html",
+        "app_3.html",
         nome=session["nome"],
         perfil=session["perfil"],
         areas=json.dumps(session.get("areas", []), ensure_ascii=False),
