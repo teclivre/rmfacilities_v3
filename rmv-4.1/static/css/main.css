@@ -77,7 +77,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;ba
 .nav-item.sub{opacity:.94}
 .nav-label{white-space:nowrap}
 .nav-sep{border:none;border-top:1px solid rgba(255,255,255,.08);margin:6px 0}
-.content{flex:1;padding:20px 22px;overflow:auto;min-width:0;overflow-anchor:none}
+.content{flex:1;padding:130px 22px 22px 22px;overflow:auto;min-width:0;overflow-anchor:none}
 
 @media(max-width:1400px){
 	.module-toggle{padding:0 8px;font-size:9.5px;letter-spacing:.25px}

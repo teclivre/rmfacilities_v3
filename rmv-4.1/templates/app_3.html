@@ -5294,7 +5294,11 @@ function toggleSidebarModule(moduleId,forceOpen){
   if(!mod) return;
   const toggle=mod.querySelector('.module-toggle');
   const isMobile=window.matchMedia('(max-width: 768px)').matches;
-  if(document.body.classList.contains('sidebar-collapsed')&&!isMobile) return;
+  // Se estiver colapsado (desktop), expande o sidebar antes de abrir o submenu
+  if(document.body.classList.contains('sidebar-collapsed')&&!isMobile){
+    document.body.classList.remove('sidebar-collapsed');
+    try{ localStorage.setItem(SIDEBAR_COLLAPSE_KEY,'0'); }catch(_){ }
+  }
   const open=typeof forceOpen==='boolean'?forceOpen:!mod.classList.contains('open');
   document.querySelectorAll('.nav-module.open').forEach(item=>{
     item.classList.remove('open');
