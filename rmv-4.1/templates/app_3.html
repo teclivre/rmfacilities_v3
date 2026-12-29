@@ -1606,7 +1606,20 @@
         border-color:rgba(59,130,246,0.4)!important;
       }
       /* FORÇA a visibilidade do modal de cliente acima de toasts (z-index 9999) e dropdowns (1100/1200) */
-      #mod-cli.on{display:flex!important;z-index:99999!important;position:fixed!important;inset:0!important}
+      #mod-cli.on{
+        display:flex!important;
+        z-index:999999!important;
+        position:fixed!important;
+        inset:0!important;
+        visibility:visible!important;
+        opacity:1!important;
+        pointer-events:auto!important;
+        align-items:center!important;
+        justify-content:center!important;
+        background:rgba(0,0,0,0.65)!important;
+        overflow-y:auto!important;
+      }
+      #mod-cli.on .md{background:#0F172A!important;color:#F1F5F9!important}
     </style>
     <div id="pg-rh" class="pg">
       <div id="st-rh" class="st"></div>
@@ -8026,6 +8039,7 @@ async function openModal(modo,id){
   }
   setModalClean('cli');
   document.getElementById('mod-cli').classList.add('on');
+  console.log('[clientes] openModal: modo=',modo,' id=',id,' classList=',document.getElementById('mod-cli').className,' display=',getComputedStyle(document.getElementById('mod-cli')).display);
   setTimeout(()=>document.getElementById('mn').focus(),120);
 }
 
@@ -8040,12 +8054,10 @@ window.excluirCli = excluirCli;
   var btnNovo=document.getElementById('btn-novo-cliente');
   var modal=document.getElementById('mod-cli');
   function forceAbrir(){
-    if(!modal)return;
+    if(!modal){console.log('[clientes] forceAbrir: modal #mod-cli nao encontrado no DOM');return;}
     modal.classList.add('on');
-    modal.style.display='flex';
-    modal.style.zIndex='99999';
-    modal.style.position='fixed';
-    modal.style.inset='0';
+    modal.style.cssText += ';display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;position:fixed!important;inset:0!important;z-index:999999!important;align-items:center!important;justify-content:center!important;background:rgba(0,0,0,0.65)!important;overflow-y:auto!important';
+    console.log('[clientes] forceAbrir: display=',getComputedStyle(modal).display,' zIndex=',getComputedStyle(modal).zIndex,' on=',modal.classList.contains('on'));
   }
   function forceFechar(){
     if(!modal)return;
@@ -8101,7 +8113,7 @@ async function closeModal(t,force=false){
   document.getElementById('mod-'+t).classList.remove('on');
   if(t==='cli'){
     const el=document.getElementById('mod-cli');
-    if(el){ el.style.display=''; el.style.zIndex=''; el.style.position=''; el.style.inset=''; }
+    if(el){ el.style.cssText=''; }
   }
   if(MODAL_FORM_IDS.includes(t)) setModalClean(t);
 }
