@@ -6007,23 +6007,32 @@ function renderGraficosDashboard(d){
   const falta = parseInt(d.ponto_falta_folga||0,10);
   _destroyGrafico(_grafPontoDia);
   const cp = document.getElementById('graf-ponto-dia');
+  const _abrirPorSlice = (idx) => { try{ window.abrirModalPontoDia(idx === 0 ? 'bateram' : 'falta'); }catch(e){ console.error('[graf-ponto-dia] erro ao abrir modal', e); } };
   if(cp && (bateram+falta)>0){
     const pontoDataSet = {data:[bateram,falta],backgroundColor:[ok,bad],borderColor:[surface,surface],borderWidth:4,hoverOffset:24};
     const pontoOptions = {responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{position:'bottom',labels:{padding:24,font:{weight:700},color:muted},onClick:(event, legendItem, legend) => {
-      const idx = legendItem.index;
-      window.abrirModalPontoDia(idx === 0 ? 'bateram' : 'falta');
+      try{ const idx = legendItem.index; window.abrirModalPontoDia(idx === 0 ? 'bateram' : 'falta'); }catch(e){ console.error('[graf-ponto-dia] erro na legenda', e); }
     }},tooltip:{backgroundColor:'rgba(0,0,0,0.75)',titleColor:'#fff',bodyColor:'#fff',displayColors:false,padding:6,cornerRadius:6,callbacks:{label:ctx=>ctx.label+': '+ctx.parsed+' funcionário(s)'}}},onClick:(evt, elements, chart) => {
-      if (elements && elements.length) {
-        const idx = elements[0].index;
-        window.abrirModalPontoDia(idx === 0 ? 'bateram' : 'falta');
-      }
+      try{ if (elements && elements.length) { const idx = elements[0].index; window.abrirModalPontoDia(idx === 0 ? 'bateram' : 'falta'); } }catch(e){ console.error('[graf-ponto-dia] erro na fatia', e); }
     },interaction:{mode:'nearest',intersect:true},hover:{mode:'nearest',intersect:true}};
     _grafPontoDia = new Chart(cp.getContext('2d'),{type:'doughnut',data:{labels:['Bateram ponto','Sem registro'],datasets:[pontoDataSet]},options:pontoOptions});
     cp.style.cursor = 'pointer';
     cp.title = 'Clique para ver funcionários';
+    // Fallback direto no canvas (caso o onClick do Chart.js não dispare)
+    cp.onclick = (ev) => {
+      const rect = cp.getBoundingClientRect();
+      const x = ev.clientX - rect.left;
+      const y = ev.clientY - rect.top;
+      const meta = _grafPontoDia ? _grafPontoDia.getDatasetMeta(0) : null;
+      if(meta){
+        const el = meta.data.find(e => e.hasProperty ? e.hasProperty('x') && Math.hypot(e.x-x, e.y-y) < e.outerRadius+e.innerRadius : false);
+        if(el) _abrirPorSlice(el.index);
+      }
+    };
   }else if(cp){
     cp.getContext('2d').clearRect(0,0,cp.width,cp.height);
     cp.style.cursor = 'default';
+    cp.onclick = null;
   }
 }
 
@@ -6890,33 +6899,37 @@ let _pontoDiaData = null;
 let _pontoDiaFiltro = 'bateram';
 
 window.abrirModalPontoDia = async function abrirModalPontoDia(filtro) {
-  _pontoDiaFiltro = filtro || 'bateram';
-  const modal = document.getElementById('modal-ponto-dia');
-  const body = document.getElementById('modal-ponto-body');
-  const busca = document.getElementById('modal-ponto-busca');
-  if (!modal) {
-    console.error('[abrirModalPontoDia] modal-ponto-dia não encontrado no DOM');
-    return;
-  }
-  if (busca) busca.value = '';
-  modal.style.display = 'flex';
-  body.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-muted)">Carregando...</div>';
+  try{
+    _pontoDiaFiltro = filtro || 'bateram';
+    const modal = document.getElementById('modal-ponto-dia');
+    const body = document.getElementById('modal-ponto-body');
+    const busca = document.getElementById('modal-ponto-busca');
+    if (!modal) {
+      console.error('[abrirModalPontoDia] modal-ponto-dia não encontrado no DOM');
+      return;
+    }
+    if (busca) busca.value = '';
+    modal.style.display = 'flex';
+    body.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-muted)">Carregando...</div>';
 
-  if (!_pontoDiaData) {
-    try {
-      const d = await api('/api/dashboard/ponto-dia?tipo=' + encodeURIComponent(_pontoDiaFiltro));
-      if (!d || d.erro) {
+    if (!_pontoDiaData) {
+      try {
+        const d = await api('/api/dashboard/ponto-dia?tipo=' + encodeURIComponent(_pontoDiaFiltro));
+        if (!d || d.erro) {
+          body.innerHTML = '<div style="padding:24px;text-align:center;color:var(--verm)">Erro ao carregar dados.</div>';
+          return;
+        }
+        _pontoDiaData = d;
+      } catch (err) {
+        console.error('[abrirModalPontoDia] falha na API /api/dashboard/ponto-dia', err);
         body.innerHTML = '<div style="padding:24px;text-align:center;color:var(--verm)">Erro ao carregar dados.</div>';
         return;
       }
-      _pontoDiaData = d;
-    } catch (err) {
-      console.error('[abrirModalPontoDia] falha na API /api/dashboard/ponto-dia', err);
-      body.innerHTML = '<div style="padding:24px;text-align:center;color:var(--verm)">Erro ao carregar dados.</div>';
-      return;
     }
+    _pontoDiaRenderizar();
+  }catch(e){
+    console.error('[abrirModalPontoDia] erro inesperado', e);
   }
-  _pontoDiaRenderizar();
 };
 
 function _pontoDiaFiltrar() {
@@ -6940,7 +6953,7 @@ function _pontoDiaRenderizar() {
     : lista;
 
   const isBateram = _pontoDiaFiltro === 'bateram';
-  tituloEl.textContent = isBateram ? '✅ Bateram ponto hoje' : '❌ Falta / sem registro hoje';
+  tituloEl.textContent = isBateram ? 'Funcionários que bateram ponto hoje' : 'Funcionários sem registro hoje';
   subtituloEl.textContent = `${filtrada.length} funcionário(s) · ${_pontoDiaData.data}`;
 
   if (!filtrada.length) {
@@ -6948,39 +6961,26 @@ function _pontoDiaRenderizar() {
     return;
   }
 
-  // Mapa de ícones por tipo de marcação
-  const _tipoIcon = {entrada:'🟢',saida:'🔴',saida_intervalo:'🟡',retorno_intervalo:'🔵',extra:'🟠'};
-  const _tipoLabel = {entrada:'Entrada',saida:'Saída',saida_intervalo:'Saída intervalo',retorno_intervalo:'Retorno intervalo',extra:'Extra'};
-
-  body.innerHTML = filtrada.map(f => {
-    const marcacoes = isBateram ? (f.marcacoes || []) : [];
-    const marcStr = marcacoes.length
-      ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${
-          marcacoes.map(m => {
-            const icon = _tipoIcon[m.tipo] || '⏱';
-            const label = _tipoLabel[m.tipo] || m.tipo;
-            return `<div style="display:flex;align-items:center;gap:4px;background:var(--cinza-cl);border:1px solid var(--borda);border-radius:8px;padding:4px 8px${m.lat && m.lon ? ';cursor:pointer' : ''}" ${m.lat && m.lon ? `onclick="window.open('https://www.google.com/maps?q=${m.lat},${m.lon}','_blank')" title="Ver no mapa"` : ''}>
-              <span style="font-size:12px">${icon}</span>
-              <div><div style="font-size:10px;opacity:.55;color:var(--preto);line-height:1.1">${label}</div><div style="font-size:12px;font-weight:600;color:var(--preto);line-height:1.2">${m.hora}${m.lat && m.lon ? ' 📍' : ''}</div></div>
-            </div>`;
-          }).join('')
-        }</div>`
-      : '';
-    const initials = (f.nome||'?').split(' ').slice(0,2).map(p=>p[0]).join('').toUpperCase();
-    const avatarBg = isBateram ? 'var(--verde-cl)' : 'var(--verm-cl)';
-    const avatarColor = isBateram ? 'var(--verde)' : 'var(--verm)';
-    return `<div style="display:flex;align-items:flex-start;gap:12px;padding:12px 4px;border-bottom:1px solid var(--borda)">
-      <div style="width:40px;height:40px;border-radius:50%;background:${avatarBg};color:${avatarColor};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0">${initials}</div>
+  const rows = filtrada.map(f => {
+    const ultima = (f.marcacoes && f.marcacoes.length) ? f.marcacoes[f.marcacoes.length - 1] : null;
+    const hora = ultima ? ultima.hora : 'Sem registro';
+    const status = ultima ? `Última: ${esc(ultima.tipo || '')} ${hora}` : 'Sem registro';
+    return `<div style="display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--borda)">
+      <div style="width:40px;height:40px;border-radius:50%;background:${isBateram ? 'var(--verde-cl)' : 'var(--verm-cl)'};color:${isBateram ? 'var(--verde)' : 'var(--verm)'};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0">${((f.nome||'?').split(' ').slice(0,2).map(p=>p[0]).join('')).toUpperCase()}</div>
       <div style="flex:1;min-width:0">
-        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px">
-          <div style="font-weight:600;font-size:13px;color:var(--preto)">${esc(f.nome)}</div>
-          <div style="font-size:11px;opacity:.55;flex-shrink:0">RE ${f.re || '—'}</div>
-        </div>
-        <div style="font-size:11px;opacity:.55;color:var(--preto);margin-top:1px">${esc(f.posto||'—')}${f.empresa ? ' &middot; ' + esc(f.empresa) : ''}</div>
-        ${marcStr}
+        <div style="font-weight:600;font-size:13px;color:var(--preto)">${esc(f.nome)}</div>
+        <div style="font-size:11px;opacity:.65;color:var(--preto);margin-top:1px">${esc(f.posto||'—')}${f.empresa ? ' &middot; ' + esc(f.empresa) : ''}</div>
       </div>
+      <div style="font-size:12px;font-weight:700;color:var(--preto);font-variant-numeric: tabular-nums;white-space:nowrap">${hora}</div>
+      <div style="font-size:11px;opacity:.65;color:var(--text-muted);white-space:nowrap">${status}</div>
     </div>`;
   }).join('');
+
+  body.innerHTML = `
+    <div style="overflow:auto">
+      ${rows}
+    </div>
+  `;
 }
 
 // Fechar modal Ponto do Dia por ESC e clique fora
