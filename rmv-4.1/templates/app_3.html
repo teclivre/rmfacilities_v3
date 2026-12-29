@@ -1366,7 +1366,7 @@
               <option>Ativo</option><option>Inativo</option><option>Suspenso</option>
             </select>
             <input id="fb" placeholder="Buscar..." oninput="renderCli()" style="height:36px;padding:0 12px;font-size:13px;font-weight:500;border-radius:8px;background:#0F172A;border:1.5px solid rgba(148,163,184,0.22);color:#F1F5F9;width:170px">
-            <button class="btn b-az b-sm" onclick="openModal('novo')" style="height:36px;border-radius:8px;font-size:13px;font-weight:500;background:#3B82F6;border:none;color:#FFFFFF">+ Novo cliente</button>
+            <button id="btn-novo-cliente" class="btn b-az b-sm" type="button" style="height:36px;border-radius:8px;font-size:13px;font-weight:500;background:#3B82F6;border:none;color:#FFFFFF">+ Novo cliente</button>
             <a class="btn b-gh b-sm btn-sec-dark" href="/api/clientes/modelo" style="height:36px;border-radius:8px;font-size:13px;font-weight:500">Modelo planilha</a>
             <label class="btn b-ghl b-sm btn-sec-dark" for="cli-import-file" style="cursor:pointer;height:36px;border-radius:8px;font-size:13px;font-weight:500">Importar planilha</label>
             <input type="file" id="cli-import-file" accept=".csv,.xlsx" style="display:none" onchange="importarClientesPlanilha(event)">
@@ -1605,6 +1605,8 @@
         background:#1E2A47!important;
         border-color:rgba(59,130,246,0.4)!important;
       }
+      /* FORÇA a visibilidade do modal de cliente acima de toasts (z-index 9999) e dropdowns (1100/1200) */
+      #mod-cli.on{display:flex!important;z-index:99999!important;position:fixed!important;inset:0!important}
     </style>
     <div id="pg-rh" class="pg">
       <div id="st-rh" class="st"></div>
@@ -7789,7 +7791,7 @@ async function renderCli(){
       <td style="font-size:11px">${[c.responsavel,fmtTelefone(c.telefone),c.email].filter(Boolean).join(' · ')||'—'}</td>
       <td><span class="pill ${pc}">${c.status}</span></td>
       <td><div class="cli-actions" style="display:inline-flex;gap:6px;white-space:nowrap">
-        <button class="btn cli-btn-editar" onclick="event.stopPropagation();openModal('editar',${c.id})">Editar</button>
+        <button class="btn cli-btn-editar js-editar-cli" type="button" data-id="${c.id}">Editar</button>
         <button class="btn cli-btn-excluir" onclick="event.stopPropagation();excluirCli(${c.id},'${c.nome.replace(/'/g,"\\'")}')">Excluir</button>
       </div></td>
     </tr>`;
@@ -7998,7 +8000,7 @@ async function openModal(modo,id){
   document.getElementById('mst').value='Ativo';
   document.getElementById('memp').value='';
   if(modo==='editar'&&id){
-    const c=todos.find(x=>x.id===id); if(!c)return;
+    const c=todos.find(x=>x.id==id); if(!c)return;
     document.getElementById('mod-cli-tit').textContent='Editar cliente';
     document.getElementById('mid').value=c.id;
     document.getElementById('mn').value=c.nome||'';
@@ -8032,6 +8034,53 @@ window.openModal = openModal;
 window.salvarCliente = salvarCliente;
 window.excluirCli = excluirCli;
 
+// ── CLIENTES: listeners diretos/delegados + logs de diagnóstico ──
+(function setupClientesListeners(){
+  var pg=document.getElementById('pg-clientes');
+  var btnNovo=document.getElementById('btn-novo-cliente');
+  var modal=document.getElementById('mod-cli');
+  function forceAbrir(){
+    if(!modal)return;
+    modal.classList.add('on');
+    modal.style.display='flex';
+    modal.style.zIndex='99999';
+    modal.style.position='fixed';
+    modal.style.inset='0';
+  }
+  function forceFechar(){
+    if(!modal)return;
+    modal.classList.remove('on');
+    modal.style.display='none';
+  }
+  // + Novo cliente (listener direto)
+  if(btnNovo){
+    btnNovo.addEventListener('click',function(ev){
+      ev.preventDefault();ev.stopPropagation();
+      console.log('[clientes] clicou + Novo cliente');
+      try{ openModal('novo'); }catch(err){ console.error('[clientes] erro ao abrir Novo cliente',err); }
+      forceAbrir();
+    });
+  }
+  // Editar (delegacao em #pg-clientes; id lido de data-id, evitando erro de aspas no onclick)
+  var root=pg||document;
+  root.addEventListener('click',function(ev){
+    var btn=ev.target.closest('.js-editar-cli');
+    if(!btn)return;
+    ev.preventDefault();ev.stopPropagation();
+    var id=btn.getAttribute('data-id');
+    console.log('[clientes] clicou Editar id=',id);
+    if(id==null||id==='')return;
+    try{ openModal('editar',Number(id)); }catch(err){
+      console.error('[clientes] erro ao abrir Editar id='+id,err);
+    }
+    forceAbrir();
+  });
+  // ESC fecha o modal de cliente
+  document.addEventListener('keydown',function(ev){
+    if(ev.key==='Escape'&&modal&&modal.classList.contains('on')){ closeModal('cli'); }
+  });
+})();
+
 async function closeModal(t,force=false){
   if(t==='func'){
     if(_rhFuncAutoTimer){
@@ -8050,6 +8099,10 @@ async function closeModal(t,force=false){
   }
   if(t==='cli')_clienteCnpjLookupId++;
   document.getElementById('mod-'+t).classList.remove('on');
+  if(t==='cli'){
+    const el=document.getElementById('mod-cli');
+    if(el){ el.style.display=''; el.style.zIndex=''; el.style.position=''; el.style.inset=''; }
+  }
   if(MODAL_FORM_IDS.includes(t)) setModalClean(t);
 }
 
