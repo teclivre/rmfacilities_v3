@@ -331,8 +331,8 @@
         </div>
       </div>
 
-      <!-- ══ BARRA DE AÇÕES SUPERIOR (segmented control) ══ -->
-      <div class="rm-dash-actions">
+      <!-- ══ BARRA DE AÇÕES SUPERIOR (segmented control) - OCULTA ══ -->
+      <div class="rm-dash-actions" style="display:none !important">
         <button type="button" class="rm-dash-action rm-dash-action--active" onclick="abrirModalPontoDia('bateram')" aria-label="Ponto do dia - colaboradores que bateram ponto">
           <svg class="rm-dash-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6m4 4v6m-4-4h6m-6 0h-6"/></svg>
           <span>Ponto do dia</span>
@@ -357,11 +357,11 @@
           <button type="button" class="rm-popover-item" onclick="fecharAcessoRapidoPopover();nav('sst',document.querySelector('.nav-item[onclick*=\'sst\']'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5Z\"/><path d="M2 17l10 5 10-5\"/><path d="M2 12l10 5 10-5\"/></svg><span>Segurança</span></button>
         </div>
       </div>
-      <!-- ══ EMPRESAS (cards compactos) ══ -->
-      <div id="dash-empresas" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px"></div>
+      <!-- ══ EMPRESAS (cards compactos) - OCULTO ══ -->
+      <div id="dash-empresas" style="display:none !important"></div>
 
-      <!-- ══ RESUMO RÁPIDO (dados que loadDash preenche) ══ -->
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:14px">
+      <!-- ══ RESUMO RÁPIDO (dados que loadDash preenche) - OCULTO ══ -->
+      <div style="display:none !important;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:14px">
         <div style="background:var(--branco);border:1px solid var(--borda);border-radius:8px;padding:10px;text-align:center">
           <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em">Funcionários ativos</div>
           <div style="font-size:18px;font-weight:700;color:var(--azul)" id="dash-resumo-ativos">—</div>
@@ -6009,10 +6009,21 @@ function renderGraficosDashboard(d){
   const cp = document.getElementById('graf-ponto-dia');
   if(cp && (bateram+falta)>0){
     const pontoDataSet = {data:[bateram,falta],backgroundColor:[ok,bad],borderColor:[surface,surface],borderWidth:4,hoverOffset:24};
-    const pontoOptions = {responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{position:'bottom',labels:{padding:24,font:{weight:700},color:muted}},tooltip:{backgroundColor:'rgba(0,0,0,0.75)',titleColor:'#fff',bodyColor:'#fff',displayColors:false,padding:6,cornerRadius:6,callbacks:{label:ctx=>ctx.label+': '+ctx.parsed+' funcionário(s)'}}}};
+    const pontoOptions = {responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{position:'bottom',labels:{padding:24,font:{weight:700},color:muted},onClick:(event, legendItem, legend) => {
+      const idx = legendItem.index;
+      window.abrirModalPontoDia(idx === 0 ? 'bateram' : 'falta');
+    }},tooltip:{backgroundColor:'rgba(0,0,0,0.75)',titleColor:'#fff',bodyColor:'#fff',displayColors:false,padding:6,cornerRadius:6,callbacks:{label:ctx=>ctx.label+': '+ctx.parsed+' funcionário(s)'}}},onClick:(evt, elements, chart) => {
+      if (elements && elements.length) {
+        const idx = elements[0].index;
+        window.abrirModalPontoDia(idx === 0 ? 'bateram' : 'falta');
+      }
+    },interaction:{mode:'nearest',intersect:true},hover:{mode:'nearest',intersect:true}};
     _grafPontoDia = new Chart(cp.getContext('2d'),{type:'doughnut',data:{labels:['Bateram ponto','Sem registro'],datasets:[pontoDataSet]},options:pontoOptions});
+    cp.style.cursor = 'pointer';
+    cp.title = 'Clique para ver funcionários';
   }else if(cp){
     cp.getContext('2d').clearRect(0,0,cp.width,cp.height);
+    cp.style.cursor = 'default';
   }
 }
 
