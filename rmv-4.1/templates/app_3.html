@@ -7994,7 +7994,6 @@ async function openModal(modo,id){
   setModalClean('cli');
   var mEl=document.getElementById('mod-cli');
   mEl.classList.add('on');
-  console.log('[clientes] openModal: modo=',modo,' id=',id,' classList=',mEl.className,' display=',getComputedStyle(mEl).display,' rect=',JSON.stringify(mEl.getBoundingClientRect()));
   setTimeout(()=>document.getElementById('mn').focus(),120);
 }
 
@@ -8003,31 +8002,27 @@ window.openModal = openModal;
 window.salvarCliente = salvarCliente;
 window.excluirCli = excluirCli;
 
-// ── CLIENTES: listeners diretos/delegados + logs de diagnóstico ──
+// ── CLIENTES: listeners diretos/delegados ──
 (function setupClientesListeners(){
   var pg=document.getElementById('pg-clientes');
   var btnNovo=document.getElementById('btn-novo-cliente');
-  var modal=document.getElementById('mod-cli');
+  function modalCli(){ return document.getElementById('mod-cli'); }
   function forceAbrir(){
-    if(!modal){console.log('[clientes] forceAbrir: modal #mod-cli nao encontrado no DOM');return;}
-    var p=modal.parentElement;
-    var pcs=p?getComputedStyle(p):{};
-    console.log('[clientes] forceAbrir: tag='+modal.tagName+' id='+modal.id+' rect='+JSON.stringify(modal.getBoundingClientRect())+' childCount='+modal.childElementCount+' innerHTMLLen='+modal.innerHTML.length+' parentTag='+(p?p.tagName:'null')+' parentDisplay='+pcs.display+' parentOverflow='+pcs.overflow+' parentTransform='+pcs.transform+' parentFilter='+pcs.filter+' parentContain='+pcs.contain);
-    modal.classList.add('on');
-    modal.style.cssText = 'position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;display:flex!important;align-items:center!important;justify-content:center!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;z-index:2147483647!important;background:rgba(2,6,23,0.72)!important;overflow-y:auto!important';
-    var cs=getComputedStyle(modal);
-    console.log('[clientes] forceAbrir: display=',cs.display,' zIndex=',cs.zIndex,' on=',modal.classList.contains('on'),' rectAfter=',JSON.stringify(modal.getBoundingClientRect()));
+    var m=modalCli();
+    if(!m){return;}
+    m.classList.add('on');
+    m.style.cssText = 'position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;display:flex!important;align-items:center!important;justify-content:center!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;z-index:2147483647!important;background:rgba(2,6,23,0.72)!important;overflow-y:auto!important';
   }
   function forceFechar(){
-    if(!modal)return;
-    modal.classList.remove('on');
-    modal.style.display='none';
+    var m=modalCli();
+    if(!m)return;
+    m.classList.remove('on');
+    m.style.display='none';
   }
   // + Novo cliente (listener direto)
   if(btnNovo){
     btnNovo.addEventListener('click',function(ev){
       ev.preventDefault();ev.stopPropagation();
-      console.log('[clientes] clicou + Novo cliente');
       try{ openModal('novo'); }catch(err){ console.error('[clientes] erro ao abrir Novo cliente',err); }
       forceAbrir();
     });
@@ -8039,7 +8034,6 @@ window.excluirCli = excluirCli;
     if(!btn)return;
     ev.preventDefault();ev.stopPropagation();
     var id=btn.getAttribute('data-id');
-    console.log('[clientes] clicou Editar id=',id);
     if(id==null||id==='')return;
     try{ openModal('editar',Number(id)); }catch(err){
       console.error('[clientes] erro ao abrir Editar id='+id,err);
@@ -8048,7 +8042,8 @@ window.excluirCli = excluirCli;
   });
   // ESC fecha o modal de cliente
   document.addEventListener('keydown',function(ev){
-    if(ev.key==='Escape'&&modal&&modal.classList.contains('on')){ closeModal('cli'); }
+    var m=modalCli();
+    if(ev.key==='Escape'&&m&&m.classList.contains('on')){ closeModal('cli'); }
   });
 })();
 
