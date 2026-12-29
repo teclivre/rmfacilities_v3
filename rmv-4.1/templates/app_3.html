@@ -6878,25 +6878,35 @@ async function rhFeriasNotificarFiltro(){
 let _pontoDiaData = null;
 let _pontoDiaFiltro = 'bateram';
 
-async function abrirModalPontoDia(filtro) {
+window.abrirModalPontoDia = async function abrirModalPontoDia(filtro) {
   _pontoDiaFiltro = filtro || 'bateram';
   const modal = document.getElementById('modal-ponto-dia');
   const body = document.getElementById('modal-ponto-body');
   const busca = document.getElementById('modal-ponto-busca');
+  if (!modal) {
+    console.error('[abrirModalPontoDia] modal-ponto-dia não encontrado no DOM');
+    return;
+  }
   if (busca) busca.value = '';
-  modal.style.display = 'block';
+  modal.style.display = 'flex';
   body.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-muted)">Carregando...</div>';
 
   if (!_pontoDiaData) {
-    const d = await api('/api/dashboard/ponto-dia');
-    if (!d || d.erro) {
+    try {
+      const d = await api('/api/dashboard/ponto-dia?tipo=' + encodeURIComponent(_pontoDiaFiltro));
+      if (!d || d.erro) {
+        body.innerHTML = '<div style="padding:24px;text-align:center;color:var(--verm)">Erro ao carregar dados.</div>';
+        return;
+      }
+      _pontoDiaData = d;
+    } catch (err) {
+      console.error('[abrirModalPontoDia] falha na API /api/dashboard/ponto-dia', err);
       body.innerHTML = '<div style="padding:24px;text-align:center;color:var(--verm)">Erro ao carregar dados.</div>';
       return;
     }
-    _pontoDiaData = d;
   }
   _pontoDiaRenderizar();
-}
+};
 
 function _pontoDiaFiltrar() {
   _pontoDiaRenderizar();
@@ -6961,6 +6971,14 @@ function _pontoDiaRenderizar() {
     </div>`;
   }).join('');
 }
+
+// Fechar modal Ponto do Dia por ESC e clique fora
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') {
+    const m = document.getElementById('modal-ponto-dia');
+    if (m && m.style.display !== 'none') fecharModalPontoDia();
+  }
+});
 
 function fecharModalPontoDia(){
   try{ document.getElementById('modal-ponto-dia').style.display='none'; }catch(_){}
@@ -19862,7 +19880,7 @@ if ("serviceWorker" in navigator) {
 </div>
 <!-- ════ FIM MODAIS UTILITÁRIOS ═══════════════════════════════════════ -->
 <!-- Modal Ponto do Dia (centralizado, com backdrop) -->
-<div class="rm-modal-overlay" id="modal-ponto-dia" onclick="if(event.target===this)fecharModalPontoDia()">
+<div class="rm-modal-overlay" id="modal-ponto-dia" style="display:none" onclick="if(event.target===this)fecharModalPontoDia()">
   <div class="rm-modal">
     <div class="rm-modal-header">
       <div>
@@ -19871,8 +19889,8 @@ if ("serviceWorker" in navigator) {
       </div>
       <button type="button" class="rm-modal-close" onclick="fecharModalPontoDia()">&times;</button>
     </div>
-    <div style="padding:4px 12px 8px;border-bottom:1px solid var(--rm-border)">
-      <input type="text" id="modal-ponto-busca" placeholder="Buscar por nome, posto ou empresa..." oninput="_pontoDiaFiltrar()" style="width:100%;margin:10px 0;box-sizing:border-box;background:var(--cinza-cl);color:var(--preto);border:1px solid var(--rm-border);border-radius:var(--r);padding:8px 10px;font-size:13px">
+    <div class="rm-modal-search">
+      <input type="text" id="modal-ponto-busca" placeholder="Buscar por nome, posto ou empresa..." oninput="_pontoDiaFiltrar()">
     </div>
     <div class="rm-modal-body" id="modal-ponto-body">Carregando...</div>
   </div>

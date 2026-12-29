@@ -1049,19 +1049,48 @@ html[data-theme='dark'] .rm-toast.t-wn{background:rgba(30,20,6,.94)}
 /* ── Modal animations ─────────────────────────────────────────── */
 .rm-modal-overlay{
   position:fixed;inset:0;z-index:3000;
-  display:flex;align-items:center;justify-content:center;padding:16px;
+  display:none;align-items:center;justify-content:center;padding:16px;
   background:rgba(0,0,0,.6);backdrop-filter:blur(4px);
   animation:overlayIn .22s ease both;
 }
-.rm-modal-box{
+.rm-modal-overlay[style*="display:flex"], .rm-modal-overlay.style-show{
+  display:flex !important;
+}
+.rm-modal{
   background:var(--branco);color:var(--preto);
   border-radius:var(--r2);
   box-shadow:var(--shadow-md),0 0 0 1px rgba(255,255,255,.06) inset;
   border:1px solid var(--borda);
   animation:modalIn .28s cubic-bezier(.22,.78,.2,1) both;
+  max-width:640px;width:92vw;max-height:85vh;display:flex;flex-direction:column;overflow:hidden;
 }
+html[data-theme='dark'] .rm-modal{
+  background:#0F172A;color:#F1F5F9;border-color:rgba(148,163,184,0.18);
+}
+html[data-theme='dark'] .rm-modal .rm-modal-header{border-bottom-color:rgba(148,163,184,0.18)}
+html[data-theme='dark'] .rm-modal .rm-modal-title{color:#F1F5F9}
+html[data-theme='dark'] .rm-modal .rm-modal-subtitle{color:#94A3B8}
+html[data-theme='dark'] .rm-modal .rm-modal-close{color:#94A3B8}
+html[data-theme='dark'] .rm-modal .rm-modal-close:hover{color:#F1F5F9;background:rgba(255,255,255,0.06)}
+html[data-theme='dark'] .rm-modal input{background:#1E293B;color:#F1F5F9;border-color:rgba(148,163,184,0.18)}
+html[data-theme='dark'] .rm-modal .rm-modal-body{color:#F1F5F9}
 .rm-modal-overlay.closing{animation:overlayOut .2s ease forwards}
 .rm-modal-overlay.closing .rm-modal-box{animation:modalOut .2s cubic-bezier(.4,0,1,.6) forwards}
+
+/* ── Modal Ponto do Dia — partes específicas ──────────────────── */
+.rm-modal-header{
+  display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--borda);gap:10px;flex-wrap:wrap
+}
+.rm-modal-title{font:700 16px 'Inter',sans-serif;color:var(--preto);margin:0}
+.rm-modal-subtitle{font:500 13px 'Inter',sans-serif;color:var(--text-muted);margin:0}
+.rm-modal-close{background:none;border:none;font-size:24px;line-height:1;color:var(--text-muted);cursor:pointer;padding:4px 8px;border-radius:6px}
+.rm-modal-close:hover{opacity:.8;background:rgba(0,0,0,0.06)}
+.rm-modal-search{padding:10px 20px;border-bottom:1px solid var(--borda)}
+.rm-modal-search input{width:100%;padding:8px 12px;border:1px solid var(--borda);border-radius:var(--r);background:var(--branco);color:var(--preto);font:500 13px 'Inter',sans-serif;box-sizing:border-box}
+html[data-theme='dark'] .rm-modal-search input{background:#1E293B;color:#F1F5F9;border-color:rgba(148,163,184,0.18)}
+.rm-modal-body{padding:16px 20px;overflow-y:auto;flex:1;min-width:0;color:var(--preto);font-family:'Inter',sans-serif}
+html[data-theme='dark'] .rm-modal-body{color:#F1F5F9}
+.rm-modal-body .avatar{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
 
 /* ── Skeleton loader ──────────────────────────────────────────── */
 .skeleton{
