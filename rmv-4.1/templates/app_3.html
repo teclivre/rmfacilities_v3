@@ -1607,19 +1607,33 @@
       }
       /* FORÇA a visibilidade do modal de cliente acima de toasts (z-index 9999) e dropdowns (1100/1200) */
       #mod-cli.on{
-        display:flex!important;
-        z-index:999999!important;
         position:fixed!important;
-        inset:0!important;
+        top:0!important;
+        left:0!important;
+        right:0!important;
+        bottom:0!important;
+        width:100vw!important;
+        height:100vh!important;
+        display:flex!important;
+        align-items:center!important;
+        justify-content:center!important;
         visibility:visible!important;
         opacity:1!important;
         pointer-events:auto!important;
-        align-items:center!important;
-        justify-content:center!important;
-        background:rgba(0,0,0,0.65)!important;
+        z-index:2147483647!important;
+        background:rgba(2,6,23,0.72)!important;
         overflow-y:auto!important;
       }
-      #mod-cli.on .md{background:#0F172A!important;color:#F1F5F9!important}
+      #mod-cli.on .md{
+        display:block!important;
+        width:calc(100% - 32px)!important;
+        max-width:680px!important;
+        max-height:90vh!important;
+        overflow:auto!important;
+        background:#0F172A!important;
+        border:1px solid rgba(148,163,184,0.22)!important;
+        color:#F1F5F9!important;
+      }
     </style>
     <div id="pg-rh" class="pg">
       <div id="st-rh" class="st"></div>
@@ -4765,67 +4779,7 @@
   </div>
 </div>
 
-<!-- MODAL CLIENTE -->
-<div id="mod-cli" class="mb" onclick="if(event.target===this)closeModal('cli')">
-  <div class="md">
-    <div class="mh"><span class="mt" id="mod-cli-tit">Novo cliente</span><button class="btn b-ci b-sm" onclick="closeModal('cli')">Fechar ×</button></div>
-    <div class="mb-body">
-      <input type="hidden" id="mid">
-      <div class="g2">
-        <div class="f">
-          <label>CNPJ / CPF</label>
-          <div style="display:flex;gap:6px">
-            <input id="mc" placeholder="00.000.000/0001-00" style="flex:1" oninput="maskDoc(this)">
-            <button type="button" class="btn b-gh b-sm" onclick="buscarCNPJ()" id="btn-bcnpj">Buscar</button>
-          </div>
-          <div class="hint">A busca preenche apenas os campos vazios.</div>
-          <div id="cnpj-st" class="hint" style="display:none"></div>
-        </div>
-        <div class="f"><label>Nome *</label><input id="mn"></div>
-      </div>
-      <div class="f"><label>Responsável / Contato</label><input id="mr"></div>
-      <div class="g2">
-        <div class="f"><label>Telefone</label><input id="mt" placeholder="(00) 00000-0000" oninput="maskTelefone(this)"></div>
-        <div class="f"><label>E-mail</label><input id="me" type="email"></div>
-      </div>
-      <div class="sep"></div>
-      <div class="g2">
-        <div class="f">
-          <label>CEP</label>
-          <div style="display:flex;gap:6px">
-            <input id="mcep" placeholder="00000-000" style="flex:1" oninput="maskCEP(this)" onblur="buscarCEP()">
-            <button type="button" class="btn b-gh b-sm" onclick="buscarCEP()">Buscar</button>
-          </div>
-          <div id="cep-st" class="hint" style="display:none"></div>
-        </div>
-        <div class="f"><label>Número</label><input id="mnum-end" placeholder="123"></div>
-      </div>
-      <div class="g2">
-        <div class="f"><label>Logradouro</label><input id="mend" placeholder="Rua / Av."></div>
-        <div class="f"><label>Complemento</label><input id="mcompl"></div>
-      </div>
-      <div class="g3">
-        <div class="f"><label>Bairro</label><input id="mbairro"></div>
-        <div class="f"><label>Cidade</label><input id="mcidade"></div>
-        <div class="f"><label>Estado</label><input id="mestado" maxlength="2" placeholder="SP"></div>
-      </div>
-      <div class="sep"></div>
-      <div class="g2">
-        <div class="f"><label>Empresa responsável</label>
-          <select id="memp"><option value="">Selecione...</option></select>
-        </div>
-        <div class="f"><label>Status</label>
-          <select id="mst"><option>Ativo</option><option>Inativo</option><option>Suspenso</option></select>
-        </div>
-      </div>
-      <div class="f"><label>Observação interna</label><input id="mob"></div>
-      <div class="brow" style="margin-top:6px">
-        <button class="btn b-ci" onclick="closeModal('cli')">Cancelar</button>
-        <button class="btn b-az" onclick="salvarCliente()">Salvar cliente</button>
-      </div>
-    </div>
-  </div>
-</div>
+
 
 <!-- MODAL CONTRATO -->
 <div id="mod-contrato" class="mb" onclick="if(event.target===this)closeModal('contrato')">
@@ -8038,8 +7992,9 @@ async function openModal(modo,id){
     document.getElementById('mod-cli-tit').textContent='Novo cliente';
   }
   setModalClean('cli');
-  document.getElementById('mod-cli').classList.add('on');
-  console.log('[clientes] openModal: modo=',modo,' id=',id,' classList=',document.getElementById('mod-cli').className,' display=',getComputedStyle(document.getElementById('mod-cli')).display);
+  var mEl=document.getElementById('mod-cli');
+  mEl.classList.add('on');
+  console.log('[clientes] openModal: modo=',modo,' id=',id,' classList=',mEl.className,' display=',getComputedStyle(mEl).display,' rect=',JSON.stringify(mEl.getBoundingClientRect()));
   setTimeout(()=>document.getElementById('mn').focus(),120);
 }
 
@@ -8055,9 +8010,13 @@ window.excluirCli = excluirCli;
   var modal=document.getElementById('mod-cli');
   function forceAbrir(){
     if(!modal){console.log('[clientes] forceAbrir: modal #mod-cli nao encontrado no DOM');return;}
+    var p=modal.parentElement;
+    var pcs=p?getComputedStyle(p):{};
+    console.log('[clientes] forceAbrir: tag='+modal.tagName+' id='+modal.id+' rect='+JSON.stringify(modal.getBoundingClientRect())+' childCount='+modal.childElementCount+' innerHTMLLen='+modal.innerHTML.length+' parentTag='+(p?p.tagName:'null')+' parentDisplay='+pcs.display+' parentOverflow='+pcs.overflow+' parentTransform='+pcs.transform+' parentFilter='+pcs.filter+' parentContain='+pcs.contain);
     modal.classList.add('on');
-    modal.style.cssText += ';display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;position:fixed!important;inset:0!important;z-index:999999!important;align-items:center!important;justify-content:center!important;background:rgba(0,0,0,0.65)!important;overflow-y:auto!important';
-    console.log('[clientes] forceAbrir: display=',getComputedStyle(modal).display,' zIndex=',getComputedStyle(modal).zIndex,' on=',modal.classList.contains('on'));
+    modal.style.cssText = 'position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;display:flex!important;align-items:center!important;justify-content:center!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;z-index:2147483647!important;background:rgba(2,6,23,0.72)!important;overflow-y:auto!important';
+    var cs=getComputedStyle(modal);
+    console.log('[clientes] forceAbrir: display=',cs.display,' zIndex=',cs.zIndex,' on=',modal.classList.contains('on'),' rectAfter=',JSON.stringify(modal.getBoundingClientRect()));
   }
   function forceFechar(){
     if(!modal)return;
@@ -21448,5 +21407,67 @@ if(document.readyState==='loading'){
   carregarEmpresas();
 }
 </script>
+<!-- MODAL CLIENTE (filho direto de <body> para escapar do .layout com overflow:hidden) -->
+<div id="mod-cli" class="mb" onclick="if(event.target===this)closeModal('cli')">
+  <div class="md">
+    <div class="mh"><span class="mt" id="mod-cli-tit">Novo cliente</span><button class="btn b-ci b-sm" onclick="closeModal('cli')">Fechar ×</button></div>
+    <div class="mb-body">
+      <input type="hidden" id="mid">
+      <div class="g2">
+        <div class="f">
+          <label>CNPJ / CPF</label>
+          <div style="display:flex;gap:6px">
+            <input id="mc" placeholder="00.000.000/0001-00" style="flex:1" oninput="maskDoc(this)">
+            <button type="button" class="btn b-gh b-sm" onclick="buscarCNPJ()" id="btn-bcnpj">Buscar</button>
+          </div>
+          <div class="hint">A busca preenche apenas os campos vazios.</div>
+          <div id="cnpj-st" class="hint" style="display:none"></div>
+        </div>
+        <div class="f"><label>Nome *</label><input id="mn"></div>
+      </div>
+      <div class="f"><label>Responsável / Contato</label><input id="mr"></div>
+      <div class="g2">
+        <div class="f"><label>Telefone</label><input id="mt" placeholder="(00) 00000-0000" oninput="maskTelefone(this)"></div>
+        <div class="f"><label>E-mail</label><input id="me" type="email"></div>
+      </div>
+      <div class="sep"></div>
+      <div class="g2">
+        <div class="f">
+          <label>CEP</label>
+          <div style="display:flex;gap:6px">
+            <input id="mcep" placeholder="00000-000" style="flex:1" oninput="maskCEP(this)" onblur="buscarCEP()">
+            <button type="button" class="btn b-gh b-sm" onclick="buscarCEP()">Buscar</button>
+          </div>
+          <div id="cep-st" class="hint" style="display:none"></div>
+        </div>
+        <div class="f"><label>Número</label><input id="mnum-end" placeholder="123"></div>
+      </div>
+      <div class="g2">
+        <div class="f"><label>Logradouro</label><input id="mend" placeholder="Rua / Av."></div>
+        <div class="f"><label>Complemento</label><input id="mcompl"></div>
+      </div>
+      <div class="g3">
+        <div class="f"><label>Bairro</label><input id="mbairro"></div>
+        <div class="f"><label>Cidade</label><input id="mcidade"></div>
+        <div class="f"><label>Estado</label><input id="mestado" maxlength="2" placeholder="SP"></div>
+      </div>
+      <div class="sep"></div>
+      <div class="g2">
+        <div class="f"><label>Empresa responsável</label>
+          <select id="memp"><option value="">Selecione...</option></select>
+        </div>
+        <div class="f"><label>Status</label>
+          <select id="mst"><option>Ativo</option><option>Inativo</option><option>Suspenso</option></select>
+        </div>
+      </div>
+      <div class="f"><label>Observação interna</label><input id="mob"></div>
+      <div class="brow" style="margin-top:6px">
+        <button class="btn b-ci" onclick="closeModal('cli')">Cancelar</button>
+        <button class="btn b-az" onclick="salvarCliente()">Salvar cliente</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 </body>
 </html>
