@@ -1398,12 +1398,14 @@
 
     <!-- ══ RH ══ -->
     <style>
-      /* ── RH: atalhos superiores como cards (modo RH completo) ── */
+      /* ── RH: espaçamento superior abaixo da barra de navegação (.header-nav) ── */
+      #pg-rh{padding-top:26px!important}
+      /* ── RH: atalhos superiores como cards (modo hub do RH) ── */
       #pg-rh .rh-subabas{
         display:grid!important;
         grid-template-columns:repeat(auto-fill,minmax(190px,1fr))!important;
         gap:10px!important;
-        margin:8px 0 14px 0!important;
+        margin:10px 0 16px 0!important;
       }
       #pg-rh .rh-subabas .subaba-bloco.rh-atalho{
         display:flex!important;
@@ -1483,6 +1485,7 @@
       <div class="card rh-pane" id="rh-pane-funcionarios" data-rh-pane="funcionarios">
         <div class="card-header">
           <span class="card-title">Cadastro de Funcionários</span>
+          <button type="button" class="btn b-gh b-sm" onclick="rhVoltarHub()" style="margin-right:8px">← Voltar para RH</button>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <input id="rh-busca" placeholder="Buscar por matrícula, nome, CPF ou cargo" oninput="renderFuncionarios()" style="padding:6px 10px;font-size:12px;border:1.5px solid var(--borda);border-radius:var(--r);width:280px">
             <button class="btn b-az b-sm" onclick="openModalFunc('novo')">+ Cadastrar funcionário</button>
@@ -6197,6 +6200,14 @@ function abrirRhFuncionariosAtivos(el){
   nav('rh',alvo);
 }
 
+/**
+ * Volta do cadastro de funcionários para o hub do RH (apenas cards de atalho).
+ */
+function rhVoltarHub(){
+  rhDiretoAtivos=false;
+  nav('rh', document.querySelector('.nav-item[data-nav="rh"]') || null);
+}
+
 function nav(id,el,force=false){
   // Restaurar sidebar ao sair da página de Assinaturas
   if(document.getElementById('pg-assinaturas')?.classList.contains('on') && id!=='assinaturas'){
@@ -6255,20 +6266,22 @@ function nav(id,el,force=false){
   if(targetId==='catalogo-links'){renderCatalogoLinks();}
   if(targetId==='rh'){
     const sub=document.getElementById('rh-subabas');
+    const paneFunc=document.getElementById('rh-pane-funcionarios');
     const direto=rhDiretoAtivos;
     rhDiretoAtivos=false; // consome a flag: vale apenas para esta abertura
-    if(direto && sub) sub.style.setProperty('display','none','important');
-    else if(sub) sub.style.removeProperty('display');
 
     if(direto){
-      // Modo Funcionários Ativos direto: cadastro com filtro Ativos e tabela no topo
+      // Modo Funcionários Ativos direto: oculta cards, mostra cadastro com filtro Ativos no topo
+      if(sub) sub.style.setProperty('display','none','important');
+      if(paneFunc) paneFunc.style.setProperty('display','block','important');
       rhFuncTab='ativos';
       rhSetSubAba('funcionarios');
       switchRhFuncTab('ativos', null);
-    }else{
-      // Modo RH completo: exibe cards/atalhos e a seção de cadastro abaixo
-      renderFuncionarios();
-      rhSetSubAba(rhSubAba || 'funcionarios');
+    } else {
+      // Modo hub/menu do RH: exibe APENAS os cards de atalho.
+      // Oculta o cadastro/tabela de funcionários (não renderiza automaticamente).
+      if(sub) sub.style.removeProperty('display');
+      if(paneFunc) paneFunc.style.setProperty('display','none','important');
     }
     painelAssInicializar();
     rhExportCarregarFiltros();
