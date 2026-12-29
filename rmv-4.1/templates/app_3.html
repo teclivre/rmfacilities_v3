@@ -1341,7 +1341,7 @@
       <div id="st-cli" class="st"></div>
       <div class="card">
         <div class="card-header">
-          <div id="cli-subabas" class="cli-subabas" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:10px 0 14px 0">
+          <div id="cli-subabas" class="cli-subabas comercial-cards" style="display:grid;grid-template-columns:repeat(2,minmax(220px,1fr));gap:16px;width:100%;margin:0 0 20px 0">
             <button type="button" id="cli-subtab-cadastro" class="cli-atalho on" onclick="switchCliSubtab('cadastro',this)">
               <span class="cli-atalho-icon">👥</span>
               <span class="cli-atalho-label">Cadastro de clientes</span>
@@ -1471,19 +1471,24 @@
       }
       /* ── COMERCIAL: cards de atalho (Cadastro de clientes / Contratos) ── */
       #pg-clientes{padding-top:26px!important}
-      #pg-clientes .cli-subabas{
+      #pg-clientes .cli-subabas.comercial-cards{
         display:grid!important;
-        grid-template-columns:repeat(auto-fill,minmax(220px,1fr))!important;
-        gap:12px!important;
-        margin:10px 0 14px 0!important;
+        grid-template-columns:repeat(2,minmax(220px,1fr))!important;
+        gap:16px!important;
+        width:100%!important;
+        margin:0 0 20px 0!important;
+      }
+      @media(max-width:640px){
+        #pg-clientes .cli-subabas.comercial-cards{grid-template-columns:1fr!important}
       }
       #pg-clientes .cli-atalho{
         display:flex!important;
         flex-direction:column!important;
         align-items:flex-start!important;
         justify-content:center!important;
-        width:100%;
-        min-height:132px;
+        width:100%!important;
+        height:100%!important;
+        min-height:120px!important;
         padding:14px 12px;
         gap:8px;
         border:1px solid rgba(148,163,184,0.16)!important;
@@ -1532,12 +1537,6 @@
         line-height:1.3;
         display:block;
         margin-top:4px;
-      }
-      @media(max-width:900px){
-        #pg-clientes .cli-subabas{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))!important}
-      }
-      @media(max-width:480px){
-        #pg-clientes .cli-subabas{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))!important}
       }
       /* ── COMERCIAL: barra de filtros tema escuro ── */
       #pg-clientes #fb::placeholder{color:#94A3B8!important;opacity:1}
