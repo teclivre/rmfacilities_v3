@@ -26313,6 +26313,14 @@ def api_app_ponto_solicitar_correcao():
     import re as _re_dr
     if not _re_dr.match(r"^\d{4}-\d{2}-\d{2}$", data_ref):
         return jsonify({"erro": "data_ref deve estar no formato YYYY-MM-DD."}), 400
+    # Validar que data_ref não é futura
+    try:
+        data_ref_obj = datetime.strptime(data_ref, "%Y-%m-%d").date()
+        hoje = localnow().date()
+        if data_ref_obj > hoje:
+            return jsonify({"erro": "Não é permitido solicitar correção para datas futuras."}), 400
+    except Exception:
+        return jsonify({"erro": "data_ref inválida."}), 400
     if not observacao:
         return jsonify({"erro": "Descreva o problema no campo observacao."}), 400
     if tipo_problema not in (

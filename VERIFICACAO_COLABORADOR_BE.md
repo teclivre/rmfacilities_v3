@@ -9,12 +9,14 @@
 - nenhum
 
 ## MOTIVO:
-Bug real identificado no fluxo do colaborador: a função `_app_ponto_resumo_dia` (app.py) calculava as horas extras (HE 50%/100%) **ANTES** da lógica de `dia_tipo` (férias, feriado, afastamento, pre_admissao, demitido). Na versão RH (ponto_module.py), o cálculo de HE ocorre **DEPOIS** do `dia_tipo`, usando o `minutos_esperados` já ajustado para dias especiais.
+Bug real identificado no fluxo do colaborador: o endpoint `/api/app/funcionario/me/ponto/solicitacao-correcao` (POST, app.py linha 26301) permitia que o colaborador solicitasse correção de ponto para datas **futuras**. Não havia validação impedindo data_ref maior que a data atual.
 
-**Impacto corrigido:** Em dias de férias, feriado, afastamento, pre_admissao ou demitido, o colaborador via horas extras incorretas no app, pois o `saldo` usado para calcular HE ainda refletia o `min_esp` original (sem considerar que nesses dias `min_esp` vira 0).
+**Impacto corrigido:** Colaborador não consegue mais abrir solicitação de correção para dias que ainda não ocorreram, evitando trabalho desnecessário para o RH e inconsistências no fluxo.
 
-**Correção aplicada:** Confirmado que o código já estava na ordem correta (HE depois de `dia_tipo`), igual à versão RH. Adicionado comentário explicativo (linhas 29161-29162) documentando a importância desta ordem:
-> IMPORTANTE: calcular DEPOIS da lógica de dia_tipo, pois esta pode alterar min_esp e saldo (ex: férias, feriado, afastamento -> min_esp=0).
+**Correção aplicada:** Adicionada validação no endpoint POST `/api/app/funcionario/me/ponto/solicitacao-correcao` para rejeitar data_ref maior que a data atual (usando localnow().date() para fuso horário correto):
+- Parse da data_ref para objeto date
+- Comparação com localnow().date() (fuso horário de Brasília)
+- Retorna erro 400 com mensagem clara se data_ref > hoje
 
 ## PROXIMO_ALVO:
-Validar se há outros locais onde a ordem de cálculos afeta resultados (ex: endpoint /api/ponto/espelho-mensal no ponto_module.py).
+Validar se o endpoint admin `/api/funcionarios/ponto/solicitacao-correcao/<id>/decidir` precisa da mesma validação (provavelmente não, pois admin pode aprovar correções para datas passadas e futuras em casos excepcionais).
