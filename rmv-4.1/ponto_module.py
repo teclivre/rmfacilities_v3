@@ -1095,7 +1095,11 @@ def register_ponto_routes(
                 if aplica:
                     out.add(datetime.strptime(fer.data, "%Y-%m-%d").date())
             return out
-        except Exception:
+        except Exception as _e:
+            _log.warning(
+                "_feriados_para_data: falha ao consultar feriados data_ref=%s funcionario_id=%s: %s",
+                data_ref, getattr(funcionario, 'id', '?'), _e,
+            )
             return set()
 
     def _afastamento_ativo_na_data(funcionario_id, data_ref):
