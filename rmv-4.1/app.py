@@ -29673,7 +29673,28 @@ def api_app_ponto_marcar_qr_me():
         or dados.get("device_fingerprint")
         or ""
     ).strip()[:120]
+    # Suporte a ponto offline: aceita data_hora_cliente (ISO UTC) enviado pelo app
+    # quando batido sem internet e sincronizado depois. Limite: até 24h no passado.
     data_hora = utcnow()
+    dh_cliente_raw = (dados.get("data_hora_cliente") or "").strip()
+    if dh_cliente_raw:
+        try:
+            dh_c = datetime.fromisoformat(dh_cliente_raw.replace("Z", "+00:00"))
+            # utcnow() retorna hora local (Brasília/APP_TZ), não UTC.
+            # Convertemos o timestamp do cliente para APP_TZ antes de comparar.
+            dh_c_local = dh_c.astimezone(APP_TZ).replace(tzinfo=None)
+            agora = utcnow()
+            if dh_c_local > agora + timedelta(minutes=2) or dh_c_local < agora - timedelta(hours=24):
+                return jsonify({
+                    "erro": "Marcação offline fora da janela permitida (máximo 24h no passado). Ajuste o relógio do dispositivo ou solicite correção no app."
+                }), 400
+            data_hora = dh_c_local
+        except (ValueError, TypeError):
+            return jsonify({"erro": "data_hora_cliente invalida (use ISO 8601)."}), 400
+    if data_hora > (utcnow() + timedelta(minutes=2)):
+        return jsonify(
+            {"erro": "Não é permitido registrar ponto em horário futuro."}
+        ), 400
     bloqueio_intervalo = _app_ponto_bloqueio_intervalo(f.id, data_hora)
     if bloqueio_intervalo:
         return bloqueio_intervalo

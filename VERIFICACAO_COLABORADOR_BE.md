@@ -9,20 +9,15 @@
 - nenhum
 
 ## MOTIVO:
-Bug real identificado no fluxo do colaborador: o endpoint admin `/api/funcionarios/ponto/solicitacao-correcao/<id>/decidir` (POST, app.py linha 26527) **não tratava os casos `marcacao_extra` e `outro`** ao aprovar uma solicitação de correção.
+Bug real identificado no fluxo do colaborador: o endpoint `/api/app/funcionario/me/ponto/marcar-qr` (app.py linha 29649) **não suporta modo offline** (parâmetro `data_hora_cliente`), enquanto o endpoint regular `/api/app/funcionario/me/ponto/marcar` (linha 29367) suporta. Isso quebra a funcionalidade offline para leitura de QR Code - se o colaborador bate ponto via QR Code sem internet, não consegue sincronizar depois.
 
-O endpoint aceita 5 tipos de problemas (linha 26335-26341):
-1. `horario_errado` ✓ - tratado
-2. `marcacao_faltando` ✓ - tratado
-3. `marcacao_remover` ✓ - tratado
-4. `marcacao_extra` ✗ - **NÃO TRATADO**
-5. `outro` ✗ - **NÃO TRATADO**
+**Impacto corrigido:** Colaboradores que usam QR Code em locais sem internet agora conseguem sincronizar as batidas feitas offline.
 
-**Impacto corrigido:** Quando o colaborador solicitava correção com `tipo_problema = "marcacao_extra"` ou `"outro"`, e o admin aprovava, a solicitação era marcada como "resolvida" mas **nenhuma ação corretiva era executada**. O problema persistia no banco sem nenhuma ação corretiva.
-
-**Correção aplicada:** Adicionados handlers para os casos `marcacao_extra` e `outro` no endpoint admin de aprovação:
-- `marcacao_extra`: similar a `marcacao_remover`, remove a marcação extra usando o `marcacao_id` (retorna erro 404 se não encontrada)
-- `outro`: registra log e permite que o admin adicione observação via campo `motivo` (salva na observação da solicitação)
+**Correção aplicada:** Adicionado suporte ao parâmetro `data_hora_cliente` no endpoint `/marcar-qr`, igual ao endpoint regular `/marcar`:
+- Parse do timestamp ISO 8601 enviado pelo app (UTC)
+- Conversão para fuso horário APP_TZ (Brasília)
+- Validação de janela: máximo 24h no passado, 2min no futuro
+- Retorno de erro 400 com mensagem clara se fora da janela ou formato inválido
 
 ## PROXIMO_ALVO:
-Validar se o endpoint colaborador também precisa de ajustes para esses casos.
+Verificar se há outros endpoints do colaborador com inconsistências similares.
