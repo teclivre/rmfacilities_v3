@@ -523,6 +523,19 @@
     #tb-feriados th:nth-child(5), #tb-feriados td:nth-child(5) { min-width: 70px; }  /* Estado */
     #tb-feriados th:nth-child(6), #tb-feriados td:nth-child(6) { min-width: 120px; } /* Aplicação */
     #tb-feriados th:nth-child(7), #tb-feriados td:nth-child(7) { min-width: 60px; }  /* Ações */
+
+    /* Tabela de auditoria admin — mobile < 480px: 8 colunas com larguras mínimas */
+    #tb-auditoria-admin {
+      min-width: 900px;
+    }
+    #tb-auditoria-admin th:nth-child(1), #tb-auditoria-admin td:nth-child(1) { min-width: 50px; }  /* ID */
+    #tb-auditoria-admin th:nth-child(2), #tb-auditoria-admin td:nth-child(2) { min-width: 130px; } /* Data/Hora */
+    #tb-auditoria-admin th:nth-child(3), #tb-auditoria-admin td:nth-child(3) { min-width: 100px; } /* Evento */
+    #tb-auditoria-admin th:nth-child(4), #tb-auditoria-admin td:nth-child(4) { min-width: 80px; }  /* Status */
+    #tb-auditoria-admin th:nth-child(5), #tb-auditoria-admin td:nth-child(5) { min-width: 90px; }  /* Ator */
+    #tb-auditoria-admin th:nth-child(6), #tb-auditoria-admin td:nth-child(6) { min-width: 100px; } /* Alvo */
+    #tb-auditoria-admin th:nth-child(7), #tb-auditoria-admin td:nth-child(7) { min-width: 100px; }  /* IP */
+    #tb-auditoria-admin th:nth-child(8), #tb-auditoria-admin td:nth-child(8) { min-width: 140px; } /* Detalhe */
   }
 }
 
