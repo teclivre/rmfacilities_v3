@@ -80,3 +80,16 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
 - **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Proximo alvo: revisar _ponto_marcacoes_dia (898) e outros except sem log restantes em ponto_module.py.
+
+---
+
+### Ciclo: 2026-12-30 20:38
+- **DATA:** 2026-12-30 20:38
+- **AGENTE:** BACK-END GERAL
+- **HASH_COMMIT:** 46f04a08
+- **ARQUIVOS:** rmv-4.1/ponto_module.py
+- **RESUMO_ALTERACAO:** Adiciona log de warning em _ponto_marcacoes_dia (linha 898) que silenciava excecao de consulta de funcionario com funcionario = None sem diagnostico
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Proximo alvo: revisar outros except sem log restantes em ponto_module.py e nfse_*.py.
