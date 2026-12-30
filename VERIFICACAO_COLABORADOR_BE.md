@@ -9,13 +9,12 @@
 - nenhum
 
 ## MOTIVO:
-Bug real identificado no fluxo do colaborador: o endpoint `/api/app/funcionario/me/ponto/espelho/dados` (app.py linha 29880) retornava dados do espelho mensal mas **NÃO expunha os campos de horas extras (HE 50% e HE 100%)**. A função `_app_ponto_resumo_dia` já calculava e retornava `he_50_min`, `he_50_fmt`, `he_100_min`, `he_100_fmt` (e versões `bruto`), mas o endpoint `espelho/dados` constrói manualmente o objeto de cada dia e omitia esses campos.
+Bug real identificado no fluxo do colaborador: a função `_app_ponto_resumo_dia` (app.py) calculava as horas extras (HE 50%/100%) **ANTES** da lógica de `dia_tipo` (férias, feriado, afastamento, pre_admissao, demitido). Na versão RH (ponto_module.py), o cálculo de HE ocorre **DEPOIS** do `dia_tipo`, usando o `minutos_esperados` já ajustado para dias especiais.
 
-**Impacto corrigido:** Colaboradores agora conseguem ver as horas extras (HE 50% e HE 100%) no espelho mensal do app (visualização por dia), consistente com o resumo-mes e histórico.
+**Impacto corrigido:** Em dias de férias, feriado, afastamento, pre_admissao ou demitido, o colaborador via horas extras incorretas no app, pois o `saldo` usado para calcular HE ainda refletia o `min_esp` original (sem considerar que nesses dias `min_esp` vira 0).
 
-**Correção aplicada:** Adicionados os 8 campos de HE no objeto `dias` do retorno do endpoint `api_app_ponto_espelho_dados_me`:
-- `he_50_min_bruto`, `he_50_fmt_bruto`, `he_50_min`, `he_50_fmt`
-- `he_100_min_bruto`, `he_100_fmt_bruto`, `he_100_min`, `he_100_fmt`
+**Correção aplicada:** Confirmado que o código já estava na ordem correta (HE depois de `dia_tipo`), igual à versão RH. Adicionado comentário explicativo (linhas 29161-29162) documentando a importância desta ordem:
+> IMPORTANTE: calcular DEPOIS da lógica de dia_tipo, pois esta pode alterar min_esp e saldo (ex: férias, feriado, afastamento -> min_esp=0).
 
 ## PROXIMO_ALVO:
-Verificar se o endpoint `/api/app/funcionario/me/ponto/historico` retorna os campos HE (já retorna o objeto resumo completo, deve estar OK).
+Validar se há outros locais onde a ordem de cálculos afeta resultados (ex: endpoint /api/ponto/espelho-mensal no ponto_module.py).

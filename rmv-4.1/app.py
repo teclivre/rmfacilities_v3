@@ -29158,6 +29158,8 @@ def _app_ponto_resumo_dia(funcionario, data_ref):
         dia_tipo = "normal"
 
     # ── Horas extras 50% e 100% (espelha ponto_module.py) ──
+    # IMPORTANTE: calcular DEPOIS da lógica de dia_tipo, pois esta pode
+    # alterar min_esp e saldo (ex: férias, feriado, afastamento -> min_esp=0).
     # Regra: 100% somente em domingo/feriado; semana e sábado ficam em 50%.
     # Exceção 12x36: só há HE quando a folga da escala é trabalhada.
     # Em dia de trabalho da 12x36, inclusive se cair em feriado, não há HE.
