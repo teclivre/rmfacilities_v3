@@ -725,7 +725,11 @@ def _jornada_grade_padrao(jornada_obj=None):
             hf_p = list(map(int, str(hf).split(":")))
             # BUG-FIX 5: intervalo_inicio >= intervalo_fim → não há intervalo real
             intervalo = max(0, (hf_p[0] * 60 + hf_p[1]) - (hi_p[0] * 60 + hi_p[1]))
-    except Exception:
+    except Exception as exc:
+        app.logger.warning(
+            "_jornada_grade_padrao: exceção ao calcular intervalo — hi=%s hf=%s erro=%s",
+            hi, hf, exc,
+        )
         intervalo = 60
     out = {}
     for dom_idx in range(7):
@@ -768,8 +772,11 @@ def _jornada_normalizar_grade(grade_in, jornada_obj=None):
             if _bruto > 0:
                 _intv = min(_intv, _bruto - 1)
             atual["intervalo_min"] = max(0, _intv)
-        except Exception:
-            pass
+        except Exception as exc:
+            app.logger.warning(
+                "_jornada_normalizar_grade: exceção ao normalizar intervalo dia=%s — di=%s erro=%s",
+                chave, di, exc,
+            )
     return base
 
 

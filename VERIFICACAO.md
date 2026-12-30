@@ -128,3 +128,38 @@ Data: 2026-12-30
 ### Commit
 - `git add rmv-4.1/app.py VERIFICACAO.md`
 - `git commit -m "fix(obs): adiciona logs em _jornada_minutos_dia_cfg para diagnosticar jornadas inválidas"`
+
+---
+
+## Ciclo: BACK-END (ciclo autônomo 4 agentes)
+Branch: alfa
+Data: 2026-12-30
+
+### 1. [CACADOR DE BUGS]
+- Leitura: VERIFICACAO.md + git log -n 5 --oneline
+- Bug alvo: **_jornada_grade_padrao e _jornada_normalizar_grade silenciam exceções** em app.py:728 e 771 — `except Exception: pass` ou `intervalo = 60` sem log, dificultando diagnóstico de grades de jornada corrompidas
+- Problema: Parse error de horários (hi/hf) ou intervalo_min inválido retorna padrão silenciosamente
+- Escopo: BACK-END (rmv-4.1/app.py) — não repetido (e9aefb26 SQLite, 6acc7f51 CSRF, 46395e14 logs, 74ba9380 obs)
+
+### 2. [CORRETOR]
+- Correção mínima em `rmv-4.1/app.py` (linhas 728-732 e 772-776): adiciona `app.logger.warning` nas duas funções antes de fallback
+- Loga: hi, hf, chave do dia, dict de entrada e erro para diagnóstico
+- PROIBIDO: mexer em templates/, static/, instalar pacotes — **respeitado**
+
+### 3. [SUPERVISOR]
+- `python3 -m py_compile rmv-4.1/app.py` → **OK (sem erros)**
+- `git diff` → apenas `rmv-4.1/app.py` alterado, sem vazamento de escopo, sem .env, sem *.db/*.sqlite/*.tmp
+
+### 4. [APROVADOR]
+- Sintaxe: **PASSA**
+- Diff: **LIMPO** (apenas arquivo de escopo)
+- **STATUS: APROVADO**
+- Motivo: Correção de observabilidade mínima e focada, sintaxe válida, diff limpo
+- Próximo alvo: revisar `_jornada_extrair_grade` (app.py:776) — parse de JSON/dias_semana pode falhar silenciosamente
+
+### Arquivos alterados
+- rmv-4.1/app.py
+
+### Commit
+- `git add rmv-4.1/app.py VERIFICACAO.md`
+- `git commit -m "fix(obs): adiciona logs em _jornada_grade_padrao e _jornada_normalizar_grade para diagnosticar grades inválidas"`
