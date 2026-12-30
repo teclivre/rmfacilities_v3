@@ -9,14 +9,11 @@
 - nenhum
 
 ## MOTIVO:
-Bug real identificado no fluxo do colaborador: o endpoint `/api/app/funcionario/me/ponto/solicitacao-correcao` (POST, app.py linha 26301) permitia que o colaborador solicitasse correção de ponto para datas **futuras**. Não havia validação impedindo data_ref maior que a data atual.
+Bug real identificado no fluxo do colaborador: o endpoint `/api/app/funcionario/me/ponto/solicitacao-correcao` (POST, app.py linha 26298) permitia que o colaborador solicitasse correção de ponto para datas que já foram **fechadas** (fechamento diário). Não havia validação impedindo solicitações para dias já fechados pelo gestor.
 
-**Impacto corrigido:** Colaborador não consegue mais abrir solicitação de correção para dias que ainda não ocorreram, evitando trabalho desnecessário para o RH e inconsistências no fluxo.
+**Impacto corrigido:** Colaborador não consegue mais abrir solicitações de correção para dias já fechados, evitando trabalho desnecessário para o RH e inconsistências, pois dias fechados não devem ser alterados sem reabertura pelo gestor.
 
-**Correção aplicada:** Adicionada validação no endpoint POST `/api/app/funcionario/me/ponto/solicitacao-correcao` para rejeitar data_ref maior que a data atual (usando localnow().date() para fuso horário correto):
-- Parse da data_ref para objeto date
-- Comparação com localnow().date() (fuso horário de Brasília)
-- Retorna erro 400 com mensagem clara se data_ref > hoje
+**Correção aplicada:** Adicionada validação no endpoint POST `/api/app/funcionario/me/ponto/solicitacao-correcao` para verificar se o dia já foi fechado (consultar `PontoFechamentoDia`). Se fechado, retorna erro 400 com mensagem clara orientando a contatar o RH.
 
 ## PROXIMO_ALVO:
-Validar se o endpoint admin `/api/funcionarios/ponto/solicitacao-correcao/<id>/decidir` precisa da mesma validação (provavelmente não, pois admin pode aprovar correções para datas passadas e futuras em casos excepcionais).
+Validar se o endpoint admin `/api/funcionarios/ponto/solicitacao-correcao/<id>/decidir` também deve verificar fechamento (provavelmente sim, mas admin pode ter permissão para forçar).

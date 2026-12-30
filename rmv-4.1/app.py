@@ -26321,6 +26321,15 @@ def api_app_ponto_solicitar_correcao():
             return jsonify({"erro": "Não é permitido solicitar correção para datas futuras."}), 400
     except Exception:
         return jsonify({"erro": "data_ref inválida."}), 400
+    # Validar se o dia já foi fechado (fechamento diário)
+    try:
+        fd = PontoFechamentoDia.query.filter_by(
+            funcionario_id=f.id, data_ref=data_ref_obj.isoformat()
+        ).first()
+        if fd:
+            return jsonify({"erro": "Este dia já foi fechado. Não é possível solicitar correção para dias fechados. Contate o RH."}), 400
+    except Exception:
+        return jsonify({"erro": "Erro ao verificar status de fechamento."}), 500
     if not observacao:
         return jsonify({"erro": "Descreva o problema no campo observacao."}), 400
     if tipo_problema not in (
