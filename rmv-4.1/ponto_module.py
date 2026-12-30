@@ -1991,7 +1991,11 @@ def register_ponto_routes(
                 indice = i % dias_ciclo if dias_ciclo else 0
                 try:
                     minutos = esc.carga_horaria_min_dia(indice)
-                except Exception:
+                except Exception as _e:
+                    _log.warning(
+                        "preview escala: falha ao calcular carga_horaria_min_dia escala_id=%s indice=%s: %s",
+                        escala_id, indice, _e,
+                    )
                     minutos = 0
                 horarios = None
                 try:
