@@ -433,6 +433,23 @@
     width: 18px;
     height: 18px;
   }
+
+  /* Tabela de funcionários (RH) — mobile < 480px: garante larguras mínimas
+     por coluna para evitar conteúdo cortado/illegível no scroll horizontal */
+  @media (max-width: 480px) {
+    #tb-func {
+      min-width: 720px;
+    }
+    #tb-func th:nth-child(1), #tb-func td:nth-child(1) { min-width: 60px; }  /* RE */
+    #tb-func th:nth-child(2), #tb-func td:nth-child(2) { min-width: 160px; } /* Nome */
+    #tb-func th:nth-child(3), #tb-func td:nth-child(3) { min-width: 140px; } /* Cargo/Função */
+    #tb-func th:nth-child(4), #tb-func td:nth-child(4) { min-width: 100px; } /* Posto */
+    #tb-func th:nth-child(5), #tb-func td:nth-child(5) { min-width: 120px; } /* Empresa */
+    #tb-func th:nth-child(6), #tb-func td:nth-child(6) { min-width: 140px; } /* Contato */
+    #tb-func th:nth-child(7), #tb-func td:nth-child(7) { min-width: 100px; } /* App */
+    #tb-func th:nth-child(8), #tb-func td:nth-child(8) { min-width: 80px; }  /* Status */
+    #tb-func th:nth-child(9), #tb-func td:nth-child(9) { min-width: 140px; } /* Ações */
+  }
 }
 
 /* ========================================================================
