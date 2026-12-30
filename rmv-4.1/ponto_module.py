@@ -3,12 +3,15 @@ import csv
 import hashlib
 import io
 import json
+import logging
 import os
 import re
 import urllib.request
 
 from flask import Response, jsonify, request, send_file, session
 from zoneinfo import ZoneInfo
+
+_log = logging.getLogger(__name__)
 
 
 def _ponto_intervalo_duplicado(data_hora, outra_data_hora, intervalo_minutos=10):
@@ -382,25 +385,17 @@ def register_ponto_routes(
                                 "minutos": esc.carga_horaria_min_dia(indice),
                             }
                     except Exception as _exc_esc:
-                        try:
-                            import logging as _log
-                            _log.getLogger(__name__).warning(
-                                "_ponto_escala_info_data: erro ao calcular ciclo de escala "
-                                "esc_id=%s ef_id=%s data=%s: %s",
-                                getattr(esc, 'id', '?'), getattr(ef, 'id', '?'), data_str, _exc_esc
-                            )
-                        except Exception:
-                            pass
+                        _log.warning(
+                            "_ponto_escala_info_data: erro ao calcular ciclo de escala "
+                            "esc_id=%s ef_id=%s data=%s: %s",
+                            getattr(esc, 'id', '?'), getattr(ef, 'id', '?'), data_str, _exc_esc
+                        )
         except Exception as _exc_outer:
             # BUG-FIX 6: logar falha no bloco externo de escala
-            try:
-                import logging as _log
-                _log.getLogger(__name__).warning(
-                    "_ponto_escala_info_data: erro ao consultar escalas func_id=%s data=%s: %s",
-                    getattr(funcionario, 'id', '?'), data_ref, _exc_outer
-                )
-            except Exception:
-                pass
+            _log.warning(
+                "_ponto_escala_info_data: erro ao consultar escalas func_id=%s data=%s: %s",
+                getattr(funcionario, 'id', '?'), data_ref, _exc_outer
+            )
         return None
 
     def _ponto_min_esperado_data(funcionario, data_ref):
@@ -418,8 +413,11 @@ def register_ponto_routes(
             esc_info = _ponto_escala_info_data(funcionario, data_ref)
             if esc_info is not None:
                 return esc_info.get("minutos", 0) or 0
-        except Exception:
-            pass
+        except Exception as _e:
+            _log.warning(
+                "_ponto_min_esperado_data: erro ao consultar escala func_id=%s data=%s: %s",
+                getattr(funcionario, "id", "?"), data_ref, _e,
+            )
 
         # Fallback 2: JornadaTrabalho — respeita a grade semanal completa.
         if JornadaTrabalho is not None:
@@ -429,16 +427,22 @@ def register_ponto_routes(
                     j = db.session.get(JornadaTrabalho, int(jid))
                     if j:
                         return j.minutos_esperados_weekday(data_ref.weekday())
-            except Exception:
-                pass
+            except Exception as _e:
+                _log.warning(
+                    "_ponto_min_esperado_data: erro ao consultar JornadaTrabalho func_id=%s jornada_id=%s data=%s: %s",
+                    getattr(funcionario, "id", "?"), getattr(funcionario, "jornada_id", "?"), data_ref, _e,
+                )
 
         # Fallback 3: texto de jornada — assume seg-sex para não inflar extras
         # em fins de semana de escalas não cadastradas.
         try:
             if data_ref.weekday() < 5:  # 0=seg .. 4=sex
                 return _ponto_min_esperado_jornada(funcionario)
-        except Exception:
-            pass
+        except Exception as _e:
+            _log.warning(
+                "_ponto_min_esperado_data: erro ao calcular jornada texto func_id=%s data=%s: %s",
+                getattr(funcionario, "id", "?"), data_ref, _e,
+            )
 
         return 0
 
@@ -1852,12 +1856,11 @@ def register_ponto_routes(
                     'dia_tipo': (esc_info.get('dia_info') or {}).get('tipo', 'trabalho'),
                     'escala_tipo': getattr(esc_info.get('escala'), 'tipo', ''),
                 }
-        except Exception:
-            try:
-                import logging as _log
-                _log.getLogger(__name__).warning("_ponto_esperado_source: falha ao consultar escalas func_id=%s data=%s", getattr(funcionario, 'id', '?'), data_ref)
-            except Exception:
-                pass
+        except Exception as _e:
+            _log.warning(
+                "_ponto_esperado_source: falha ao consultar escalas func_id=%s data=%s: %s",
+                getattr(funcionario, 'id', '?'), data_ref, _e
+            )
 
         # Fallback 2: JornadaTrabalho
         if JornadaTrabalho is not None:

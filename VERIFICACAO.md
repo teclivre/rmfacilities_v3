@@ -271,3 +271,40 @@ Data: 2026-12-30
 ### Commit
 - `git add rmv-4.1/app.py VERIFICACAO.md`
 - `git commit -m "fix(obs): adiciona logs em to_dict de Usuario/PropostaComercial e _gerar_num_proposta para diagnosticar JSON corrompido"`
+
+---
+
+## Ciclo: BACK-END (ciclo autônomo 4 agentes)
+Branch: alfa
+Data: 2026-12-30
+
+### 1. [CACADOR DE BUGS]
+- Leitura: VERIFICACAO.md + git log -n 5 --oneline
+- Bug alvo: **_ponto_min_esperado_data e _ponto_escala_info_data silenciam exceções** em ponto_module.py:421, 432, 440, 387, 399 — múltiplos `except Exception: pass` na cadeia de fallbacks de minutos esperados
+- Problema: Falhas ao consultar escala, JornadaTrabalho ou jornada texto retornam 0 silenciosamente, dificultando diagnóstico de configurações inválidas
+- Escopo: BACK-END (rmv-4.1/ponto_module.py) — não repetido (e9aefb26 SQLite, 6acc7f51 CSRF, 46395e14 logs, 74ba9380 obs, 871e026c obs, 7734b1f1 obs, 0bb59b96 obs, cfa79c32 obs)
+
+### 2. [CORRETOR]
+- Correção mínima em `rmv-4.1/ponto_module.py`: adiciona `import logging` no topo + `_log = logging.getLogger(__name__)` e substitui todos os `except Exception: pass` por `_log.warning(...)` com contexto (func_id, data_ref, jornada_id, erro)
+- Limpa 3 blocos de `import logging as _log` inline duplicados
+- PROIBIDO: mexer em templates/, static/ — **respeitado**
+- Pacotes instalados: **nenhum** (apenas stdlib `logging` já disponível)
+
+### 3. [SUPERVISOR]
+- `python3 -m py_compile rmv-4.1/ponto_module.py` → **OK (sem erros)**
+- `python3 -m py_compile rmv-4.1/app.py` → **OK (sem erros)**
+- `git diff` → apenas `rmv-4.1/ponto_module.py` alterado, sem vazamento de escopo, sem .env, sem *.db/*.sqlite/*.tmp
+
+### 4. [APROVADOR]
+- Sintaxe: **PASSA**
+- Diff: **LIMPO** (apenas arquivo de escopo)
+- **STATUS: APROVADO**
+- Motivo: Correção de observabilidade mínima e focada, sintaxe válida, diff limpo, remove código duplicado de logging inline
+- Próximo alvo: revisar `_ponto_parse_data_hora` em ponto_module.py (linha 167) — múltiplos formatos de data tentados silenciosamente
+
+### Arquivos alterados
+- rmv-4.1/ponto_module.py
+
+### Commit
+- `git add rmv-4.1/ponto_module.py VERIFICACAO.md`
+- `git commit -m "fix(obs): adiciona logs em _ponto_min_esperado_data e _ponto_escala_info_data para diagnosticar fallbacks silenciosos"`
