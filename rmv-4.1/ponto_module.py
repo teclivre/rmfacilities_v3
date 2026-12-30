@@ -1272,8 +1272,11 @@ def register_ponto_routes(
                         _noc_ini_min = _h * 60 + _m
                         _h, _m = map(int, (_esc.periodo_noturno_fim or "05:00").split(":"))
                         _noc_fim_min = _h * 60 + _m
-            except Exception:
-                pass
+            except Exception as _e:
+                _log.warning(
+                    "_ponto_resumo_func_dia: falha ao ler período noturno da escala func_id=%s data=%s: %s",
+                    getattr(funcionario, 'id', '?'), data_ref, _e,
+                )
         noturno_min = sum(
             _calc_intersec_noturno(ini_dt, fim_dt, _noc_ini_min, _noc_fim_min)
             for ini_dt, fim_dt in intervalos_logicos
