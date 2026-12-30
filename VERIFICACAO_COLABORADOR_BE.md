@@ -9,22 +9,15 @@
 - nenhum
 
 ## MOTIVO:
-Bug real identificado no fluxo do colaborador: a função `_app_ponto_resumo_dia` (app.py linha 28996) calculava horas trabalhadas, esperadas, saldo, adicional noturno e intrajornada, mas **NÃO calculava horas extras (HE 50% e HE 100%)**. A versão RH equivalente (`_ponto_resumo_func_dia` em ponto_module.py linha 1078) calcula e retorna ambos os campos.
+Bug real identificado no fluxo do colaborador: o endpoint `/api/app/funcionario/me/ponto/resumo-mes` (app.py linha 29958) agregava totais de horas trabalhadas, esperadas, noturno e intrajornada, mas **NÃO agregava totais de horas extras (HE 50% e HE 100%)**. A função `_app_ponto_resumo_dia` agora retorna esses campos (`he_50_min`, `he_100_min`, etc.), mas o endpoint de resumo mensal não os somava.
 
-**Impacto corrigido:** Colaboradores agora conseguem ver suas horas extras no app (no resumo do dia, no espelho mensal e no histórico). Apenas o RH via as horas extras antes.
+**Impacto corrigido:** Colaboradores agora conseguem ver o total mensal de horas extras (HE 50% e HE 100%) no resumo leve do mês corrente.
 
-**Correção aplicada:** Adicionado cálculo de HE 50% e HE 100% em `_app_ponto_resumo_dia`, espelhando a lógica de `_ponto_resumo_func_dia` do ponto_module.py:
-1. Obter info da escala ativa no dia (tipo e tipo do dia)
-2. Verificar se é domingo ou feriado
-3. Aplicar regras:
-   - Escala 12x36: HE só na folga (50%), dia de trabalho não tem HE
-   - Domingo/feriado: HE 100%
-   - Demais dias: HE 50%
-   - Sem saldo positivo: sem HE
-4. Aplicar regra de HE mínima de autorização (60 min)
-5. Retornar 8 campos: `he_50_min_bruto`, `he_50_fmt_bruto`, `he_50_min`, `he_50_fmt`, `he_100_min_bruto`, `he_100_fmt_bruto`, `he_100_min`, `he_100_fmt`
-
-**Importante:** O cálculo de HE foi movido para DEPOIS da lógica de tipo de dia (férias, afastamento, feriado, etc.), para usar o `saldo` final ajustado.
+**Correção aplicada:** Adicionada agregação de `he_50_min` e `he_100_min` no loop do endpoint `api_app_ponto_resumo_mes` e retorno dos 4 novos campos no JSON:
+- `total_he_50_min`: total de minutos de HE 50% no mês
+- `total_he_50_fmt`: formato HH:MM do total HE 50%
+- `total_he_100_min`: total de minutos de HE 100% no mês
+- `total_he_100_fmt`: formato HH:MM do total HE 100%
 
 ## PROXIMO_ALVO:
-Validar se o endpoint `/api/app/funcionario/me/ponto/resumo-mes` também precisa agregar totais de HE 50% e HE 100%.
+Validar se o endpoint `/api/app/funcionario/me/ponto/historico` também precisa expor HE 50% e HE 100% por dia.
