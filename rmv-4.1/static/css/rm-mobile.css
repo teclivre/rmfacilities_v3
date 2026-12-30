@@ -449,6 +449,17 @@
     #tb-func th:nth-child(7), #tb-func td:nth-child(7) { min-width: 100px; } /* App */
     #tb-func th:nth-child(8), #tb-func td:nth-child(8) { min-width: 80px; }  /* Status */
     #tb-func th:nth-child(9), #tb-func td:nth-child(9) { min-width: 140px; } /* Ações */
+
+    /* Tabela de candidatos (RH) — mobile < 480px: 6 colunas com larguras mínimas */
+    #rh-pane-candidatos table {
+      min-width: 700px;
+    }
+    #rh-pane-candidatos th:nth-child(1), #rh-pane-candidatos td:nth-child(1) { min-width: 160px; } /* Nome */
+    #rh-pane-candidatos th:nth-child(2), #rh-pane-candidatos td:nth-child(2) { min-width: 130px; } /* Cargo desejado */
+    #rh-pane-candidatos th:nth-child(3), #rh-pane-candidatos td:nth-child(3) { min-width: 100px; } /* Cidade */
+    #rh-pane-candidatos th:nth-child(4), #rh-pane-candidatos td:nth-child(4) { min-width: 120px; } /* Contato */
+    #rh-pane-candidatos th:nth-child(5), #rh-pane-candidatos td:nth-child(5) { min-width: 100px; } /* Recebida em */
+    #rh-pane-candidatos th:nth-child(6), #rh-pane-candidatos td:nth-child(6) { min-width: 140px; } /* Ações */
   }
 }
 
