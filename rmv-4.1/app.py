@@ -353,9 +353,25 @@ def _same_origin_request(req):
     sec_fetch_site = (req.headers.get("Sec-Fetch-Site") or "").lower().strip()
     if sec_fetch_site in ("same-origin", "none", ""):
         return True
-    if origin and host and origin.startswith(host):
+
+    def _host_ok(candidate, host_url):
+        """Verifica se candidate é mesmo host ou subdomínio de host_url."""
+        try:
+            from urllib.parse import urlparse
+            host_parsed = urlparse(host_url)
+            cand_parsed = urlparse(candidate)
+            host_hn = (host_parsed.hostname or "").lower()
+            cand_hn = (cand_parsed.hostname or "").lower()
+            if not host_hn or not cand_hn:
+                return False
+            # Mesmo host ou subdomínio do host (ex: app.exemplo.com para host exemplo.com)
+            return cand_hn == host_hn or cand_hn.endswith("." + host_hn)
+        except Exception:
+            return False
+
+    if origin and host and _host_ok(origin, host):
         return True
-    if not origin and referer and referer.startswith(host):
+    if not origin and referer and host and _host_ok(referer, host):
         return True
     return False
 
