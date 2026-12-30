@@ -511,6 +511,18 @@
     #rh-esc-tb th:nth-child(2), #rh-esc-tb td:nth-child(2) { min-width: 100px; }  /* Tipo */
     #rh-esc-tb th:nth-child(3), #rh-esc-tb td:nth-child(3) { min-width: 120px; } /* Funcionários */
     #rh-esc-tb th:nth-child(4), #rh-esc-tb td:nth-child(4) { min-width: 140px; } /* Ações */
+
+    /* Tabela de feriados (RH) — mobile < 480px: 7 colunas */
+    #tb-feriados {
+      min-width: 820px;
+    }
+    #tb-feriados th:nth-child(1), #tb-feriados td:nth-child(1) { min-width: 90px; }   /* Data */
+    #tb-feriados th:nth-child(2), #tb-feriados td:nth-child(2) { min-width: 180px; } /* Descrição */
+    #tb-feriados th:nth-child(3), #tb-feriados td:nth-child(3) { min-width: 90px; }  /* Tipo */
+    #tb-feriados th:nth-child(4), #tb-feriados td:nth-child(4) { min-width: 110px; } /* Município */
+    #tb-feriados th:nth-child(5), #tb-feriados td:nth-child(5) { min-width: 70px; }  /* Estado */
+    #tb-feriados th:nth-child(6), #tb-feriados td:nth-child(6) { min-width: 120px; } /* Aplicação */
+    #tb-feriados th:nth-child(7), #tb-feriados td:nth-child(7) { min-width: 60px; }  /* Ações */
   }
 }
 

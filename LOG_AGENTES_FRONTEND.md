@@ -1,0 +1,35 @@
+# LOG_AGENTES_FRONTEND.md
+
+Projeto: rmfacilities_v3
+Branch: alfa
+Agente: FRONT-END UI
+Regra de saida: APENAS commit local na branch alfa (PROIBIDO rodar git push).
+Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; proibido ler/expor `.env`, `*.db`, `*.sqlite` ou `*.tmp`.
+
+## Escopo permitido
+- `rmv-4.1/templates/`
+- `rmv-4.1/static/`
+- Identidade visual: fundo `#0B1120`, cards `#0F172A`, destaques `#3B82F6`, fonte `Inter`.
+
+## Modelo de registro (anexar ao final de cada ciclo)
+- **DATA:** YYYY-MM-DD HH:MM
+- **AGENTE:** FRONT-END UI
+- **HASH_COMMIT:** `<hash curto>` (ou `NENHUM`)
+- **ARQUIVOS:** `<lista de arquivos alterados>`
+- **RESUMO_ALTERACAO:** `<descricao curta da correcao>`
+- **RISCO:** `BAIXO` | `MEDIO` | `ALTO`
+- **PENDENTE_PUSH:** `SIM` | `NAO`
+- **OBSERVACAO:** `<motivo se nao commitou / LOCK_CONFLICT / proximo alvo>`
+
+---
+
+## Registros
+
+- **DATA:** 2026-12-30 20:25
+- **AGENTE:** FRONT-END UI
+- **HASH_COMMIT:** da248c6e
+- **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css
+- **RESUMO_ALTERACAO:** Fix larguras mínimas das colunas da tabela de feriados (RH) em mobile < 480px — 7 colunas (Data, Descrição, Tipo, Município, Estado, Aplicação, Ações) com min-width por coluna e min-width da tabela 820px
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Correcao de responsividade consistente com tabelas anteriores (funcionarios, candidatos, ferias, exportacao, jornadas, escalas). Proximo alvo: tabela painel do dia (rh-pane-painel-dia) — 7 colunas podem ter problema similar.
