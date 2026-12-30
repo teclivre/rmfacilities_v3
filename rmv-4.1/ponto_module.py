@@ -1104,7 +1104,11 @@ def register_ponto_routes(
                 PontoAfastamento.data_inicio <= data_str,
                 PontoAfastamento.data_fim >= data_str,
             ).order_by(PontoAfastamento.data_inicio.desc(), PontoAfastamento.id.desc()).first()
-        except Exception:
+        except Exception as _e:
+            _log.warning(
+                "_afastamento_ativo_na_data: falha ao consultar afastamento func_id=%s data=%s: %s",
+                funcionario_id, data_ref, _e,
+            )
             return None
 
     def _ponto_resumo_func_dia(funcionario, data_ref, _marcacoes=None, _feriados=None):
