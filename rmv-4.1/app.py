@@ -690,13 +690,21 @@ def _jornada_minutos_dia_cfg(dia_cfg):
             # (turno noturno real, ex: 22:00-05:00). Se saída >= 06:00 com saída < entrada
             # é horário invertido por engano (ex: 14:00-09:00) — retorna 0 e força correção.
             if saida_min >= 360:  # saída >= 06:00: não é turno noturno legítimo
+                app.logger.warning(
+                    "_jornada_minutos_dia_cfg: horário invertido (saida >= 06:00 e saida <= entrada) — entrada=%s saida=%s intervalo=%s",
+                    ent, sai, intervalo,
+                )
                 return 0
             saida_min += 24 * 60
         # BUG-FIX 2: intervalo não pode ser maior que a jornada bruta (evita minutos negativos)
         duracao_bruta = saida_min - entrada_min
         intervalo = min(intervalo, max(0, duracao_bruta - 1))
         return max(0, duracao_bruta - intervalo)
-    except Exception:
+    except Exception as exc:
+        app.logger.warning(
+            "_jornada_minutos_dia_cfg: exceção ao calcular minutos — dia_cfg=%s erro=%s",
+            dia_cfg, exc,
+        )
         return 0
 
 

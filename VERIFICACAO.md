@@ -93,3 +93,38 @@ Data: 2026-12-30
 ### Commit
 - `git add rmv-4.1/app.py VERIFICACAO.md`
 - `git commit -m "fix(logs): move _mask_email/_mask_phone antes de _mask_sensitive_text para ativar mascaramento real"`
+
+---
+
+## Ciclo: BACK-END (ciclo autônomo 4 agentes)
+Branch: alfa
+Data: 2026-12-30
+
+### 1. [CACADOR DE BUGS]
+- Leitura: VERIFICACAO.md + git log -n 5 --oneline
+- Bug alvo: **_jornada_minutos_dia_cfg silencia erros sem log** em app.py:679 — `except Exception:` captura tudo e retorna 0 sem diagnóstico, dificultando debug de jornadas inválidas
+- Problema: Horário invertido (ex: 14:00-09:00) ou parse error retorna 0 silenciosamente
+- Escopo: BACK-END (rmv-4.1/app.py) — não repetido (e9aefb26 SQLite, 6acc7f51 CSRF, 46395e14 logs)
+
+### 2. [CORRETOR]
+- Correção mínima em `rmv-4.1/app.py` (linhas 693-705): adiciona `app.logger.warning` antes de retornar 0 em ambos os caminhos (horário invertido e exceção genérica)
+- Loga: entrada, saída, intervalo e erro para diagnóstico
+- PROIBIDO: mexer em templates/, static/, instalar pacotes — **respeitado**
+
+### 3. [SUPERVISOR]
+- `python3 -m py_compile rmv-4.1/app.py` → **OK (sem erros)**
+- `git diff` → apenas `rmv-4.1/app.py` alterado, sem vazamento de escopo, sem .env, sem *.db/*.sqlite/*.tmp
+
+### 4. [APROVADOR]
+- Sintaxe: **PASSA**
+- Diff: **LIMPO** (apenas arquivo de escopo)
+- **STATUS: APROVADO**
+- Motivo: Correção de observabilidade mínima e focada, sintaxe válida, diff limpo
+- Próximo alvo: revisar `_jornada_normalizar_grade` (app.py:726) — validação de intervalo vs duração bruta pode silenciar sem log claro
+
+### Arquivos alterados
+- rmv-4.1/app.py
+
+### Commit
+- `git add rmv-4.1/app.py VERIFICACAO.md`
+- `git commit -m "fix(obs): adiciona logs em _jornada_minutos_dia_cfg para diagnosticar jornadas inválidas"`
