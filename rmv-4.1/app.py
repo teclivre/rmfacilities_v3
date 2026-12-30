@@ -15206,17 +15206,26 @@ def api_ponto_coletivo_marcar():
     if (lat is None) != (lon is None):
         return jsonify({"ok": False, "erro": "Localização inválida. Tente novamente."}), 400
 
-    hoje_ref = utcnow().date()
-    if _app_funcionario_em_ferias_na_data(funcionario, hoje_ref):
+    data_hora = utcnow()
+    bloqueio_intervalo = _app_ponto_bloqueio_intervalo(
+        funcionario.id, data_hora
+    )
+    if bloqueio_intervalo:
+        return bloqueio_intervalo
+    data_ref = _app_ponto_data_ref_efetiva(funcionario, data_hora) or data_hora.date()
+
+    # Validar férias/afastamento na data EFETIVA da batida (data_ref), não em "hoje".
+    # Isso impede burla: sincronizar batida de dia em que estava de férias/atestado.
+    if _app_funcionario_em_ferias_na_data(funcionario, data_ref):
         return jsonify({"ok": False, "erro": "Este colaborador está de férias e não pode bater ponto neste período."}), 400
     status_atual = _status_norm(funcionario.status or "Ativo")
     if not _status_permite_ponto(funcionario.status):
         return jsonify({"ok": False, "erro": "Somente colaboradores ativos podem bater ponto."}), 400
 
-    data_hoje = hoje_ref.strftime("%Y-%m-%d")
-    af_hoje = _afastamento_ativo_na_data(funcionario.id, data_hoje)
-    if af_hoje:
-        _tipo_raw = (af_hoje.tipo or "").strip()
+    data_ref_str = data_ref.strftime("%Y-%m-%d")
+    af = _afastamento_ativo_na_data(funcionario.id, data_ref_str)
+    if af:
+        _tipo_raw = (af.tipo or "").strip()
         tipo_label = {
             "atestado": "Atestado médico",
             "atestado medico": "Atestado médico",
@@ -15225,15 +15234,8 @@ def api_ponto_coletivo_marcar():
             "licença": "Licença",
             "outros": "Afastamento",
         }.get(_tipo_raw.lower(), _tipo_raw or "Afastamento")
-        return jsonify({"ok": False, "erro": f"{tipo_label} registrado para hoje. Não é possível bater ponto."}), 400
+        return jsonify({"ok": False, "erro": f"{tipo_label} registrado para {data_ref.strftime('%d/%m/%Y')}. Não é possível bater ponto."}), 400
 
-    data_hora = utcnow()
-    bloqueio_intervalo = _app_ponto_bloqueio_intervalo(
-        funcionario.id, data_hora
-    )
-    if bloqueio_intervalo:
-        return bloqueio_intervalo
-    data_ref = _app_ponto_data_ref_efetiva(funcionario, data_hora) or data_hora.date()
     bloqueio = _app_ponto_exigir_dia_aberto(funcionario.id, data_ref)
     if bloqueio:
         return bloqueio
