@@ -337,6 +337,13 @@
       padding: 12px 10px;
     }
   }
+
+  /* Corrige alinhamento vertical do badge de tendência (.rm-dash-tendencia)
+     com o ícone SVG (26px) no .rm-dash-head — line-height: 1 garante
+     que o texto de 10px centre dentro do padding 2px 8px */
+  .rm-dash-tendencia {
+    line-height: 1;
+  }
 }
 
 /* ========================================================================
