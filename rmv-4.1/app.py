@@ -923,14 +923,22 @@ class Escala(db.Model):
                 "intervalo_min": dia_info.get("intervalo_min", 0),
                 "noturno": dia_info.get("noturno", False),
             }
-        except Exception:
+        except Exception as _e:
+            app.logger.warning(
+                "Escala id=%s: erro em get_horarios_dia(%s): %s",
+                self.id, dia_ciclo_indice, _e,
+            )
             return None
 
     def to_dict(self):
         d = {c.name: getattr(self, c.name) for c in self.__table__.columns}
         try:
             d["ciclo"] = json.loads(self.ciclo_json or "{}")
-        except Exception:
+        except Exception as _e:
+            app.logger.warning(
+                "Escala id=%s: erro ao parsear ciclo_json em to_dict: %s",
+                self.id, _e,
+            )
             d["ciclo"] = {}
         d["funcionarios_count"] = (
             EscalaFuncionario.query.filter_by(escala_id=self.id, ativo=True).count()

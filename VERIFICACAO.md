@@ -199,3 +199,39 @@ Data: 2026-12-30
 ### Commit
 - `git add rmv-4.1/app.py VERIFICACAO.md`
 - `git commit -m "fix(obs): adiciona log em _jornada_extrair_grade para diagnosticar falha de parse JSON"`
+
+---
+
+## Ciclo: BACK-END (ciclo autônomo 4 agentes)
+Branch: alfa
+Data: 2026-12-30
+
+### 1. [CACADOR DE BUGS]
+- Leitura: VERIFICACAO.md + git log -n 5 --oneline
+- Bug alvo: **Escala.get_horarios_dia e Escala.to_dict silenciam exceções** em app.py:926 e 933 — `except Exception: return None` e `except Exception: d["ciclo"] = {}` sem log
+- Problema: Parse error de `ciclo_json` retorna None/{} silenciosamente, dificultando diagnóstico de escalas corrompidas
+- Escopo: BACK-END (rmv-4.1/app.py) — não repetido (e9aefb26 SQLite, 6acc7f51 CSRF, 46395e14 logs, 74ba9380 obs, 871e026c obs, 7734b1f1 obs)
+
+### 2. [CORRETOR]
+- Correção mínima em `rmv-4.1/app.py` (linhas 926-931 e 933-938): adiciona `app.logger.warning` nas duas funções antes de fallback
+- Loga: escala_id, dia_ciclo_indice (ou contexto) e erro para diagnóstico
+- PROIBIDO: mexer em templates/, static/ — **respeitado**
+- Pacotes instalados: **nenhum** (apenas stdlib `json` já usado)
+
+### 3. [SUPERVISOR]
+- `python3 -m py_compile rmv-4.1/app.py` → **OK (sem erros)**
+- `git diff` → apenas `rmv-4.1/app.py` alterado, sem vazamento de escopo, sem .env, sem *.db/*.sqlite/*.tmp
+
+### 4. [APROVADOR]
+- Sintaxe: **PASSA**
+- Diff: **LIMPO** (apenas arquivo de escopo)
+- **STATUS: APROVADO**
+- Motivo: Correção de observabilidade mínima e focada, sintaxe válida, diff limpo
+- Próximo alvo: revisar `is_noturno_dia` em `Escala` (app.py:893) — já tem log, mas verificar `get_horarios_dia` callers
+
+### Arquivos alterados
+- rmv-4.1/app.py
+
+### Commit
+- `git add rmv-4.1/app.py VERIFICACAO.md`
+- `git commit -m "fix(obs): adiciona logs em Escala.get_horarios_dia e Escala.to_dict para diagnosticar ciclo_json corrompido"`
