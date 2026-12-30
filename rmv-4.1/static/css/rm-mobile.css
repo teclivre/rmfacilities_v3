@@ -323,6 +323,12 @@
   body.mobile-menu-open {
     overflow: hidden;
   }
+
+  /* Dashboard mobile: melhora contraste do label secundário (--text-muted #94A3B8
+     sobre --bg-card #0F172A = ~6.7:1) para #A5B4C3 (~7.9:1), mantendo hierarquia visual */
+  .rm-dash-label {
+    color: #A5B4C3;
+  }
 }
 
 /* ========================================================================
