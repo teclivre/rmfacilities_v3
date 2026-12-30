@@ -9,14 +9,15 @@
 - nenhum
 
 ## MOTIVO:
-Bug real identificado no fluxo do colaborador: a função `_app_ponto_max_marcacoes_dia` (app.py linha 28886) usava `localnow().date()` (hoje) para determinar a escala do dia e calcular o número esperado de marcações (4 com intervalo, 2 sem). Porém, essa função é chamada de `_app_ponto_resumo_dia` que recebe um parâmetro `data_ref` (a data consultada). Para consultas de dias passados ou futuros, o retorno era incorreto — sempre baseado na escala de hoje, não da data consultada.
+Bug real identificado no fluxo do colaborador: nos endpoints `/api/app/funcionario/me/ponto/marcar` e `/api/app/funcionario/me/ponto/marcar-qr` (app.py linhas 29237 e 29522), as validações de férias e afastamento/atestado usavam `utcnow().date()` (hoje) para verificar se o colaborador pode bater ponto. Porém, o endpoint `/marcar` aceita marcações offline (`data_hora_cliente`) de até 24h no passado, e ambos os endpoints calculam `data_ref` (data efetiva considerando turno noturno) depois das validações. Isso permitia que um colaborador em férias/atestado ontem sincronizasse uma batida referente a ontem hoje, burlando a validação.
 
-**Impacto corrigido:** No histórico de ponto ou espelho mensal, dias com escala diferente de hoje (ex: folga no domingo, turno noturno em dia específico) agora mostram `max_marcacoes_dia` correto baseado na escala do dia consultado.
+**Impacto corrigido:** Agora as validações de férias e afastamento usam `data_ref` (a data efetiva da batida, que considera turno noturno cruzando meia-noite) em vez de "hoje". A mensagem de erro também mostra a data correta.
 
-**Correção aplicada:** 
-1. Adicionado parâmetro `data_ref` à função `_app_ponto_max_marcacoes_dia`
-2. Substituído `localnow().date()` por `data_ref` na consulta de escala
-3. Atualizada a chamada em `_app_ponto_resumo_dia` passando `data_ref`
+**Correção aplicada em ambos endpoints:**
+1. Removidas validações antecipadas que usavam `utcnow().date()`
+2. Validações movidas para DEPOIS do cálculo de `data_ref = _app_ponto_data_ref_efetiva(f, data_hora) or data_hora.date()`
+3. Uso de `data_ref` em `_app_funcionario_em_ferias_na_data(f, data_ref)` e `_afastamento_ativo_na_data(f.id, data_ref_str)`
+4. Mensagem de erro atualizada para mostrar `data_ref.strftime('%d/%m/%Y')`
 
 ## PROXIMO_ALVO:
-Validar se há outras funções que usam `localnow().date()` indevidamente em vez do parâmetro de data da consulta (ex: `_app_ponto_max_marcacoes_dia` era a principal, verificar `_app_is_feriado_para_funcionario` etc).
+Validar se há outros endpoints de ponto (ex: `/api/ponto/coletivo/marcar`, ajustes admin) com validações semelhantes usando "hoje" indevidamente.

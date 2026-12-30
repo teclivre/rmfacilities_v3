@@ -29239,33 +29239,7 @@ def api_app_ponto_dia_me():
 @app_func_required
 def api_app_ponto_marcar_me():
     f = g.app_funcionario
-    hoje_ref = utcnow().date()
-    if _app_funcionario_em_ferias_na_data(f, hoje_ref):
-        return jsonify(
-            {"erro": "Você está de férias e não pode registrar ponto neste período. Em caso de dúvida, contate o RH."}
-        ), 400
-    status_atual = _status_norm(f.status or "Ativo")
-    if not _status_permite_ponto(f.status):
-        return jsonify(
-            {"erro": "Somente funcionários ativos ou em aviso prévio podem registrar ponto."}
-        ), 400
     dados = request.json or {}
-    # Verificar se há atestado/afastamento ativo para hoje
-    data_hoje = utcnow().date().strftime("%Y-%m-%d")
-    af_hoje = _afastamento_ativo_na_data(f.id, data_hoje)
-    if af_hoje:
-        _tipo_raw = (af_hoje.tipo or "").strip()
-        tipo_label = {
-            "atestado": "Atestado médico",
-            "atestado medico": "Atestado médico",
-            "atestado médico": "Atestado médico",
-            "licenca": "Licença",
-            "licença": "Licença",
-            "outros": "Afastamento",
-        }.get(_tipo_raw.lower(), _tipo_raw or "Afastamento")
-        return jsonify(
-            {"erro": f"{tipo_label} registrado para hoje. Você não pode bater ponto neste período. Procure o RH se houver algum erro."}
-        ), 400
     tipo = (dados.get("tipo") or "").strip().lower()
     observacao = (dados.get("observacao") or "").strip()[:500]
     marca_celular = (dados.get("marca_celular") or dados.get("device_brand") or "").strip()[:60]
@@ -29304,6 +29278,33 @@ def api_app_ponto_marcar_me():
     if bloqueio_intervalo:
         return bloqueio_intervalo
     data_ref = _app_ponto_data_ref_efetiva(f, data_hora) or data_hora.date()
+    # Validar férias/afastamento na data EFETIVA da batida (data_ref), não em "hoje".
+    # Isso impede burla: sincronizar batida offline de dia em que estava de férias/atestado.
+    if _app_funcionario_em_ferias_na_data(f, data_ref):
+        return jsonify(
+            {"erro": "Você está de férias e não pode registrar ponto neste período. Em caso de dúvida, contate o RH."}
+        ), 400
+    status_atual = _status_norm(f.status or "Ativo")
+    if not _status_permite_ponto(f.status):
+        return jsonify(
+            {"erro": "Somente funcionários ativos ou em aviso prévio podem registrar ponto."}
+        ), 400
+    # Verificar se há atestado/afastamento ativo na data da batida
+    data_ref_str = data_ref.strftime("%Y-%m-%d")
+    af = _afastamento_ativo_na_data(f.id, data_ref_str)
+    if af:
+        _tipo_raw = (af.tipo or "").strip()
+        tipo_label = {
+            "atestado": "Atestado médico",
+            "atestado medico": "Atestado médico",
+            "atestado médico": "Atestado médico",
+            "licenca": "Licença",
+            "licença": "Licença",
+            "outros": "Afastamento",
+        }.get(_tipo_raw.lower(), _tipo_raw or "Afastamento")
+        return jsonify(
+            {"erro": f"{tipo_label} registrado para {data_ref.strftime('%d/%m/%Y')}. Você não pode bater ponto neste período. Procure o RH se houver algum erro."}
+        ), 400
     bloqueio = _app_ponto_exigir_dia_aberto(f.id, data_ref)
     if bloqueio:
         return bloqueio
@@ -29522,27 +29523,7 @@ def api_app_ponto_marcar_qr_me():
     """Variante de /ponto/marcar que usa um token efêmero gerado pelo totem
     (QR Code). O token comprova presença física e dispensa a checagem de geofence."""
     f = g.app_funcionario
-    hoje_ref = utcnow().date()
-    if _app_funcionario_em_ferias_na_data(f, hoje_ref):
-        return jsonify({"erro": "Você está de férias e não pode registrar ponto neste período."}), 400
-    status_atual = _status_norm(f.status or "Ativo")
-    if not _status_permite_ponto(f.status):
-        return jsonify({"erro": "Somente funcionários ativos ou em aviso prévio podem registrar ponto."}), 400
     dados = request.json or {}
-    # Verificar afastamento/atestado ativo
-    data_hoje = utcnow().date().strftime("%Y-%m-%d")
-    af_hoje = _afastamento_ativo_na_data(f.id, data_hoje)
-    if af_hoje:
-        _tipo_raw = (af_hoje.tipo or "").strip()
-        tipo_label = {
-            "atestado": "Atestado médico",
-            "atestado medico": "Atestado médico",
-            "atestado médico": "Atestado médico",
-            "licenca": "Licença",
-            "licença": "Licença",
-            "outros": "Afastamento",
-        }.get(_tipo_raw.lower(), _tipo_raw or "Afastamento")
-        return jsonify({"erro": f"{tipo_label} registrado para hoje. Você não pode bater ponto neste período."}), 400
     qr_token = (dados.get("qr_token") or "").strip()
     if not qr_token:
         return jsonify({"erro": "qr_token obrigatorio"}), 400
@@ -29570,6 +29551,26 @@ def api_app_ponto_marcar_qr_me():
     if bloqueio_intervalo:
         return bloqueio_intervalo
     data_ref = _app_ponto_data_ref_efetiva(f, data_hora) or data_hora.date()
+    # Validar férias/afastamento na data EFETIVA da batida (data_ref), não em "hoje".
+    if _app_funcionario_em_ferias_na_data(f, data_ref):
+        return jsonify({"erro": "Você está de férias e não pode registrar ponto neste período."}), 400
+    status_atual = _status_norm(f.status or "Ativo")
+    if not _status_permite_ponto(f.status):
+        return jsonify({"erro": "Somente funcionários ativos ou em aviso prévio podem registrar ponto."}), 400
+    # Verificar se há atestado/afastamento ativo na data da batida
+    data_ref_str = data_ref.strftime("%Y-%m-%d")
+    af = _afastamento_ativo_na_data(f.id, data_ref_str)
+    if af:
+        _tipo_raw = (af.tipo or "").strip()
+        tipo_label = {
+            "atestado": "Atestado médico",
+            "atestado medico": "Atestado médico",
+            "atestado médico": "Atestado médico",
+            "licenca": "Licença",
+            "licença": "Licença",
+            "outros": "Afastamento",
+        }.get(_tipo_raw.lower(), _tipo_raw or "Afastamento")
+        return jsonify({"erro": f"{tipo_label} registrado para {data_ref.strftime('%d/%m/%Y')}. Você não pode bater ponto neste período."}), 400
     bloqueio = _app_ponto_exigir_dia_aberto(f.id, data_ref)
     if bloqueio:
         return bloqueio
