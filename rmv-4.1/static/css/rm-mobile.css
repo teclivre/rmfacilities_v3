@@ -474,6 +474,15 @@
     #rh-pane-ferias-gestao th:nth-child(7), #rh-pane-ferias-gestao td:nth-child(7) { min-width: 80px; }  /* Faltas/ano */
     #rh-pane-ferias-gestao th:nth-child(8), #rh-pane-ferias-gestao td:nth-child(8) { min-width: 130px; } /* Direito CLT */
     #rh-pane-ferias-gestao th:nth-child(9), #rh-pane-ferias-gestao td:nth-child(9) { min-width: 100px; } /* Status */
+
+    /* Tabela de exportação (RH) — mobile < 480px: 4 colunas com larguras mínimas */
+    #rh-pane-exportar table {
+      min-width: 640px;
+    }
+    #rh-pane-exportar th:nth-child(1), #rh-pane-exportar td:nth-child(1) { min-width: 60px; }   /* RE */
+    #rh-pane-exportar th:nth-child(2), #rh-pane-exportar td:nth-child(2) { min-width: 180px; } /* Nome */
+    #rh-pane-exportar th:nth-child(3), #rh-pane-exportar td:nth-child(3) { min-width: 160px; } /* Posto */
+    #rh-pane-exportar th:nth-child(4), #rh-pane-exportar td:nth-child(4) { min-width: 160px; } /* Empresa */
   }
 }
 
