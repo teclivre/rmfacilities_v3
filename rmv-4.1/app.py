@@ -29896,11 +29896,15 @@ def api_app_ponto_resumo_mes():
     ano, mes = hoje.year, hoje.month
     total_trab = 0
     total_esp = 0
+    total_noturno = 0
+    total_intrajornada = 0
     for dia in range(1, hoje.day + 1):
         data_ref = date(ano, mes, dia)
         resumo = _app_ponto_resumo_dia(f, data_ref)
         total_trab += resumo.get("horas_trabalhadas_min") or 0
         total_esp += resumo.get("horas_esperadas_min") or 0
+        total_noturno += resumo.get("noturno_min") or 0
+        total_intrajornada += resumo.get("intrajornada_min") or 0
     saldo = total_trab - total_esp
     sinal = "+" if saldo >= 0 else "-"
     return jsonify(
@@ -29909,6 +29913,10 @@ def api_app_ponto_resumo_mes():
             "total_trabalhado_fmt": f"{total_trab // 60:02d}:{total_trab % 60:02d}",
             "total_trabalhado_min": total_trab,
             "total_esperado_min": total_esp,
+            "total_noturno_min": total_noturno,
+            "total_noturno_fmt": f"{total_noturno // 60:02d}:{total_noturno % 60:02d}",
+            "total_intrajornada_min": total_intrajornada,
+            "total_intrajornada_fmt": f"{total_intrajornada // 60:02d}:{total_intrajornada % 60:02d}",
             "saldo_min": saldo,
             "saldo_fmt": f"{sinal}{abs(saldo) // 60:02d}:{abs(saldo) % 60:02d}",
         }
