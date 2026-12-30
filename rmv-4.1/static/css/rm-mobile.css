@@ -483,6 +483,16 @@
     #rh-pane-exportar th:nth-child(2), #rh-pane-exportar td:nth-child(2) { min-width: 180px; } /* Nome */
     #rh-pane-exportar th:nth-child(3), #rh-pane-exportar td:nth-child(3) { min-width: 160px; } /* Posto */
     #rh-pane-exportar th:nth-child(4), #rh-pane-exportar td:nth-child(4) { min-width: 160px; } /* Empresa */
+
+    /* Tabela de jornada (RH) — mobile < 480px: 5 colunas com larguras mínimas */
+    #rh-pane-jornada table {
+      min-width: 580px;
+    }
+    #rh-pane-jornada th:nth-child(1), #rh-pane-jornada td:nth-child(1) { min-width: 80px; }  /* Dia */
+    #rh-pane-jornada th:nth-child(2), #rh-pane-jornada td:nth-child(2) { min-width: 90px; }  /* Trabalha? */
+    #rh-pane-jornada th:nth-child(3), #rh-pane-jornada td:nth-child(3) { min-width: 120px; } /* Entrada */
+    #rh-pane-jornada th:nth-child(4), #rh-pane-jornada td:nth-child(4) { min-width: 120px; } /* Saída */
+    #rh-pane-jornada th:nth-child(5), #rh-pane-jornada td:nth-child(5) { min-width: 130px; } /* Intervalo (min) */
   }
 }
 
