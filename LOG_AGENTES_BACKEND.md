@@ -132,3 +132,16 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
 - **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Proximo alvo: revisar outros except sem log restantes em ponto_module.py e nfse_*.py.
+
+---
+
+### Ciclo: 2026-12-30 20:53
+- **DATA:** 2026-12-30 20:53
+- **AGENTE:** BACK-END GERAL
+- **HASH_COMMIT:** 255297fc
+- **ARQUIVOS:** rmv-4.1/ponto_module.py
+- **RESUMO_ALTERACAO:** Adiciona log de warning em preview escala (linha 1994) que silenciava falha ao calcular carga_horaria_min_dia com minutos = 0 sem diagnostico
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Proximo alvo: revisar outros except sem log restantes em ponto_module.py e nfse_*.py.
