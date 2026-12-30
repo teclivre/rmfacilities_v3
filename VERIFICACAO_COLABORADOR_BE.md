@@ -9,15 +9,14 @@
 - nenhum
 
 ## MOTIVO:
-Bug real identificado no fluxo do colaborador: o endpoint `/api/ponto/coletivo/marcar` (app.py linha 15180) validava férias e afastamento/atestado usando `utcnow().date()` (hoje) antes de calcular `data_ref` (data efetiva considerando turno noturno). Isso permitia a mesma burla dos endpoints do app: colaborador em férias/atestado ontem poderia ter batida registrada hoje referente a ontem.
+Bug real identificado no fluxo do colaborador: a função `_app_ponto_min_esperado_jornada` (app.py linha 28718) não tratava formato decimal de jornada (ex: "8,5" ou "8.5" = 8h30min), enquanto a versão admin em `ponto_module.py` (`_ponto_min_esperado_jornada`, linha 189) já tinha esse fix (BUG-FIX 18).
 
-**Impacto corrigido:** Mesmo bug corrigido nos endpoints `/api/app/funcionario/me/ponto/marcar` e `/marcar-qr` - validação agora usa a data efetiva da batida (`data_ref`) em vez de "hoje".
+**Impacto corrigido:** Colaboradores com jornada cadastrada como "8,5" (formato decimal brasileiro) tinham horas esperadas calculadas como 8h (480 min) em vez de 8h30min (510 min). Isso fazia parecer que eles tinham 30min de hora extra TODOS OS DIAS no app do colaborador e no espelho de ponto.
 
-**Correção aplicada:**
-1. Removida validação antecipada que usava `utcnow().date()` 
-2. Cálculo de `data_ref = _app_ponto_data_ref_efetiva(funcionario, data_hora) or data_hora.date()` movido para ANTES das validações
-3. Validações de férias e afastamento usam `data_ref` em vez de "hoje"
-4. Mensagem de erro atualizada para mostrar `data_ref.strftime('%d/%m/%Y')`
+**Correção aplicada:** Adicionado parsing de formato decimal (vírgula ou ponto) no `_app_ponto_min_esperado_jornada`, espelhando a lógica do ponto_module.py:
+1. Regex `\b(\d{1,2})[,\.](\d)\.?\b` para capturar "8,5" ou "8.5"
+2. Calcular `horas * 60 + (frac * 60 // 10)` onde frac é o dígito decimal (5 -> 30min)
+3. Também adicionada validação de ranges (horas > 23, minutos > 59) para consistência com ponto_module.py
 
 ## PROXIMO_ALVO:
-Verificar se endpoints de ajuste admin (`/api/ponto/ajuste`, `/api/ponto/marcacao/<id>` PUT/DELETE) têm validações semelhantes usando "hoje" indevidamente.
+Validar se há outros locais onde a jornada texto é parseada sem o fix decimal (ex: `_app_ponto_min_esperado_jornada_data`).

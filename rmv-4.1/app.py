@@ -28725,11 +28725,22 @@ def _app_ponto_min_esperado_jornada(funcionario):
     jornada = str(funcionario.jornada or "").strip().lower()
     if not jornada:
         return 8 * 60
+    # BUG-FIX 18: tratar formato decimal ex: "8,5" ou "8.5" (= 8h30min)
+    match_decimal = re.search(r"\b(\d{1,2})[,\.](\d)\.?\b", jornada)
+    if match_decimal:
+        horas = max(0, min(16, int(match_decimal.group(1))))
+        frac = int(match_decimal.group(2))
+        return horas * 60 + (frac * 60 // 10)
     m = re.search(r"(\d{1,2})\s*[:h]\s*(\d{1,2})", jornada)
     if m:
-        h = max(0, min(16, int(m.group(1))))
-        mm = max(0, min(59, int(m.group(2))))
-        return h * 60 + mm
+        horas = int(m.group(1))
+        minutos = int(m.group(2))
+        # Validar ranges — rejeita valores inválidos como "25:80"
+        if horas > 23 or minutos > 59:
+            return 8 * 60
+        horas = max(0, min(16, horas))
+        minutos = max(0, min(59, minutos))
+        return horas * 60 + minutos
     m = re.search(r"\b(\d{1,2})\b", jornada)
     if m:
         h = max(0, min(16, int(m.group(1))))
