@@ -895,7 +895,11 @@ def register_ponto_routes(
     def _ponto_marcacoes_dia(funcionario_id, data_ref):
         try:
             funcionario = db.session.get(Funcionario, funcionario_id)
-        except Exception:
+        except Exception as _e:
+            _log.warning(
+                "_ponto_marcacoes_dia: falha ao consultar funcionario id=%s data=%s: %s",
+                funcionario_id, data_ref, _e,
+            )
             funcionario = None
 
         def _data_efetiva_marcacao(dt):
