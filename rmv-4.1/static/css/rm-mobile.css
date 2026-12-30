@@ -405,6 +405,34 @@
   .rm-modal-body {
     max-height: calc(100dvh - 160px);
   }
+
+  /* Popover "Acesso rápido" — mobile: position: fixed para permanecer na viewport
+     ao fazer scroll, com clamp para não sair das bordas da tela */
+  .rm-popover {
+    position: fixed;
+    left: auto;
+    right: auto;
+    top: auto;
+    bottom: auto;
+    transform: none;
+    opacity: 1;
+    display: none;
+    min-width: 200px;
+    max-width: calc(100vw - 24px);
+    box-shadow: var(--rm-shadow-md), 0 0 0 1px var(--rm-border);
+  }
+  .rm-popover::before {
+    display: none;
+  }
+  .rm-popover-item {
+    min-height: 44px;
+    font-size: 14px;
+    padding: 12px 14px;
+  }
+  .rm-popover-item svg {
+    width: 18px;
+    height: 18px;
+  }
 }
 
 /* ========================================================================

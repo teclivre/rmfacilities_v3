@@ -6730,8 +6730,16 @@ function toggleAcessoRapidoPopover(ev){
     fecharAcessoRapidoPopover();
     return;
   }
-  pop.style.left=rect.left+'px';
-  pop.style.top=(rect.bottom+6)+'px';
+  // Clamp para não sair da viewport (mobile: position: fixed)
+  const popRect=pop.getBoundingClientRect();
+  const vw=window.innerWidth, vh=window.innerHeight;
+  let left=rect.left;
+  let top=rect.bottom+6;
+  if(left+popRect.width>vw-12) left=vw-12-popRect.width;
+  if(left<12) left=12;
+  if(top+popRect.height>vh-12) top=rect.top-6-popRect.height;
+  pop.style.left=left+'px';
+  pop.style.top=top+'px';
   pop.style.display='block';
   // reflow para ativar transição
   requestAnimationFrame(()=>{pop.style.opacity='1';pop.style.transform='translateY(0)';});
