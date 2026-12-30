@@ -460,6 +460,20 @@
     #rh-pane-candidatos th:nth-child(4), #rh-pane-candidatos td:nth-child(4) { min-width: 120px; } /* Contato */
     #rh-pane-candidatos th:nth-child(5), #rh-pane-candidatos td:nth-child(5) { min-width: 100px; } /* Recebida em */
     #rh-pane-candidatos th:nth-child(6), #rh-pane-candidatos td:nth-child(6) { min-width: 140px; } /* Ações */
+
+    /* Tabela de férias (RH) — mobile < 480px: 9 colunas com larguras mínimas */
+    #rh-pane-ferias-gestao table {
+      min-width: 880px;
+    }
+    #rh-pane-ferias-gestao th:nth-child(1), #rh-pane-ferias-gestao td:nth-child(1) { min-width: 60px; }   /* RE */
+    #rh-pane-ferias-gestao th:nth-child(2), #rh-pane-ferias-gestao td:nth-child(2) { min-width: 180px; } /* Colaborador */
+    #rh-pane-ferias-gestao th:nth-child(3), #rh-pane-ferias-gestao td:nth-child(3) { min-width: 120px; } /* Função */
+    #rh-pane-ferias-gestao th:nth-child(4), #rh-pane-ferias-gestao td:nth-child(4) { min-width: 120px; } /* Empresa */
+    #rh-pane-ferias-gestao th:nth-child(5), #rh-pane-ferias-gestao td:nth-child(5) { min-width: 160px; } /* Período de férias */
+    #rh-pane-ferias-gestao th:nth-child(6), #rh-pane-ferias-gestao td:nth-child(6) { min-width: 70px; }  /* Dias */
+    #rh-pane-ferias-gestao th:nth-child(7), #rh-pane-ferias-gestao td:nth-child(7) { min-width: 80px; }  /* Faltas/ano */
+    #rh-pane-ferias-gestao th:nth-child(8), #rh-pane-ferias-gestao td:nth-child(8) { min-width: 130px; } /* Direito CLT */
+    #rh-pane-ferias-gestao th:nth-child(9), #rh-pane-ferias-gestao td:nth-child(9) { min-width: 100px; } /* Status */
   }
 }
 
