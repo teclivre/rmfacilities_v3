@@ -28883,11 +28883,12 @@ def _app_ponto_fmt_minutos(total, signed=False):
     return f"{sinal}{minutos // 60:02d}:{minutos % 60:02d}"
 
 
-def _app_ponto_max_marcacoes_dia(funcionario):
+def _app_ponto_max_marcacoes_dia(funcionario, data_ref):
     """Retorna quantas marcações são esperadas em um dia completo para este funcionário.
-    4 se a escala do dia tem intervalo, 2 se não tem, 4 por padrão."""
+    4 se a escala do dia tem intervalo, 2 se não tem, 4 por padrão.
+    Usa data_ref (não localnow()) para consultar a escala correta do dia."""
     try:
-        esc_info = _app_ponto_escala_info_data(funcionario, localnow().date())
+        esc_info = _app_ponto_escala_info_data(funcionario, data_ref)
         if esc_info:
             dia_info = esc_info.get("dia_info") or {}
             hi = (dia_info.get("hora_intervalo_inicio") or "").strip()
@@ -29087,7 +29088,7 @@ def _app_ponto_resumo_dia(funcionario, data_ref):
 
     prox = _app_ponto_tipo_esperado(marcacoes)
     # Calcular limite de marcações e pendentes de faltando
-    max_marc = _app_ponto_max_marcacoes_dia(funcionario)
+    max_marc = _app_ponto_max_marcacoes_dia(funcionario, data_ref)
     data_ref_str = data_ref.strftime("%Y-%m-%d")
     try:
         correcoes_faltando_pendentes = PontoCorrecaoSolicitacao.query.filter_by(

@@ -9,15 +9,14 @@
 - nenhum
 
 ## MOTIVO:
-Bug real identificado no fluxo do colaborador: o endpoint `/api/app/funcionario/me/ponto/resumo-mes` (app.py linha 29890) retornava totais de horas trabalhadas, esperadas e saldo, mas **não agregava totais de adicional noturno (`total_noturno_min`, `total_noturno_fmt`) nem intervalo intrajornada (`total_intrajornada_min`, `total_intrajornada_fmt`)**. O colaborador em turno noturno não conseguia ver o resumo mensal do adicional noturno no endpoint leve.
+Bug real identificado no fluxo do colaborador: a função `_app_ponto_max_marcacoes_dia` (app.py linha 28886) usava `localnow().date()` (hoje) para determinar a escala do dia e calcular o número esperado de marcações (4 com intervalo, 2 sem). Porém, essa função é chamada de `_app_ponto_resumo_dia` que recebe um parâmetro `data_ref` (a data consultada). Para consultas de dias passados ou futuros, o retorno era incorreto — sempre baseado na escala de hoje, não da data consultada.
 
-**Impacto corrigido:** Colaboradores em turno noturno agora veem o total mensal de horas noturnas (`total_noturno_min`, `total_noturno_fmt`) e intervalo intrajornada (`total_intrajornada_min`, `total_intrajornada_fmt`) no resumo do mês corrente.
+**Impacto corrigido:** No histórico de ponto ou espelho mensal, dias com escala diferente de hoje (ex: folga no domingo, turno noturno em dia específico) agora mostram `max_marcacoes_dia` correto baseado na escala do dia consultado.
 
-**Correção aplicada:** Adicionada agregação de `noturno_min` e `intrajornada_min` no loop do endpoint `api_app_ponto_resumo_mes` e retorno dos 4 novos campos no JSON:
-- `total_noturno_min`: total de minutos de adicional noturno no mês
-- `total_noturno_fmt`: formato HH:MM do total noturno
-- `total_intrajornada_min`: total de minutos de intervalo intrajornada no mês
-- `total_intrajornada_fmt`: formato HH:MM do total intrajornada
+**Correção aplicada:** 
+1. Adicionado parâmetro `data_ref` à função `_app_ponto_max_marcacoes_dia`
+2. Substituído `localnow().date()` por `data_ref` na consulta de escala
+3. Atualizada a chamada em `_app_ponto_resumo_dia` passando `data_ref`
 
 ## PROXIMO_ALVO:
-Validar se o endpoint `/api/app/funcionario/me/ponto/historico` também precisa expor noturno e intrajornada por dia.
+Validar se há outras funções que usam `localnow().date()` indevidamente em vez do parâmetro de data da consulta (ex: `_app_ponto_max_marcacoes_dia` era a principal, verificar `_app_is_feriado_para_funcionario` etc).
