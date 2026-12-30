@@ -329,6 +329,14 @@
   .rm-dash-label {
     color: #A5B4C3;
   }
+
+  /* Telas muito estreitas (< 360px): reduz padding lateral dos cards .rm-dash-card
+     de 12px para 10px para melhor aproveitamento de espaço sem perder legibilidade */
+  @media (max-width: 360px) {
+    .rm-dash-card {
+      padding: 12px 10px;
+    }
+  }
 }
 
 /* ========================================================================
