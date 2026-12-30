@@ -28738,13 +28738,22 @@ def _app_ponto_min_esperado_jornada_data(funcionario, data_ref):
 
 def _app_ponto_min_esperado_jornada_em_data(funcionario, data_str):
     """Retorna minutos esperados para um funcionário em uma data específica.
-    Usa apenas a escala ativa nessa data. Jornada está desabilitada no ponto."""
+    Prioridade (igual a _ponto_min_esperado_data do ponto_module.py):
+    1) Escala rotativa ativa na data (EscalaFuncionario/Escala ciclo_json)
+    2) JornadaTrabalho vinculada ao funcionário (grade semanal por dia da semana)
+    3) Campo texto jornada do funcionário (fallback seg-sex)
+
+    O fallback de jornada corrige o bug onde dias sem EscalaFuncionario
+    retornavam 0 minutos, fazendo todas as horas trabalhadas aparecerem como hora extra.
+    """
     try:
         data_obj = (
             datetime.strptime(data_str, "%Y-%m-%d").date()
             if isinstance(data_str, str)
             else data_str
         )
+
+        # Prioridade 1: Escala rotativa ativa
         esc_info = _app_ponto_escala_info_data(funcionario, data_obj)
         if esc_info:
             esc = esc_info.get("escala")
@@ -28758,6 +28767,17 @@ def _app_ponto_min_esperado_jornada_em_data(funcionario, data_str):
                 except Exception:
                     pass
             return 8 * 60
+
+        # Prioridade 2: JornadaTrabalho vinculada — respeita a grade semanal completa
+        if getattr(funcionario, "jornada_id", None):
+            j = db.session.get(JornadaTrabalho, funcionario.jornada_id)
+            if j:
+                return j.minutos_esperados_weekday(data_obj.weekday())
+
+        # Prioridade 3: Campo texto jornada — assume seg-sex para não inflar extras em fins de semana
+        if data_obj.weekday() < 5:  # 0=seg .. 4=sex
+            return _app_ponto_min_esperado_jornada(funcionario)
+
     except Exception:
         try:
             db.session.rollback()
