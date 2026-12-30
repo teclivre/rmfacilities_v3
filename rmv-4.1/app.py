@@ -393,6 +393,25 @@ _SENSITIVE_CPF_RE = re.compile(r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b")
 _SENSITIVE_PHONE_RE = re.compile(r"(?<!\d)(?:\+?55)?\d{10,13}(?!\d)")
 
 
+def _mask_email(v):
+    s = (v or "").strip()
+    if "@" not in s:
+        return s
+    usr, dom = s.split("@", 1)
+    if len(usr) <= 2:
+        usr_mask = "*" * len(usr)
+    else:
+        usr_mask = usr[0] + "*" * (len(usr) - 2) + usr[-1]
+    return f"{usr_mask}@{dom}"
+
+
+def _mask_phone(v):
+    d = only_digits(v)
+    if len(d) < 4:
+        return "***"
+    return f"*** *** {d[-4:]}"
+
+
 def _mask_sensitive_text(v):
     s = str(v or "")
     s = _SENSITIVE_EMAIL_RE.sub(
@@ -6836,25 +6855,6 @@ def reg_auth_attempt(tipo, ident, ok, motivo=""):
         )
     )
     db.session.commit()
-
-
-def _mask_email(v):
-    s = (v or "").strip()
-    if "@" not in s:
-        return s
-    usr, dom = s.split("@", 1)
-    if len(usr) <= 2:
-        usr_mask = "*" * len(usr)
-    else:
-        usr_mask = usr[0] + "*" * (len(usr) - 2) + usr[-1]
-    return f"{usr_mask}@{dom}"
-
-
-def _mask_phone(v):
-    d = only_digits(v)
-    if len(d) < 4:
-        return "***"
-    return f"*** *** {d[-4:]}"
 
 
 def _admin_needs_2fa(u):

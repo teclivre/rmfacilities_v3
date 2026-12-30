@@ -59,3 +59,37 @@ Data: 2026-12-30
 ### Commit
 - `git add rmv-4.1/app.py`
 - `git commit -m "fix(security): corrige CSRF bypass por confusão de subdomínio em _same_origin_request"`
+
+---
+
+## Ciclo: BACK-END (ciclo autônomo 4 agentes)
+Branch: alfa
+Data: 2026-12-30
+
+### 1. [CACADOR DE BUGS]
+- Leitura: VERIFICACAO.md + git log -n 5 --oneline
+- Bug alvo: **_mask_sensitive_text usa funções inexistentes** em app.py:396 — `_mask_email` e `_mask_phone` são referenciadas via `globals()` mas definidas 6.400 linhas depois
+- Problema: Python executa top-to-bottom; no momento da definição de `_mask_sensitive_text`, as funções não existem → máscara sempre cai no fallback genérico ("***@***", "*** *** ****")
+- Escopo: BACK-END (rmv-4.1/app.py) — não repetido (e9aefb26 SQLite, 6acc7f51 CSRF)
+
+### 2. [CORRETOR]
+- Correção mínima em `rmv-4.1/app.py` (linhas 396-416): move `_mask_email` e `_mask_phone` para ANTES de `_mask_sensitive_text` e remove duplicatas (linhas 6860-6876)
+- PROIBIDO: mexer em templates/, static/, instalar pacotes — **respeitado**
+
+### 3. [SUPERVISOR]
+- `python3 -m py_compile rmv-4.1/app.py` → **OK (sem erros)**
+- `git diff` → apenas `rmv-4.1/app.py` alterado, sem vazamento de escopo, sem .env, sem *.db/*.sqlite/*.tmp
+
+### 4. [APROVADOR]
+- Sintaxe: **PASSA**
+- Diff: **LIMPO** (apenas arquivo de escopo)
+- **STATUS: APROVADO**
+- Motivo: Correção de bug de mascaramento de logs mínima e focada, sintaxe válida, diff limpo
+- Próximo alvo: revisar `_jornada_minutos_dia_cfg` (app.py:663) — validação de intervalo pode silenciar dados inconsistentes sem log claro
+
+### Arquivos alterados
+- rmv-4.1/app.py
+
+### Commit
+- `git add rmv-4.1/app.py VERIFICACAO.md`
+- `git commit -m "fix(logs): move _mask_email/_mask_phone antes de _mask_sensitive_text para ativar mascaramento real"`
