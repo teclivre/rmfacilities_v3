@@ -39,8 +39,8 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RESUMO_ALTERACAO:** Adiciona logs em _ponto_parse_data_ref e _ponto_parse_data_hora para diagnosticar falhas silenciosas de parse de data/hora
 - **PACOTES_INSTALADOS:** nenhum
 - **RISCO:** BAIXO
-- **PENDENTE_PUSH:** SIM
-- **OBSERVACAO:** Correção de observabilidade mínima — logs de warning em falhas de parse e debug em tentativas de formato alternativo. Próximo alvo: revisar `_ponto_min_esperado_jornada` (linha 189) — regex pode falhar silenciosamente.
+- **PENDENTE_PUSH:** NAO
+- **OBSERVACAO:** Correção de observabilidade mínima — logs de warning em falhas de parse e debug em tentativas de formato alternativo. Próximo alvo: revisar `_ponto_min_esperado_jornada` (linha 189) — regex pode falhar silenciosamente. [PUSH EXECUTADO 2026-12-30 20:45]
 
 ---
 
@@ -52,8 +52,8 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RESUMO_ALTERACAO:** Adiciona log de warning em Escala.carga_horaria_min_dia quando indice do ciclo esta fora do range (retornava 0 silenciosamente)
 - **PACOTES_INSTALADOS:** nenhum
 - **RISCO:** BAIXO
-- **PENDENTE_PUSH:** SIM
-- **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas app.py). Próximo alvo: revisar `_jornada_minutos_dia_cfg` ou outros `return 0` silenciosos restantes em app.py/ponto_module.py.
+- **PENDENTE_PUSH:** NAO
+- **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas app.py). Próximo alvo: revisar `_jornada_minutos_dia_cfg` ou outros `return 0` silenciosos restantes em app.py/ponto_module.py. [PUSH EXECUTADO 2026-12-30 20:45]
 
 ---
 
@@ -65,7 +65,7 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RESUMO_ALTERACAO:** Adiciona logs de warning em _ponto_esperado_source nos fallbacks JornadaTrabalho (linha 1903) e jornada texto (linha 1910) que silenciavam exceções com pass
 - **PACOTES_INSTALADOS:** nenhum
 - **RISCO:** BAIXO
-- **PENDENTE_PUSH:** SIM
+- **PENDENTE_PUSH:** NAO
 - **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Paralelo ao ja corrigido em _ponto_min_esperado_data. Proximo alvo: revisar _afastamento_ativo_na_data (1107), _ponto_marcacoes_dia (898) e outros except sem log restantes.
 
 ---
@@ -78,7 +78,7 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RESUMO_ALTERACAO:** Adiciona log de warning em _afastamento_ativo_na_data (linha 1107) que silenciava excecao de consulta com return None sem diagnostico
 - **PACOTES_INSTALADOS:** nenhum
 - **RISCO:** BAIXO
-- **PENDENTE_PUSH:** SIM
+- **PENDENTE_PUSH:** NAO
 - **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Proximo alvo: revisar _ponto_marcacoes_dia (898) e outros except sem log restantes em ponto_module.py.
 
 ---
@@ -91,7 +91,7 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RESUMO_ALTERACAO:** Adiciona log de warning em _ponto_marcacoes_dia (linha 898) que silenciava excecao de consulta de funcionario com funcionario = None sem diagnostico
 - **PACOTES_INSTALADOS:** nenhum
 - **RISCO:** BAIXO
-- **PENDENTE_PUSH:** SIM
+- **PENDENTE_PUSH:** NAO
 - **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Proximo alvo: revisar outros except sem log restantes em ponto_module.py e nfse_*.py.
 
 ---
@@ -102,6 +102,19 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **HASH_COMMIT:** c95eb2b4
 - **ARQUIVOS:** rmv-4.1/ponto_module.py
 - **RESUMO_ALTERACAO:** Adiciona log de warning em _feriados_para_data (linha 1098) que silenciava falha de consulta de feriados com return set() sem diagnostico
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Proximo alvo: revisar outros except sem log restantes em ponto_module.py e nfse_*.py.
+
+---
+
+### Ciclo: 2026-12-30 20:47
+- **DATA:** 2026-12-30 20:47
+- **AGENTE:** BACK-END GERAL
+- **HASH_COMMIT:** 4426c483
+- **ARQUIVOS:** rmv-4.1/ponto_module.py
+- **RESUMO_ALTERACAO:** Adiciona log de warning em _ponto_resumo_func_dia (linha 1275) que silenciava falha ao ler período noturno da escala com pass sem diagnostico
 - **PACOTES_INSTALADOS:** nenhum
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
