@@ -266,6 +266,8 @@ if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):
             cur.execute("PRAGMA journal_mode=WAL")
             cur.execute("PRAGMA busy_timeout=30000")
             cur.execute("PRAGMA synchronous=NORMAL")
+            cur.execute("PRAGMA wal_autocheckpoint=1000")
+            cur.execute("PRAGMA foreign_keys=ON")
         finally:
             cur.close()
 
@@ -7345,7 +7347,7 @@ def _ass_track_mark_opened(obj, channel):
     return changed
 
 
-def _db_commit_retry(context="", attempts=3, base_delay=0.2, swallow_locked=False):
+def _db_commit_retry(context="", attempts=5, base_delay=0.3, swallow_locked=False):
     for idx in range(max(1, int(attempts))):
         try:
             db.session.commit()
