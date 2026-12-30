@@ -1122,7 +1122,22 @@ def register_ponto_routes(
                 aberta_em = None
             esperado = _ponto_next_tipo(marcacao.tipo)
         if aberta_em is not None:
-            inconsistencias.append("Jornada em aberto (faltou batida de fechamento).")
+            # Em escala noturna cruzando meia-noite, a última entrada noturna
+            # fecha no dia seguinte (saída da madrugada já contabilizada no
+            # fechamento do dia anterior). Não reporta como erro crítico.
+            esc_info = _ponto_escala_info_data(funcionario, data_ref)
+            is_noturno_aberto = False
+            if esc_info:
+                esc = esc_info.get("escala")
+                dia_info = esc_info.get("dia_info") or {}
+                if _ponto_cruza_meia_noite(esc, dia_info):
+                    ultima = marcacoes[-1] if marcacoes else None
+                    if ultima and str(getattr(ultima, "tipo", "")).strip().lower() == "entrada":
+                        dt_ult = getattr(ultima, "data_hora", None)
+                        if dt_ult and (dt_ult.hour * 60 + dt_ult.minute) >= 17 * 60:
+                            is_noturno_aberto = True
+            if not is_noturno_aberto:
+                inconsistencias.append("Jornada em aberto (faltou batida de fechamento).")
         segundos_total = sum(
             max(0, int((fim_dt - ini_dt).total_seconds()))
             for ini_dt, fim_dt in intervalos_logicos
