@@ -157,7 +157,11 @@ def register_ponto_routes(
             return localnow().date()
         try:
             return datetime.strptime(texto, "%Y-%m-%d").date()
-        except Exception:
+        except Exception as _e:
+            _log.warning(
+                "_ponto_parse_data_ref: falha ao parsear data %r — %s; usando localnow()",
+                texto, _e,
+            )
             return localnow().date()
 
     def _ponto_parse_data_hora(valor):
@@ -167,7 +171,11 @@ def register_ponto_routes(
         candidato = texto.replace("Z", "+00:00")
         try:
             dt = datetime.fromisoformat(candidato)
-        except Exception:
+        except Exception as _e:
+            _log.warning(
+                "_ponto_parse_data_hora: fromisoformat falhou para %r — %s; tentando formatos alternativos",
+                texto, _e,
+            )
             dt = None
             for fmt in (
                 "%Y-%m-%d %H:%M",
@@ -178,9 +186,17 @@ def register_ponto_routes(
                 try:
                     dt = datetime.strptime(texto, fmt)
                     break
-                except Exception:
+                except Exception as _e2:
+                    _log.debug(
+                        "_ponto_parse_data_hora: formato %s falhou para %r — %s",
+                        fmt, texto, _e2,
+                    )
                     continue
         if not dt:
+            _log.warning(
+                "_ponto_parse_data_hora: todos os formatos falharam para %r; retornando None",
+                texto,
+            )
             return None
         if dt.tzinfo:
             dt = dt.astimezone(timezone.utc).replace(tzinfo=None)

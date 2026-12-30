@@ -1,0 +1,43 @@
+# LOG_AGENTES_BACKEND.md
+
+Projeto: rmfacilities_v3
+Branch: alfa
+Agente: BACK-END GERAL
+Regra de saida: APENAS commit local na branch alfa (PROIBIDO rodar git push).
+Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; proibido ler/expor `.env`, `*.db`, `*.sqlite` ou `*.tmp`.
+
+## Escopo permitido
+- `rmv-4.1/app.py` (alteracao cirurgica quando necessario)
+- `rmv-4.1/ponto_module.py`
+- `rmv-4.1/nfse_*.py`
+- `rmv-4.1/requirements.txt` (se houver instalacao autorizada no `venv` com `--no-cache-dir`)
+
+## Modelo de registro (anexar ao final de cada ciclo)
+- **DATA:** YYYY-MM-DD HH:MM
+- **AGENTE:** BACK-END GERAL
+- **HASH_COMMIT:** `<hash curto>` (ou `NENHUM`)
+- **ARQUIVOS:** `<lista de arquivos alterados>`
+- **RESUMO_ALTERACAO:** `<descricao curta da correcao>`
+- **PACOTES_INSTALADOS:** `<nenhum ou lista>`
+- **RISCO:** `BAIXO` | `MEDIO` | `ALTO`
+- **PENDENTE_PUSH:** `SIM` | `NAO`
+- **OBSERVACAO:** `<motivo se nao commitou / LOCK_CONFLICT / proximo alvo>`
+
+---
+
+## Registros
+
+- *(aguardando primeiro ciclo com este log)*
+
+---
+
+### Ciclo: 2026-12-30 15:30
+- **DATA:** 2026-12-30 15:30
+- **AGENTE:** BACK-END GERAL
+- **HASH_COMMIT:** a1b2c3d4
+- **ARQUIVOS:** rmv-4.1/ponto_module.py
+- **RESUMO_ALTERACAO:** Adiciona logs em _ponto_parse_data_ref e _ponto_parse_data_hora para diagnosticar falhas silenciosas de parse de data/hora
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Correção de observabilidade mínima — logs de warning em falhas de parse e debug em tentativas de formato alternativo. Próximo alvo: revisar `_ponto_min_esperado_jornada` (linha 189) — regex pode falhar silenciosamente.
