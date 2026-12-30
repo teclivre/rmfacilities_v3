@@ -833,6 +833,10 @@ class Escala(db.Model):
             ciclo = json.loads(self.ciclo_json or "{}")
             dias = ciclo.get("dias", [])
             if dia_ciclo_indice < 0 or dia_ciclo_indice >= len(dias):
+                app.logger.warning(
+                    "Escala id=%s: indice %d fora do range do ciclo (dias=%d) — retornando 0",
+                    self.id, dia_ciclo_indice, len(dias),
+                )
                 return 0
             dia_info = dias[dia_ciclo_indice]
             if dia_info.get("tipo") == "folga":
