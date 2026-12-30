@@ -493,6 +493,15 @@
     #rh-pane-jornada th:nth-child(3), #rh-pane-jornada td:nth-child(3) { min-width: 120px; } /* Entrada */
     #rh-pane-jornada th:nth-child(4), #rh-pane-jornada td:nth-child(4) { min-width: 120px; } /* Saída */
     #rh-pane-jornada th:nth-child(5), #rh-pane-jornada td:nth-child(5) { min-width: 130px; } /* Intervalo (min) */
+
+    /* Tabela de jornadas cadastradas (RH) — mobile < 480px: 4 colunas (segunda tabela em #rh-pane-jornada) */
+    #rh-jor-tb {
+      min-width: 620px;
+    }
+    #rh-jor-tb th:nth-child(1), #rh-jor-tb td:nth-child(1) { min-width: 180px; } /* Jornada */
+    #rh-jor-tb th:nth-child(2), #rh-jor-tb td:nth-child(2) { min-width: 100px; }  /* Carga */
+    #rh-jor-tb th:nth-child(3), #rh-jor-tb td:nth-child(3) { min-width: 120px; } /* Funcionários */
+    #rh-jor-tb th:nth-child(4), #rh-jor-tb td:nth-child(4) { min-width: 140px; } /* Ações */
   }
 }
 
