@@ -787,8 +787,11 @@ def _jornada_extrair_grade(jornada_obj):
             payload = json.loads(ds)
             grade = _jornada_normalizar_grade(payload.get("dias", {}), jornada_obj)
             return grade
-        except Exception:
-            pass
+        except Exception as exc:
+            app.logger.warning(
+                "_jornada_extrair_grade: falha ao parsear JSON dias_semana — jornada_id=%s ds=%s erro=%s",
+                getattr(jornada_obj, "id", "?"), ds[:200], exc,
+            )
     grade = _jornada_grade_padrao(jornada_obj)
     ativos = {int(x) for x in ds.split(",") if x.strip().isdigit() and 0 <= int(x) <= 6}
     if ativos:
