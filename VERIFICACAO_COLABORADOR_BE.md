@@ -9,15 +9,13 @@
 - nenhum
 
 ## MOTIVO:
-Bug real identificado no fluxo do colaborador: o endpoint `/api/app/funcionario/me/ponto/resumo-mes` (app.py linha 29958) agregava totais de horas trabalhadas, esperadas, noturno e intrajornada, mas **NÃO agregava totais de horas extras (HE 50% e HE 100%)**. A função `_app_ponto_resumo_dia` agora retorna esses campos (`he_50_min`, `he_100_min`, etc.), mas o endpoint de resumo mensal não os somava.
+Bug real identificado no fluxo do colaborador: o endpoint `/api/app/funcionario/me/ponto/espelho/dados` (app.py linha 29880) retornava dados do espelho mensal mas **NÃO expunha os campos de horas extras (HE 50% e HE 100%)**. A função `_app_ponto_resumo_dia` já calculava e retornava `he_50_min`, `he_50_fmt`, `he_100_min`, `he_100_fmt` (e versões `bruto`), mas o endpoint `espelho/dados` constrói manualmente o objeto de cada dia e omitia esses campos.
 
-**Impacto corrigido:** Colaboradores agora conseguem ver o total mensal de horas extras (HE 50% e HE 100%) no resumo leve do mês corrente.
+**Impacto corrigido:** Colaboradores agora conseguem ver as horas extras (HE 50% e HE 100%) no espelho mensal do app (visualização por dia), consistente com o resumo-mes e histórico.
 
-**Correção aplicada:** Adicionada agregação de `he_50_min` e `he_100_min` no loop do endpoint `api_app_ponto_resumo_mes` e retorno dos 4 novos campos no JSON:
-- `total_he_50_min`: total de minutos de HE 50% no mês
-- `total_he_50_fmt`: formato HH:MM do total HE 50%
-- `total_he_100_min`: total de minutos de HE 100% no mês
-- `total_he_100_fmt`: formato HH:MM do total HE 100%
+**Correção aplicada:** Adicionados os 8 campos de HE no objeto `dias` do retorno do endpoint `api_app_ponto_espelho_dados_me`:
+- `he_50_min_bruto`, `he_50_fmt_bruto`, `he_50_min`, `he_50_fmt`
+- `he_100_min_bruto`, `he_100_fmt_bruto`, `he_100_min`, `he_100_fmt`
 
 ## PROXIMO_ALVO:
-Validar se o endpoint `/api/app/funcionario/me/ponto/historico` também precisa expor HE 50% e HE 100% por dia.
+Verificar se o endpoint `/api/app/funcionario/me/ponto/historico` retorna os campos HE (já retorna o objeto resumo completo, deve estar OK).
