@@ -536,6 +536,18 @@
     #tb-auditoria-admin th:nth-child(6), #tb-auditoria-admin td:nth-child(6) { min-width: 100px; } /* Alvo */
     #tb-auditoria-admin th:nth-child(7), #tb-auditoria-admin td:nth-child(7) { min-width: 100px; }  /* IP */
     #tb-auditoria-admin th:nth-child(8), #tb-auditoria-admin td:nth-child(8) { min-width: 140px; } /* Detalhe */
+
+    /* Tabela de painel do dia (RH) — mobile < 480px: 7 colunas com larguras mínimas */
+    #tb-painel-dia {
+      min-width: 700px;
+    }
+    #tb-painel-dia th:nth-child(1), #tb-painel-dia td:nth-child(1) { min-width: 150px; } /* Colaborador */
+    #tb-painel-dia th:nth-child(2), #tb-painel-dia td:nth-child(2) { min-width: 90px; }  /* Marcações */
+    #tb-painel-dia th:nth-child(3), #tb-painel-dia td:nth-child(3) { min-width: 70px; }  /* Horas */
+    #tb-painel-dia th:nth-child(4), #tb-painel-dia td:nth-child(4) { min-width: 90px; }  /* Esperado */
+    #tb-painel-dia th:nth-child(5), #tb-painel-dia td:nth-child(5) { min-width: 80px; }  /* Saldo */
+    #tb-painel-dia th:nth-child(6), #tb-painel-dia td:nth-child(6) { min-width: 90px; }  /* Próxima */
+    #tb-painel-dia th:nth-child(7), #tb-painel-dia td:nth-child(7) { min-width: 80px; }  /* Status */
   }
 }
 
