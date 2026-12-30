@@ -502,6 +502,15 @@
     #rh-jor-tb th:nth-child(2), #rh-jor-tb td:nth-child(2) { min-width: 100px; }  /* Carga */
     #rh-jor-tb th:nth-child(3), #rh-jor-tb td:nth-child(3) { min-width: 120px; } /* Funcionários */
     #rh-jor-tb th:nth-child(4), #rh-jor-tb td:nth-child(4) { min-width: 140px; } /* Ações */
+
+    /* Tabela de escalas (RH) — mobile < 480px: 4 colunas */
+    #rh-esc-tb {
+      min-width: 620px;
+    }
+    #rh-esc-tb th:nth-child(1), #rh-esc-tb td:nth-child(1) { min-width: 180px; } /* Escala */
+    #rh-esc-tb th:nth-child(2), #rh-esc-tb td:nth-child(2) { min-width: 100px; }  /* Tipo */
+    #rh-esc-tb th:nth-child(3), #rh-esc-tb td:nth-child(3) { min-width: 120px; } /* Funcionários */
+    #rh-esc-tb th:nth-child(4), #rh-esc-tb td:nth-child(4) { min-width: 140px; } /* Ações */
   }
 }
 
