@@ -205,6 +205,10 @@ def register_ponto_routes(
     def _ponto_min_esperado_jornada(funcionario):
         jornada = str(funcionario.jornada or "").strip().lower()
         if not jornada:
+            _log.warning(
+                "_ponto_min_esperado_jornada: funcionario %s sem jornada definida; usando padrao 8h",
+                getattr(funcionario, "id", "?"),
+            )
             return 8 * 60
         # BUG-FIX 18: tratar formato decimal ex: "8,5" ou "8.5" (= 8h30min)
         match_decimal = re.search(r"\b(\d{1,2})[,\.](\d)\.?\b", jornada)
@@ -216,8 +220,12 @@ def register_ponto_routes(
         if match:
             horas = int(match.group(1))
             minutos = int(match.group(2))
-            # BUG-FIX 3: validar ranges — há regex não rejeita "25:80"
+            # BUG-FIX 3: validar ranges — hh:mm fora de range eh dado invalido mascarado silenciosamente
             if horas > 23 or minutos > 59:
+                _log.warning(
+                    "_ponto_min_esperado_jornada: funcionario %s jornada invalida %r (hh=%s mm=%s); usando padrao 8h",
+                    getattr(funcionario, "id", "?"), jornada, horas, minutos,
+                )
                 return 8 * 60
             horas = max(0, min(16, horas))
             minutos = max(0, min(59, minutos))
@@ -226,6 +234,10 @@ def register_ponto_routes(
         if match:
             horas = max(0, min(16, int(match.group(1))))
             return horas * 60
+        _log.warning(
+            "_ponto_min_esperado_jornada: funcionario %s jornada nao reconhecida %r; usando padrao 8h",
+            getattr(funcionario, "id", "?"), jornada,
+        )
         return 8 * 60
 
     def _ponto_escala_info_data(funcionario, data_ref):
