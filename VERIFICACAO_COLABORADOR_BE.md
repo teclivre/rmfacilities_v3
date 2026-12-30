@@ -9,18 +9,20 @@
 - nenhum
 
 ## MOTIVO:
-Bug real identificado no fluxo do colaborador: o endpoint admin `/api/funcionarios/ponto/solicitacao-correcao/<id>/decidir` (POST, app.py linha 26527) permitia aprovar correções de ponto **sem validar duplicidade de marcação** no mesmo minuto.
+Bug real identificado no fluxo do colaborador: o endpoint admin `/api/funcionarios/ponto/solicitacao-correcao/<id>/decidir` (POST, app.py linha 26527) **não tratava os casos `marcacao_extra` e `outro`** ao aprovar uma solicitação de correção.
 
-**Casos afetados:**
-1. **marcacao_faltando** (criar nova marcação): linha 26600-26650 - criava nova marcação sem verificar se já existe marcação no mesmo minuto
-2. **horario_errado** (corrigir horário existente): linha 26563-26594 - altera horário da marcação sem verificar se o novo horário conflita com outra marcação existente
+O endpoint aceita 5 tipos de problemas (linha 26335-26341):
+1. `horario_errado` ✓ - tratado
+2. `marcacao_faltando` ✓ - tratado
+3. `marcacao_remover` ✓ - tratado
+4. `marcacao_extra` ✗ - **NÃO TRATADO**
+5. `outro` ✗ - **NÃO TRATADO**
 
-**Impacto corrigido:** RH não consegue mais aprovar correções que criam marcações duplicadas no mesmo minuto, evitando inconsistências no espelho de ponto e cálculos de horas extras incorretos.
+**Impacto corrigido:** Quando o colaborador solicitava correção com `tipo_problema = "marcacao_extra"` ou `"outro"`, e o admin aprovava, a solicitação era marcada como "resolvida" mas **nenhuma ação corretiva era executada**. O problema persistia no banco sem nenhuma ação corretiva.
 
-**Correção aplicada:** Adicionada validação de duplicidade (mesmo minuto) antes de criar/atualizar marcações no endpoint admin, similar à validação que já existe no endpoint do colaborador (`api_app_ponto_marcar_me`):
-- Para "horario_errado": query exclui a própria marcação (`id != marc.id`)
-- Para "marcacao_faltando": query simples pois é criação nova
-- Ambas usam janela de ±1 minuto ao redor do horário alvo
+**Correção aplicada:** Adicionados handlers para os casos `marcacao_extra` e `outro` no endpoint admin de aprovação:
+- `marcacao_extra`: similar a `marcacao_remover`, remove a marcação extra usando o `marcacao_id` (retorna erro 404 se não encontrada)
+- `outro`: registra log e permite que o admin adicione observação via campo `motivo` (salva na observação da solicitação)
 
 ## PROXIMO_ALVO:
-Verificar se o endpoint "marcacao_extra" e "outro" precisam de tratamento específico no endpoint admin.
+Validar se o endpoint colaborador também precisa de ajustes para esses casos.

@@ -26661,6 +26661,27 @@ def api_rh_decidir_correcao_ponto(id):
             app.logger.error(
                 f"[correcao-ponto] ERRO ao criar marcacao faltando: {ex}", exc_info=True
             )
+    # Se aprovado e marcação extra (marcacao_extra) com ID definido → remover marcação
+    elif (
+        acao == "aprovar"
+        and it.tipo_problema == "marcacao_extra"
+        and it.marcacao_id
+    ):
+        marcacao = db.session.get(PontoMarcacao, it.marcacao_id)
+        if not marcacao:
+            db.session.rollback()
+            return jsonify({"erro": "A marcação extra solicitada não foi encontrada."}), 404
+        db.session.delete(marcacao)
+        app.logger.info(
+            f"[correcao-ponto] marcacao extra {it.marcacao_id} removida após aprovação da solicitação {it.id}"
+        )
+    # Se aprovado e tipo "outro" → apenas registrar log e observação do admin
+    elif acao == "aprovar" and it.tipo_problema == "outro":
+        if motivo:
+            it.observacao = (it.observacao or "") + f" [Ação admin: {motivo}]"
+        app.logger.info(
+            f"[correcao-ponto] solicitação 'outro' #{it.id} aprovada pelo RH com observação: {motivo or 'sem observação'}"
+        )
     db.session.commit()
     status_label = "aprovada" if acao == "aprovar" else "rejeitada"
     _push_notify_funcionario(
