@@ -344,6 +344,51 @@
   .rm-dash-tendencia {
     line-height: 1;
   }
+
+  /* Responsividade da barra de ações do dashboard ('.rm-dash-actions')
+     em telas 360-480px: os 3 botões (Ponto do dia, Faltas, Acesso rápido)
+     quebram linha de forma inconsistente. Ajuste: flex-grow para
+     distribuir espaço均等, min-width para evitar cortes, wrap suave. */
+  @media (max-width: 480px) {
+    .rm-dash-actions {
+      gap: 6px;
+    }
+    .rm-dash-action {
+      flex: 1 1 auto;
+      min-width: 0;
+      justify-content: center;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+    .rm-dash-action svg {
+      width: 14px;
+      height: 14px;
+    }
+    .rm-dash-action-count {
+      font-size: 9px;
+      padding: 1px 6px;
+    }
+  }
+
+  /* Telas muito estreitas (< 360px): empilha verticalmente para
+     melhor usabilidade touch e leitura completa dos rótulos */
+  @media (max-width: 360px) {
+    .rm-dash-actions {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .rm-dash-action {
+      flex: none;
+      width: 100%;
+      justify-content: flex-start;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    .rm-dash-action svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
 }
 
 /* ========================================================================
