@@ -1978,7 +1978,11 @@ def register_ponto_routes(
                 return jsonify({"erro": "Escala não encontrada."}), 404
             try:
                 ciclo = json.loads(esc.ciclo_json or "{}")
-            except Exception:
+            except Exception as _e:
+                _log.warning(
+                    "preview escala: falha ao parsear ciclo_json escala_id=%s: %s",
+                    escala_id, _e,
+                )
                 ciclo = {}
             dias_ciclo = len(ciclo.get("dias", [])) or 0
             preview = []
