@@ -67,3 +67,16 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
 - **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Paralelo ao ja corrigido em _ponto_min_esperado_data. Proximo alvo: revisar _afastamento_ativo_na_data (1107), _ponto_marcacoes_dia (898) e outros except sem log restantes.
+
+---
+
+### Ciclo: 2026-12-30 20:37
+- **DATA:** 2026-12-30 20:37
+- **AGENTE:** BACK-END GERAL
+- **HASH_COMMIT:** e3563010
+- **ARQUIVOS:** rmv-4.1/ponto_module.py
+- **RESUMO_ALTERACAO:** Adiciona log de warning em _afastamento_ativo_na_data (linha 1107) que silenciava excecao de consulta com return None sem diagnostico
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Proximo alvo: revisar _ponto_marcacoes_dia (898) e outros except sem log restantes em ponto_module.py.
