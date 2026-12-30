@@ -42,3 +42,12 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
 - **OBSERVACAO:** Tabela sem id e sem regras mobile anteriormente; correcao consistente com fixes anteriores. Push pendente (PROIBIDO neste ciclo).
+
+- **DATA:** 2026-12-30 20:41
+- **AGENTE:** FRONT-END UI
+- **HASH_COMMIT:** ff8b3f84
+- **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css, rmv-4.1/templates/app_3.html
+- **RESUMO_ALTERACAO:** Fix larguras mínimas das colunas da tabela do painel do dia em mobile < 480px — 7 colunas (Colaborador, Marcações, Horas, Esperado, Saldo, Próxima, Status) com min-width por coluna e min-width da tabela 700px; adicionado id="tb-painel-dia" ao <table> (id do tbody mantido como tb-ponto-painel para nao quebrar JS)
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Tabela do painel do dia (rh-pane-painel-dia) sem id e sem regras mobile anteriormente; correcao consistente com fixes anteriores. Push pendente (PROIBIDO neste ciclo).
