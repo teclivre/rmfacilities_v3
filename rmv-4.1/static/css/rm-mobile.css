@@ -389,6 +389,22 @@
       height: 16px;
     }
   }
+
+  /* Modal (Ponto do Dia) — mobile: backdrop cobre 100dvh (teclado virtual),
+     max-height usa viewport dinâmico e margens reduzidas para não cortar conteúdo */
+  .rm-modal-overlay {
+    position: fixed;
+    inset: 0;
+    min-height: 100dvh;
+  }
+  .rm-modal {
+    max-height: calc(100dvh - 40px);
+    margin: 20px auto;
+    border-radius: var(--rm-r2);
+  }
+  .rm-modal-body {
+    max-height: calc(100dvh - 160px);
+  }
 }
 
 /* ========================================================================
