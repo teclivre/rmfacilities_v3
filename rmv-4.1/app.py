@@ -29157,6 +29157,51 @@ def _app_ponto_resumo_dia(funcionario, data_ref):
     elif dia_tipo == "normal" and min_esp == 0 and not marcacoes:
         dia_tipo = "normal"
 
+    # ── Horas extras 50% e 100% (espelha ponto_module.py) ──
+    # Regra: 100% somente em domingo/feriado; semana e sábado ficam em 50%.
+    # Exceção 12x36: só há HE quando a folga da escala é trabalhada.
+    # Em dia de trabalho da 12x36, inclusive se cair em feriado, não há HE.
+    escala_tipo = ""
+    escala_dia_tipo = ""
+    try:
+        esc_info = _app_ponto_escala_info_data(funcionario, data_ref)
+        if esc_info:
+            esc = esc_info.get("escala")
+            if esc and esc.ativo:
+                escala_tipo = getattr(esc, "tipo", "") or ""
+                escala_dia_tipo = str(((esc_info.get("dia_info") or {}).get("tipo", "")).lower())
+    except Exception:
+        pass
+
+    domingo_ou_feriado = (data_ref.weekday() == 6) or is_feriado
+    if saldo > 0:
+        if escala_tipo == "12x36":
+            if escala_dia_tipo == "folga":
+                he_50_min_bruto = saldo
+                he_100_min_bruto = 0
+            else:
+                he_50_min_bruto = 0
+                he_100_min_bruto = 0
+        elif domingo_ou_feriado:
+            he_50_min_bruto = 0
+            he_100_min_bruto = saldo
+        else:
+            he_50_min_bruto = saldo
+            he_100_min_bruto = 0
+    else:
+        he_50_min_bruto = 0
+        he_100_min_bruto = 0
+
+    # Aplicar regra de HE mínima de autorização (60 min)
+    if he_50_min_bruto > 0 and he_50_min_bruto < HE_MINIMA_AUTORIZACAO_MIN:
+        he_50_min = 0
+    else:
+        he_50_min = he_50_min_bruto
+    if he_100_min_bruto > 0 and he_100_min_bruto < HE_MINIMA_AUTORIZACAO_MIN:
+        he_100_min = 0
+    else:
+        he_100_min = he_100_min_bruto
+
     return {
         "funcionario_id": funcionario.id,
         "funcionario_nome": funcionario.nome,
@@ -29172,6 +29217,14 @@ def _app_ponto_resumo_dia(funcionario, data_ref):
         "saldo_bruto_fmt": _app_ponto_fmt_minutos(saldo_bruto, signed=True),
         "saldo_min": saldo,
         "saldo_fmt": _app_ponto_fmt_minutos(saldo, signed=True),
+        "he_50_min_bruto": he_50_min_bruto,
+        "he_50_fmt_bruto": _app_ponto_fmt_minutos(he_50_min_bruto),
+        "he_50_min": he_50_min,
+        "he_50_fmt": _app_ponto_fmt_minutos(he_50_min),
+        "he_100_min_bruto": he_100_min_bruto,
+        "he_100_fmt_bruto": _app_ponto_fmt_minutos(he_100_min_bruto),
+        "he_100_min": he_100_min,
+        "he_100_fmt": _app_ponto_fmt_minutos(he_100_min),
         "noturno_min": noturno_min,
         "noturno_fmt": _app_ponto_fmt_minutos(noturno_min),
         "intrajornada_min": intrajornada_min,

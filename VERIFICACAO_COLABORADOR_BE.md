@@ -9,14 +9,22 @@
 - nenhum
 
 ## MOTIVO:
-Bug real identificado no fluxo do colaborador: a função `_app_ponto_min_esperado_jornada` (app.py linha 28718) não tratava formato decimal de jornada (ex: "8,5" ou "8.5" = 8h30min), enquanto a versão admin em `ponto_module.py` (`_ponto_min_esperado_jornada`, linha 189) já tinha esse fix (BUG-FIX 18).
+Bug real identificado no fluxo do colaborador: a função `_app_ponto_resumo_dia` (app.py linha 28996) calculava horas trabalhadas, esperadas, saldo, adicional noturno e intrajornada, mas **NÃO calculava horas extras (HE 50% e HE 100%)**. A versão RH equivalente (`_ponto_resumo_func_dia` em ponto_module.py linha 1078) calcula e retorna ambos os campos.
 
-**Impacto corrigido:** Colaboradores com jornada cadastrada como "8,5" (formato decimal brasileiro) tinham horas esperadas calculadas como 8h (480 min) em vez de 8h30min (510 min). Isso fazia parecer que eles tinham 30min de hora extra TODOS OS DIAS no app do colaborador e no espelho de ponto.
+**Impacto corrigido:** Colaboradores agora conseguem ver suas horas extras no app (no resumo do dia, no espelho mensal e no histórico). Apenas o RH via as horas extras antes.
 
-**Correção aplicada:** Adicionado parsing de formato decimal (vírgula ou ponto) no `_app_ponto_min_esperado_jornada`, espelhando a lógica do ponto_module.py:
-1. Regex `\b(\d{1,2})[,\.](\d)\.?\b` para capturar "8,5" ou "8.5"
-2. Calcular `horas * 60 + (frac * 60 // 10)` onde frac é o dígito decimal (5 -> 30min)
-3. Também adicionada validação de ranges (horas > 23, minutos > 59) para consistência com ponto_module.py
+**Correção aplicada:** Adicionado cálculo de HE 50% e HE 100% em `_app_ponto_resumo_dia`, espelhando a lógica de `_ponto_resumo_func_dia` do ponto_module.py:
+1. Obter info da escala ativa no dia (tipo e tipo do dia)
+2. Verificar se é domingo ou feriado
+3. Aplicar regras:
+   - Escala 12x36: HE só na folga (50%), dia de trabalho não tem HE
+   - Domingo/feriado: HE 100%
+   - Demais dias: HE 50%
+   - Sem saldo positivo: sem HE
+4. Aplicar regra de HE mínima de autorização (60 min)
+5. Retornar 8 campos: `he_50_min_bruto`, `he_50_fmt_bruto`, `he_50_min`, `he_50_fmt`, `he_100_min_bruto`, `he_100_fmt_bruto`, `he_100_min`, `he_100_fmt`
+
+**Importante:** O cálculo de HE foi movido para DEPOIS da lógica de tipo de dia (férias, afastamento, feriado, etc.), para usar o `saldo` final ajustado.
 
 ## PROXIMO_ALVO:
-Validar se há outros locais onde a jornada texto é parseada sem o fix decimal (ex: `_app_ponto_min_esperado_jornada_data`).
+Validar se o endpoint `/api/app/funcionario/me/ponto/resumo-mes` também precisa agregar totais de HE 50% e HE 100%.
