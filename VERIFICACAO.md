@@ -235,3 +235,39 @@ Data: 2026-12-30
 ### Commit
 - `git add rmv-4.1/app.py VERIFICACAO.md`
 - `git commit -m "fix(obs): adiciona logs em Escala.get_horarios_dia e Escala.to_dict para diagnosticar ciclo_json corrompido"`
+
+---
+
+## Ciclo: BACK-END (ciclo autônomo 4 agentes)
+Branch: alfa
+Data: 2026-12-30
+
+### 1. [CACADOR DE BUGS]
+- Leitura: VERIFICACAO.md + git log -n 5 --oneline
+- Bug alvo: **Modelos to_dict() e _gerar_num_proposta silenciam erros de parse JSON** em app.py:4781, 4785, 4971, 4999 — `except Exception:` ignora JSON corrompido em Usuario.areas/permissoes, PropostaComercial.itens e número da proposta
+- Problema: Dados corrompidos no banco retornam valores padrão ([]/{}/1) sem diagnóstico, dificultando detecção de corrupção
+- Escopo: BACK-END (rmv-4.1/app.py) — não repetido (e9aefb26 SQLite, 6acc7f51 CSRF, 46395e14 logs, 74ba9380 obs, 871e026c obs, 7734b1f1 obs, 0bb59b96 obs)
+
+### 2. [CORRETOR]
+- Correção mínima em `rmv-4.1/app.py` (linhas 4781, 4785, 4971, 4999): adiciona `app.logger.warning` nos 4 locais antes de fallback
+- Loga: model_id, campo afetado e erro para diagnóstico
+- PROIBIDO: mexer em templates/, static/ — **respeitado**
+- Pacotes instalados: **nenhum** (apenas stdlib `json` já usado)
+
+### 3. [SUPERVISOR]
+- `python3 -m py_compile rmv-4.1/app.py` → **OK (sem erros)**
+- `git diff` → apenas `rmv-4.1/app.py` alterado, sem vazamento de escopo, sem .env, sem *.db/*.sqlite/*.tmp
+
+### 4. [APROVADOR]
+- Sintaxe: **PASSA**
+- Diff: **LIMPO** (apenas arquivo de escopo)
+- **STATUS: APROVADO**
+- Motivo: Correção de observabilidade mínima e focada, sintaxe válida, diff limpo
+- Próximo alvo: revisar `_ponto_min_esperado_data` em ponto_module.py (linha 421) — cadeia de fallbacks com exceções silenciosas
+
+### Arquivos alterados
+- rmv-4.1/app.py
+
+### Commit
+- `git add rmv-4.1/app.py VERIFICACAO.md`
+- `git commit -m "fix(obs): adiciona logs em to_dict de Usuario/PropostaComercial e _gerar_num_proposta para diagnosticar JSON corrompido"`

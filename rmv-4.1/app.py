@@ -4778,11 +4778,19 @@ class Usuario(db.Model):
     def to_dict(self):
         try:
             a = json.loads(self.areas or "[]")
-        except Exception:
+        except Exception as _e:
+            app.logger.warning(
+                "Usuario id=%s: erro ao parsear areas JSON — %s",
+                self.id, _e,
+            )
             a = []
         try:
             p = json.loads(self.permissoes or "{}")
-        except Exception:
+        except Exception as _e:
+            app.logger.warning(
+                "Usuario id=%s: erro ao parsear permissoes JSON — %s",
+                self.id, _e,
+            )
             p = {}
         if not isinstance(p, dict):
             p = {}
@@ -4968,7 +4976,11 @@ class PropostaComercial(db.Model):
         d = {c.name: getattr(self, c.name) for c in self.__table__.columns}
         try:
             d["itens"] = _json.loads(self.itens or "[]")
-        except Exception:
+        except Exception as _e:
+            app.logger.warning(
+                "PropostaComercial id=%s: erro ao parsear itens JSON — %s",
+                self.id, _e,
+            )
             d["itens"] = []
         if self.criado_em:
             d["criado_em"] = self.criado_em.strftime("%d/%m/%Y %H:%M")
@@ -4996,7 +5008,11 @@ def _gerar_num_proposta():
     if last:
         try:
             n = int(last.numero.rsplit("-", 1)[-1]) + 1
-        except Exception:
+        except Exception as _e:
+            app.logger.warning(
+                "_gerar_num_proposta: erro ao parsear último número %s — %s",
+                last.numero, _e,
+            )
             n = 1
     else:
         n = 1
