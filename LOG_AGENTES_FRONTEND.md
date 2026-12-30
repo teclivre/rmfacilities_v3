@@ -33,3 +33,12 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
 - **OBSERVACAO:** Correcao de responsividade consistente com tabelas anteriores (funcionarios, candidatos, ferias, exportacao, jornadas, escalas). Proximo alvo: tabela painel do dia (rh-pane-painel-dia) — 7 colunas podem ter problema similar.
+
+- **DATA:** 2026-12-30 20:36
+- **AGENTE:** FRONT-END UI
+- **HASH_COMMIT:** bb9bdccf
+- **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css, rmv-4.1/templates/auditoria_admin.html
+- **RESUMO_ALTERACAO:** Fix larguras mínimas das colunas da tabela de auditoria admin em mobile < 480px — 8 colunas (ID, Data/Hora, Evento, Status, Ator, Alvo, IP, Detalhe) com min-width por coluna e min-width da tabela 900px; adicionado id="tb-auditoria-admin" ao <table>
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Tabela sem id e sem regras mobile anteriormente; correcao consistente com fixes anteriores. Push pendente (PROIBIDO neste ciclo).

@@ -1900,15 +1900,21 @@ def register_ponto_routes(
                         return j.minutos_esperados_weekday(data_ref.weekday()), 'jornada', {
                             'jornada_id': j.id, 'weekday': data_ref.weekday()
                         }
-            except Exception:
-                pass
+            except Exception as _e:
+                _log.warning(
+                    "_ponto_esperado_source: falha ao consultar JornadaTrabalho func_id=%s jornada_id=%s data=%s: %s",
+                    getattr(funcionario, 'id', '?'), getattr(funcionario, 'jornada_id', '?'), data_ref, _e,
+                )
 
         # Fallback 3: texto de jornada (seg-sex)
         if data_ref.weekday() < 5:
             try:
                 return _ponto_min_esperado_jornada(funcionario), 'jornada_texto', {}
-            except Exception:
-                pass
+            except Exception as _e:
+                _log.warning(
+                    "_ponto_esperado_source: falha ao calcular jornada texto func_id=%s data=%s: %s",
+                    getattr(funcionario, 'id', '?'), data_ref, _e,
+                )
 
         return 0, 'sem_escala', {'reason': 'sem_escala_nem_jornada_para_data'}
 
