@@ -34,10 +34,23 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 ### Ciclo: 2026-12-30 15:30
 - **DATA:** 2026-12-30 15:30
 - **AGENTE:** BACK-END GERAL
-- **HASH_COMMIT:** a1b2c3d4
+- **HASH_COMMIT:** ccbe7070
 - **ARQUIVOS:** rmv-4.1/ponto_module.py
 - **RESUMO_ALTERACAO:** Adiciona logs em _ponto_parse_data_ref e _ponto_parse_data_hora para diagnosticar falhas silenciosas de parse de data/hora
 - **PACOTES_INSTALADOS:** nenhum
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
 - **OBSERVACAO:** Correção de observabilidade mínima — logs de warning em falhas de parse e debug em tentativas de formato alternativo. Próximo alvo: revisar `_ponto_min_esperado_jornada` (linha 189) — regex pode falhar silenciosamente.
+
+---
+
+### Ciclo: 2026-12-30 20:32
+- **DATA:** 2026-12-30 20:32
+- **AGENTE:** BACK-END GERAL
+- **HASH_COMMIT:** f05655e9
+- **ARQUIVOS:** rmv-4.1/app.py
+- **RESUMO_ALTERACAO:** Adiciona log de warning em Escala.carga_horaria_min_dia quando indice do ciclo esta fora do range (retornava 0 silenciosamente)
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas app.py). Próximo alvo: revisar `_jornada_minutos_dia_cfg` ou outros `return 0` silenciosos restantes em app.py/ponto_module.py.
