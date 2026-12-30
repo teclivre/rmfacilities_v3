@@ -548,6 +548,21 @@
     #tb-painel-dia th:nth-child(5), #tb-painel-dia td:nth-child(5) { min-width: 80px; }  /* Saldo */
     #tb-painel-dia th:nth-child(6), #tb-painel-dia td:nth-child(6) { min-width: 90px; }  /* Próxima */
     #tb-painel-dia th:nth-child(7), #tb-painel-dia td:nth-child(7) { min-width: 80px; }  /* Status */
+
+    /* Tabela de painel de assinatura (RH) — mobile < 480px: 10 colunas com larguras mínimas */
+    #tbl-painel-ass {
+      min-width: 1050px;
+    }
+    #tbl-painel-ass th:nth-child(1), #tbl-painel-ass td:nth-child(1) { min-width: 150px; } /* Funcionário */
+    #tbl-painel-ass th:nth-child(2), #tbl-painel-ass td:nth-child(2) { min-width: 130px; } /* Documento */
+    #tbl-painel-ass th:nth-child(3), #tbl-painel-ass td:nth-child(3) { min-width: 90px; }  /* Tipo */
+    #tbl-painel-ass th:nth-child(4), #tbl-painel-ass td:nth-child(4) { min-width: 100px; } /* Competência */
+    #tbl-painel-ass th:nth-child(5), #tbl-painel-ass td:nth-child(5) { min-width: 90px; }  /* Canal */
+    #tbl-painel-ass th:nth-child(6), #tbl-painel-ass td:nth-child(6) { min-width: 110px; } /* Enviado em */
+    #tbl-painel-ass th:nth-child(7), #tbl-painel-ass td:nth-child(7) { min-width: 80px; }  /* Prazo */
+    #tbl-painel-ass th:nth-child(8), #tbl-painel-ass td:nth-child(8) { min-width: 90px; }  /* Status */
+    #tbl-painel-ass th:nth-child(9), #tbl-painel-ass td:nth-child(9) { min-width: 110px; } /* Assinado em */
+    #tbl-painel-ass th:nth-child(10), #tbl-painel-ass td:nth-child(10) { min-width: 100px; } /* Ações */
   }
 }
 

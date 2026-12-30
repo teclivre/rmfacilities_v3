@@ -31,8 +31,8 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css
 - **RESUMO_ALTERACAO:** Fix larguras mínimas das colunas da tabela de feriados (RH) em mobile < 480px — 7 colunas (Data, Descrição, Tipo, Município, Estado, Aplicação, Ações) com min-width por coluna e min-width da tabela 820px
 - **RISCO:** BAIXO
-- **PENDENTE_PUSH:** SIM
-- **OBSERVACAO:** Correcao de responsividade consistente com tabelas anteriores (funcionarios, candidatos, ferias, exportacao, jornadas, escalas). Proximo alvo: tabela painel do dia (rh-pane-painel-dia) — 7 colunas podem ter problema similar.
+- **PENDENTE_PUSH:** NAO
+- **OBSERVACAO:** Correcao de responsividade consistente com tabelas anteriores (funcionarios, candidatos, ferias, exportacao, jornadas, escalas). Proximo alvo: tabela painel do dia (rh-pane-painel-dia) — 7 colunas podem ter problema similar. [PUSH EXECUTADO 2026-12-30 20:45]
 
 - **DATA:** 2026-12-30 20:36
 - **AGENTE:** FRONT-END UI
@@ -40,8 +40,8 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css, rmv-4.1/templates/auditoria_admin.html
 - **RESUMO_ALTERACAO:** Fix larguras mínimas das colunas da tabela de auditoria admin em mobile < 480px — 8 colunas (ID, Data/Hora, Evento, Status, Ator, Alvo, IP, Detalhe) com min-width por coluna e min-width da tabela 900px; adicionado id="tb-auditoria-admin" ao <table>
 - **RISCO:** BAIXO
-- **PENDENTE_PUSH:** SIM
-- **OBSERVACAO:** Tabela sem id e sem regras mobile anteriormente; correcao consistente com fixes anteriores. Push pendente (PROIBIDO neste ciclo).
+- **PENDENTE_PUSH:** NAO
+- **OBSERVACAO:** Tabela sem id e sem regras mobile anteriormente; correcao consistente com fixes anteriores. Push pendente (PROIBIDO neste ciclo). [PUSH EXECUTADO 2026-12-30 20:45]
 
 - **DATA:** 2026-12-30 20:41
 - **AGENTE:** FRONT-END UI
@@ -49,5 +49,14 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css, rmv-4.1/templates/app_3.html
 - **RESUMO_ALTERACAO:** Fix larguras mínimas das colunas da tabela do painel do dia em mobile < 480px — 7 colunas (Colaborador, Marcações, Horas, Esperado, Saldo, Próxima, Status) com min-width por coluna e min-width da tabela 700px; adicionado id="tb-painel-dia" ao <table> (id do tbody mantido como tb-ponto-painel para nao quebrar JS)
 - **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **OBSERVACAO:** Tabela do painel do dia (rh-pane-painel-dia) sem id e sem regras mobile anteriormente; correcao consistente com fixes anteriores. Push pendente (PROIBIDO neste ciclo). [PUSH EXECUTADO 2026-12-30 20:45]
+
+- **DATA:** 2026-12-30 20:53
+- **AGENTE:** FRONT-END UI
+- **HASH_COMMIT:** NENHUM
+- **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css
+- **RESUMO_ALTERACAO:** Fix larguras mínimas das colunas da tabela de painel de assinatura (RH) em mobile < 480px — 10 colunas (Funcionario, Documento, Tipo, Competencia, Canal, Enviado em, Prazo, Status, Assinado em, Acoes) com min-width por coluna e min-width da tabela 1050px
+- **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
-- **OBSERVACAO:** Tabela do painel do dia (rh-pane-painel-dia) sem id e sem regras mobile anteriormente; correcao consistente com fixes anteriores. Push pendente (PROIBIDO neste ciclo).
+- **OBSERVACAO:** Tabela #tbl-painel-ass sem regras mobile anteriormente; correcao consistente com fixes anteriores. Push pendente (PROIBIDO neste ciclo).
