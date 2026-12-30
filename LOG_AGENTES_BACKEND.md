@@ -54,3 +54,16 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
 - **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas app.py). Próximo alvo: revisar `_jornada_minutos_dia_cfg` ou outros `return 0` silenciosos restantes em app.py/ponto_module.py.
+
+---
+
+### Ciclo: 2026-12-30 20:36
+- **DATA:** 2026-12-30 20:36
+- **AGENTE:** BACK-END GERAL
+- **HASH_COMMIT:** 7438258a
+- **ARQUIVOS:** rmv-4.1/ponto_module.py
+- **RESUMO_ALTERACAO:** Adiciona logs de warning em _ponto_esperado_source nos fallbacks JornadaTrabalho (linha 1903) e jornada texto (linha 1910) que silenciavam exceções com pass
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Paralelo ao ja corrigido em _ponto_min_esperado_data. Proximo alvo: revisar _afastamento_ativo_na_data (1107), _ponto_marcacoes_dia (898) e outros except sem log restantes.
