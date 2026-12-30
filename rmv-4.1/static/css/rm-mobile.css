@@ -54,6 +54,7 @@
   .topbar-user{font-size:11px!important}
   .topbar-user .usuario-linha{font-size:12px!important}
   a.btn-top[href="/logout"]{min-height:44px!important;padding:10px 12px!important;font-size:13px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
+  .navbar-icon-btn{min-height:44px!important;min-width:44px!important;width:44px!important;height:44px!important;padding:0!important;border-radius:10px!important;font-size:18px!important}
 
   /* Conteúdo respeita header + bottom nav, sem esconder atrás do teclado */
   .rm-shell {
