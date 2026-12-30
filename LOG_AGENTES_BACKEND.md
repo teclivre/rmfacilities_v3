@@ -93,3 +93,16 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
 - **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Proximo alvo: revisar outros except sem log restantes em ponto_module.py e nfse_*.py.
+
+---
+
+### Ciclo: 2026-12-30 20:42
+- **DATA:** 2026-12-30 20:42
+- **AGENTE:** BACK-END GERAL
+- **HASH_COMMIT:** c95eb2b4
+- **ARQUIVOS:** rmv-4.1/ponto_module.py
+- **RESUMO_ALTERACAO:** Adiciona log de warning em _feriados_para_data (linha 1098) que silenciava falha de consulta de feriados com return set() sem diagnostico
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Proximo alvo: revisar outros except sem log restantes em ponto_module.py e nfse_*.py.
