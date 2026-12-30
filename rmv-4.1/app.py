@@ -28932,6 +28932,29 @@ def _app_is_feriado_para_funcionario(funcionario, data_ref_str):
     return False
 
 
+def _app_calc_intersec_noturno(ini_dt, fim_dt, noc_ini_min=1320, noc_fim_min=300):
+    """Minutos trabalhados no período noturno para um trecho de trabalho.
+    noc_ini_min: início do período noturno em minutos (padrão 22:00 = 1320)
+    noc_fim_min: fim do período noturno em minutos (padrão 05:00 = 300)
+    Espelha _calc_intersec_noturno do ponto_module.py (BUG-FIX 11)."""
+    if not ini_dt or not fim_dt or fim_dt <= ini_dt:
+        return 0
+    ini_m = ini_dt.hour * 60 + ini_dt.minute
+    fim_m = fim_dt.hour * 60 + fim_dt.minute
+    total = 0
+    if fim_m <= ini_m:
+        fim_m += 1440  # turno cruza meia-noite
+    # Segmento tarde: noc_ini_min-00:00
+    total += max(0, min(fim_m, 1440) - max(ini_m, noc_ini_min))
+    # Segmento madrugada: 00:00-noc_fim_min; só se turno cruzou meia-noite
+    if fim_m > 1440:
+        total += max(0, min(fim_m - 1440, noc_fim_min))
+    # Turno que começa e termina dentro de 00:00-noc_fim_min sem cruzar meia-noite
+    elif ini_m < noc_fim_min:
+        total += max(0, min(fim_m, noc_fim_min) - ini_m)
+    return max(0, total)
+
+
 def _app_ponto_resumo_dia(funcionario, data_ref):
     HE_MINIMA_AUTORIZACAO_MIN = 60
     FALTA_PARCIAL_TOLERANCIA_MIN = 10
@@ -28941,6 +28964,8 @@ def _app_ponto_resumo_dia(funcionario, data_ref):
     esperado = "entrada"
     segundos_total = 0
     aberta_em = None
+    intervalos_logicos = []  # lista de (ini_dt, fim_dt) para calcular noturno/intrajornada
+    saida_intervalo_em = None  # para calcular intrajornada
     for m in marcacoes:
         if not getattr(m, "data_hora", None):
             inconsistencias.append(
@@ -28964,6 +28989,8 @@ def _app_ponto_resumo_dia(funcionario, data_ref):
                 inconsistencias.append("Saída para intervalo sem entrada anterior.")
             else:
                 segundos_total += max(0, int((data_hora_logica - aberta_em).total_seconds()))
+                intervalos_logicos.append((aberta_em, data_hora_logica))
+                saida_intervalo_em = data_hora_logica
                 aberta_em = None
         elif m.tipo == "retorno_intervalo":
             if aberta_em is not None:
@@ -28974,6 +29001,7 @@ def _app_ponto_resumo_dia(funcionario, data_ref):
                 inconsistencias.append("Saída final sem entrada anterior.")
             else:
                 segundos_total += max(0, int((data_hora_logica - aberta_em).total_seconds()))
+                intervalos_logicos.append((aberta_em, data_hora_logica))
                 aberta_em = None
         esperado = _app_ponto_next_tipo(m.tipo)
     if aberta_em is not None:
@@ -28990,6 +29018,31 @@ def _app_ponto_resumo_dia(funcionario, data_ref):
         saldo = 0
     else:
         saldo = saldo_bruto
+
+    # ── Adicional noturno e intrajornada (espelha ponto_module.py) ──
+    # Período noturno da escala do funcionário (default 22:00-05:00)
+    _noc_ini_min = 1320  # 22:00 default
+    _noc_fim_min = 300   # 05:00 default
+    try:
+        esc_info = _app_ponto_escala_info_data(funcionario, data_ref)
+        if esc_info:
+            esc = esc_info.get("escala")
+            if esc and esc.ativo:
+                _h, _m = map(int, (esc.periodo_noturno_ini or "22:00").split(":"))
+                _noc_ini_min = _h * 60 + _m
+                _h, _m = map(int, (esc.periodo_noturno_fim or "05:00").split(":"))
+                _noc_fim_min = _h * 60 + _m
+    except Exception:
+        pass
+
+    noturno_min = sum(
+        _app_calc_intersec_noturno(ini_dt, fim_dt, _noc_ini_min, _noc_fim_min)
+        for ini_dt, fim_dt in intervalos_logicos
+    )
+    intrajornada_min = sum(
+        max(0, int((intervalos_logicos[idx + 1][0] - intervalos_logicos[idx][1]).total_seconds() / 60))
+        for idx in range(len(intervalos_logicos) - 1)
+    )
 
     itens = []
     for m in marcacoes:
@@ -29081,6 +29134,10 @@ def _app_ponto_resumo_dia(funcionario, data_ref):
         "saldo_bruto_fmt": _app_ponto_fmt_minutos(saldo_bruto, signed=True),
         "saldo_min": saldo,
         "saldo_fmt": _app_ponto_fmt_minutos(saldo, signed=True),
+        "noturno_min": noturno_min,
+        "noturno_fmt": _app_ponto_fmt_minutos(noturno_min),
+        "intrajornada_min": intrajornada_min,
+        "intrajornada_fmt": _app_ponto_fmt_minutos(intrajornada_min),
         "status": "ok" if not inconsistencias else "inconsistente",
         "inconsistencias": inconsistencias,
         "max_marcacoes_dia": max_marc,
