@@ -26580,6 +26580,17 @@ def api_rh_decidir_correcao_ponto(id):
                 nova_dh = marc.data_hora.replace(
                     hour=int(h), minute=int(m), second=0, microsecond=0
                 )
+                # Validar duplicidade no mesmo minuto (exceto a própria marcação)
+                duplicada = (
+                    PontoMarcacao.query.filter(
+                        PontoMarcacao.funcionario_id == it.funcionario_id,
+                        PontoMarcacao.id != marc.id,
+                        PontoMarcacao.data_hora >= nova_dh - timedelta(minutes=1),
+                        PontoMarcacao.data_hora < nova_dh + timedelta(minutes=1),
+                    ).first()
+                )
+                if duplicada:
+                    return jsonify({"erro": "Já existe outra marcação neste minuto para este funcionário."}), 400
                 marc.data_hora = nova_dh
                 marc.observacao = (
                     marc.observacao or ""
@@ -26623,6 +26634,16 @@ def api_rh_decidir_correcao_ponto(id):
             nova_dh = datetime.combine(data_obj, datetime.min.time()).replace(
                 hour=int(h), minute=int(m), second=0, microsecond=0
             )
+            # Validar duplicidade no mesmo minuto
+            duplicada = (
+                PontoMarcacao.query.filter(
+                    PontoMarcacao.funcionario_id == it.funcionario_id,
+                    PontoMarcacao.data_hora >= nova_dh - timedelta(minutes=1),
+                    PontoMarcacao.data_hora < nova_dh + timedelta(minutes=1),
+                ).first()
+            )
+            if duplicada:
+                return jsonify({"erro": "Já existe marcação neste minuto para este funcionário."}), 400
             nova_marc = PontoMarcacao(
                 funcionario_id=it.funcionario_id,
                 data_hora=nova_dh,
