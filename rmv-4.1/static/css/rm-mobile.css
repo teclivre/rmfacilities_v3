@@ -755,6 +755,19 @@
     #pg-usuarios table.tbl th:nth-child(4), #pg-usuarios table.tbl td:nth-child(4) { min-width: 90px; }   /* Perfil */
     #pg-usuarios table.tbl th:nth-child(5), #pg-usuarios table.tbl td:nth-child(5) { min-width: 90px; }   /* Status */
     #pg-usuarios table.tbl th:nth-child(6), #pg-usuarios table.tbl td:nth-child(6) { min-width: 90px; }   /* Ações */
+
+    /* Tabela de Benefícios Ativos (RH — Benefícios) — mobile < 480px: 11 colunas com larguras mínimas */
+    #ben-pane-ativos table.tbl th:nth-child(1), #ben-pane-ativos table.tbl td:nth-child(1) { min-width: 32px; }   /* check */
+    #ben-pane-ativos table.tbl th:nth-child(2), #ben-pane-ativos table.tbl td:nth-child(2) { min-width: 60px; }   /* Matrícula */
+    #ben-pane-ativos table.tbl th:nth-child(3), #ben-pane-ativos table.tbl td:nth-child(3) { min-width: 140px; }  /* Colaborador */
+    #ben-pane-ativos table.tbl th:nth-child(4), #ben-pane-ativos table.tbl td:nth-child(4) { min-width: 100px; }  /* Posto */
+    #ben-pane-ativos table.tbl th:nth-child(5), #ben-pane-ativos table.tbl td:nth-child(5) { min-width: 100px; }  /* Empresa */
+    #ben-pane-ativos table.tbl th:nth-child(6), #ben-pane-ativos table.tbl td:nth-child(6) { min-width: 50px; }   /* VT */
+    #ben-pane-ativos table.tbl th:nth-child(7), #ben-pane-ativos table.tbl td:nth-child(7) { min-width: 50px; }   /* VR */
+    #ben-pane-ativos table.tbl th:nth-child(8), #ben-pane-ativos table.tbl td:nth-child(8) { min-width: 50px; }   /* VA */
+    #ben-pane-ativos table.tbl th:nth-child(9), #ben-pane-ativos table.tbl td:nth-child(9) { min-width: 90px; }   /* Prêmio Prod. */
+    #ben-pane-ativos table.tbl th:nth-child(10), #ben-pane-ativos table.tbl td:nth-child(10) { min-width: 80px; } /* Vale Gasolina */
+    #ben-pane-ativos table.tbl th:nth-child(11), #ben-pane-ativos table.tbl td:nth-child(11) { min-width: 80px; } /* Cesta Natal */
   }
 }
 
