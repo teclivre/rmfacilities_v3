@@ -170,3 +170,12 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
 - **OBSERVACAO:** Commit local na branch alfa (PROIBIDO git push). Modo CATCH-UP: sincronizado ciclo 022 (CACADOR_FILA 023 -> CORRETOR_HANDOFF 022). Push pendente para o inspetor da madrugada.
+
+- **DATA:** 2026-12-31 01:50
+- **AGENTE:** FRONT-END UI (CACADOR + CORRETOR)
+- **HASH_COMMIT:** NENHUM
+- **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css, agent_state/frontend/CACADOR_FILA.md, agent_state/frontend/CORRETOR_HANDOFF.md
+- **RESUMO_ALTERACAO:** Fix larguras mínimas das colunas da tabela de Vale Alimentação #tb-benef-va em mobile < 480px — 7 colunas (check, Matrícula, Colaborador, Posto, Empresa, Valor VA mensal, Total VA mensal) com min-width por coluna, seletor #ben-pane-va table.tbl. Ciclo 025 (CACADOR_FILA -> CORRETOR_HANDOFF). Correcao consistente com fixes anteriores (#ben-pane-ativos, #ben-pane-vr).
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Commit local na branch alfa (PROIBIDO git push). CACADOR verificou bug e aplicou correcao CSS. Proximo alvo: tabela #tb-benef-pp (Premio Produtividade) — ciclo 026 ja definido em CACADOR_FILA.md. Push pendente para o inspetor da madrugada.

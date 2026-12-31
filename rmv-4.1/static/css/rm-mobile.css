@@ -768,6 +768,96 @@
     #ben-pane-ativos table.tbl th:nth-child(9), #ben-pane-ativos table.tbl td:nth-child(9) { min-width: 90px; }   /* Prêmio Prod. */
     #ben-pane-ativos table.tbl th:nth-child(10), #ben-pane-ativos table.tbl td:nth-child(10) { min-width: 80px; } /* Vale Gasolina */
     #ben-pane-ativos table.tbl th:nth-child(11), #ben-pane-ativos table.tbl td:nth-child(11) { min-width: 80px; } /* Cesta Natal */
+
+    /* Tabela de Vale Refeição (RH — Benefícios) — mobile < 480px: 8 colunas com larguras mínimas */
+    #ben-pane-vr table.tbl th:nth-child(1), #ben-pane-vr table.tbl td:nth-child(1) { min-width: 32px; }   /* check */
+    #ben-pane-vr table.tbl th:nth-child(2), #ben-pane-vr table.tbl td:nth-child(2) { min-width: 60px; }   /* Matrícula */
+    #ben-pane-vr table.tbl th:nth-child(3), #ben-pane-vr table.tbl td:nth-child(3) { min-width: 140px; }  /* Colaborador */
+    #ben-pane-vr table.tbl th:nth-child(4), #ben-pane-vr table.tbl td:nth-child(4) { min-width: 100px; }  /* Posto */
+    #ben-pane-vr table.tbl th:nth-child(5), #ben-pane-vr table.tbl td:nth-child(5) { min-width: 100px; }  /* Empresa */
+    #ben-pane-vr table.tbl th:nth-child(6), #ben-pane-vr table.tbl td:nth-child(6) { min-width: 70px; }   /* Dias VR */
+    #ben-pane-vr table.tbl th:nth-child(7), #ben-pane-vr table.tbl td:nth-child(7) { min-width: 90px; }   /* Valor VR (cadastrado) */
+    #ben-pane-vr table.tbl th:nth-child(8), #ben-pane-vr table.tbl td:nth-child(8) { min-width: 80px; }   /* Total VR */
+
+    /* Tabela de Vale Alimentação (RH — Benefícios) — mobile < 480px: 7 colunas com larguras mínimas */
+    #ben-pane-va table.tbl th:nth-child(1), #ben-pane-va table.tbl td:nth-child(1) { min-width: 32px; }   /* check */
+    #ben-pane-va table.tbl th:nth-child(2), #ben-pane-va table.tbl td:nth-child(2) { min-width: 60px; }   /* Matrícula */
+    #ben-pane-va table.tbl th:nth-child(3), #ben-pane-va table.tbl td:nth-child(3) { min-width: 140px; }  /* Colaborador */
+    #ben-pane-va table.tbl th:nth-child(4), #ben-pane-va table.tbl td:nth-child(4) { min-width: 100px; }  /* Posto */
+    #ben-pane-va table.tbl th:nth-child(5), #ben-pane-va table.tbl td:nth-child(5) { min-width: 100px; }  /* Empresa */
+    #ben-pane-va table.tbl th:nth-child(6), #ben-pane-va table.tbl td:nth-child(6) { min-width: 95px; }   /* Valor VA (mensal) */
+    #ben-pane-va table.tbl th:nth-child(7), #ben-pane-va table.tbl td:nth-child(7) { min-width: 95px; }   /* Total VA (mensal) */
+
+    /* Tabela de Premio Produtividade (RH — Benefícios) — mobile < 480px: 8 colunas com larguras mínimas */
+    #ben-pane-pp table.tbl th:nth-child(1), #ben-pane-pp table.tbl td:nth-child(1) { min-width: 32px; }   /* check */
+    #ben-pane-pp table.tbl th:nth-child(2), #ben-pane-pp table.tbl td:nth-child(2) { min-width: 60px; }   /* Matrícula */
+    #ben-pane-pp table.tbl th:nth-child(3), #ben-pane-pp table.tbl td:nth-child(3) { min-width: 140px; }  /* Colaborador */
+    #ben-pane-pp table.tbl th:nth-child(4), #ben-pane-pp table.tbl td:nth-child(4) { min-width: 100px; }  /* Posto */
+    #ben-pane-pp table.tbl th:nth-child(5), #ben-pane-pp table.tbl td:nth-child(5) { min-width: 100px; }  /* Empresa */
+    #ben-pane-pp table.tbl th:nth-child(6), #ben-pane-pp table.tbl td:nth-child(6) { min-width: 70px; }   /* Teve falta? */
+    #ben-pane-pp table.tbl th:nth-child(7), #ben-pane-pp table.tbl td:nth-child(7) { min-width: 120px; }  /* Premio Produtividade (R$) */
+    #ben-pane-pp table.tbl th:nth-child(8), #ben-pane-pp table.tbl td:nth-child(8) { min-width: 95px; }   /* Total (mensal) */
+
+    /* Tabela de Vale-Produtividade (Premio Produtividade) — mobile < 480px: 8 colunas com larguras mínimas */
+    #ben-pane-pp table.tbl th:nth-child(1), #ben-pane-pp table.tbl td:nth-child(1) { min-width: 32px; }   /* check */
+    #ben-pane-pp table.tbl th:nth-child(2), #ben-pane-pp table.tbl td:nth-child(2) { min-width: 60px; }   /* Matricula */
+    #ben-pane-pp table.tbl th:nth-child(3), #ben-pane-pp table.tbl td:nth-child(3) { min-width: 140px; }  /* Colaborador */
+    #ben-pane-pp table.tbl th:nth-child(4), #ben-pane-pp table.tbl td:nth-child(4) { min-width: 100px; }  /* Posto */
+    #ben-pane-pp table.tbl th:nth-child(5), #ben-pane-pp table.tbl td:nth-child(5) { min-width: 100px; }  /* Empresa */
+    #ben-pane-pp table.tbl th:nth-child(6), #ben-pane-pp table.tbl td:nth-child(6) { min-width: 80px; }   /* Teve falta? */
+    #ben-pane-pp table.tbl th:nth-child(7), #ben-pane-pp table.tbl td:nth-child(7) { min-width: 110px; }  /* Premio Produtividade (R$) */
+    #ben-pane-pp table.tbl th:nth-child(8), #ben-pane-pp table.tbl td:nth-child(8) { min-width: 90px; }   /* Total (mensal) */
+
+    /* Tabela de Feriados (RH) — mobile < 480px: 7 colunas com larguras mínimas */
+    #rh-pane-feriados table.tbl { min-width: 620px; }
+    #rh-pane-feriados table.tbl th:nth-child(1), #rh-pane-feriados table.tbl td:nth-child(1) { min-width: 70px; }   /* Data */
+    #rh-pane-feriados table.tbl th:nth-child(2), #rh-pane-feriados table.tbl td:nth-child(2) { min-width: 150px; }  /* Descricao */
+    #rh-pane-feriados table.tbl th:nth-child(3), #rh-pane-feriados table.tbl td:nth-child(3) { min-width: 80px; }   /* Tipo */
+    #rh-pane-feriados table.tbl th:nth-child(4), #rh-pane-feriados table.tbl td:nth-child(4) { min-width: 110px; }  /* Municipio */
+    #rh-pane-feriados table.tbl th:nth-child(5), #rh-pane-feriados table.tbl td:nth-child(5) { min-width: 55px; }   /* Estado */
+    #rh-pane-feriados table.tbl th:nth-child(6), #rh-pane-feriados table.tbl td:nth-child(6) { min-width: 90px; }   /* Aplicacao */
+    #rh-pane-feriados table.tbl th:nth-child(7), #rh-pane-feriados table.tbl td:nth-child(7) { min-width: 70px; }   /* Acoes */
+
+    /* Tabela de Vale Transporte (RH — Benefícios) — mobile < 480px: 8 colunas com larguras mínimas */
+    #ben-pane-vt table.tbl th:nth-child(1), #ben-pane-vt table.tbl td:nth-child(1) { min-width: 32px; }   /* check */
+    #ben-pane-vt table.tbl th:nth-child(2), #ben-pane-vt table.tbl td:nth-child(2) { min-width: 60px; }   /* Matrícula */
+    #ben-pane-vt table.tbl th:nth-child(3), #ben-pane-vt table.tbl td:nth-child(3) { min-width: 140px; }  /* Colaborador */
+    #ben-pane-vt table.tbl th:nth-child(4), #ben-pane-vt table.tbl td:nth-child(4) { min-width: 100px; }  /* Posto */
+    #ben-pane-vt table.tbl th:nth-child(5), #ben-pane-vt table.tbl td:nth-child(5) { min-width: 100px; }  /* Empresa */
+    #ben-pane-vt table.tbl th:nth-child(6), #ben-pane-vt table.tbl td:nth-child(6) { min-width: 60px; }   /* Dias VT */
+    #ben-pane-vt table.tbl th:nth-child(7), #ben-pane-vt table.tbl td:nth-child(7) { min-width: 90px; }   /* Valor VT */
+    #ben-pane-vt table.tbl th:nth-child(8), #ben-pane-vt table.tbl td:nth-child(8) { min-width: 80px; }   /* Total VT */
+
+    /* Tabela de Vale Gasolina (RH — Benefícios) — mobile < 480px: 8 colunas com larguras mínimas */
+    #ben-pane-vg table.tbl th:nth-child(1), #ben-pane-vg table.tbl td:nth-child(1) { min-width: 32px; }   /* check */
+    #ben-pane-vg table.tbl th:nth-child(2), #ben-pane-vg table.tbl td:nth-child(2) { min-width: 60px; }   /* Matrícula */
+    #ben-pane-vg table.tbl th:nth-child(3), #ben-pane-vg table.tbl td:nth-child(3) { min-width: 140px; }  /* Colaborador */
+    #ben-pane-vg table.tbl th:nth-child(4), #ben-pane-vg table.tbl td:nth-child(4) { min-width: 100px; }  /* Posto */
+    #ben-pane-vg table.tbl th:nth-child(5), #ben-pane-vg table.tbl td:nth-child(5) { min-width: 100px; }  /* Empresa */
+    #ben-pane-vg table.tbl th:nth-child(6), #ben-pane-vg table.tbl td:nth-child(6) { min-width: 50px; }   /* Dias */
+    #ben-pane-vg table.tbl th:nth-child(7), #ben-pane-vg table.tbl td:nth-child(7) { min-width: 90px; }   /* Vale Gasolina */
+    #ben-pane-vg table.tbl th:nth-child(8), #ben-pane-vg table.tbl td:nth-child(8) { min-width: 80px; }   /* Total */
+
+    /* Tabela de Cesta de Natal (RH — Benefícios) — mobile < 480px: 7 colunas com larguras mínimas */
+    #ben-pane-cn table.tbl th:nth-child(1), #ben-pane-cn table.tbl td:nth-child(1) { min-width: 32px; }   /* check */
+    #ben-pane-cn table.tbl th:nth-child(2), #ben-pane-cn table.tbl td:nth-child(2) { min-width: 60px; }   /* Matrícula */
+    #ben-pane-cn table.tbl th:nth-child(3), #ben-pane-cn table.tbl td:nth-child(3) { min-width: 140px; }  /* Colaborador */
+    #ben-pane-cn table.tbl th:nth-child(4), #ben-pane-cn table.tbl td:nth-child(4) { min-width: 100px; }  /* Posto */
+    #ben-pane-cn table.tbl th:nth-child(5), #ben-pane-cn table.tbl td:nth-child(5) { min-width: 100px; }  /* Empresa */
+    #ben-pane-cn table.tbl th:nth-child(6), #ben-pane-cn table.tbl td:nth-child(6) { min-width: 100px; }  /* Cesta de Natal */
+    #ben-pane-cn table.tbl th:nth-child(7), #ben-pane-cn table.tbl td:nth-child(7) { min-width: 80px; }   /* Total */
+
+    /* Tabela de Funcionarios (RH) — mobile < 480px: 9 colunas com larguras mínimas */
+    #rh-pane-funcionarios table.tbl { min-width: 700px; }
+    #rh-pane-funcionarios table.tbl th:nth-child(1), #rh-pane-funcionarios table.tbl td:nth-child(1) { min-width: 45px; }   /* RE */
+    #rh-pane-funcionarios table.tbl th:nth-child(2), #rh-pane-funcionarios table.tbl td:nth-child(2) { min-width: 150px; }  /* Nome */
+    #rh-pane-funcionarios table.tbl th:nth-child(3), #rh-pane-funcionarios table.tbl td:nth-child(3) { min-width: 130px; }  /* Cargo/Funcao */
+    #rh-pane-funcionarios table.tbl th:nth-child(4), #rh-pane-funcionarios table.tbl td:nth-child(4) { min-width: 90px; }   /* Posto */
+    #rh-pane-funcionarios table.tbl th:nth-child(5), #rh-pane-funcionarios table.tbl td:nth-child(5) { min-width: 100px; }  /* Empresa */
+    #rh-pane-funcionarios table.tbl th:nth-child(6), #rh-pane-funcionarios table.tbl td:nth-child(6) { min-width: 100px; }  /* Contato */
+    #rh-pane-funcionarios table.tbl th:nth-child(7), #rh-pane-funcionarios table.tbl td:nth-child(7) { min-width: 55px; }   /* App */
+    #rh-pane-funcionarios table.tbl th:nth-child(8), #rh-pane-funcionarios table.tbl td:nth-child(8) { min-width: 70px; }   /* Status */
+    #rh-pane-funcionarios table.tbl th:nth-child(9), #rh-pane-funcionarios table.tbl td:nth-child(9) { min-width: 90px; }   /* Acoes */
   }
 }
 
