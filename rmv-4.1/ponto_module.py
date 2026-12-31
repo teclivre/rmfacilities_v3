@@ -3572,7 +3572,11 @@ def register_ponto_routes(
                 try:
                     # criado_em é BRT naive — formatar diretamente sem conversão
                     d_s["criado_fmt"] = s.criado_em.strftime("%d/%m/%Y %H:%M")
-                except Exception:
+                except Exception as _exc_cf:
+                    _log.warning(
+                        "_enrich_sol: falha ao formatar criado_em=%r — %s; usando fallback str()[:16]",
+                        s.criado_em, _exc_cf,
+                    )
                     d_s["criado_fmt"] = str(s.criado_em)[:16]
             else:
                 d_s["criado_fmt"] = ""
