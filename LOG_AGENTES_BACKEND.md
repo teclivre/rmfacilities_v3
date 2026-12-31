@@ -117,7 +117,7 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RESUMO_ALTERACAO:** Adiciona log de warning em _ponto_resumo_func_dia (linha 1275) que silenciava falha ao ler período noturno da escala com pass sem diagnostico
 - **PACOTES_INSTALADOS:** nenhum
 - **RISCO:** BAIXO
-- **PENDENTE_PUSH:** SIM
+- **PENDENTE_PUSH:** NAO
 - **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Proximo alvo: revisar outros except sem log restantes em ponto_module.py e nfse_*.py.
 
 ---
@@ -130,7 +130,7 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RESUMO_ALTERACAO:** Adiciona log de warning em preview escala (linha 1981) que silenciava falha ao parsear ciclo_json da escala com ciclo = {} sem diagnostico
 - **PACOTES_INSTALADOS:** nenhum
 - **RISCO:** BAIXO
-- **PENDENTE_PUSH:** SIM
+- **PENDENTE_PUSH:** NAO
 - **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Proximo alvo: revisar outros except sem log restantes em ponto_module.py e nfse_*.py.
 
 ---
@@ -141,6 +141,19 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **HASH_COMMIT:** 255297fc
 - **ARQUIVOS:** rmv-4.1/ponto_module.py
 - **RESUMO_ALTERACAO:** Adiciona log de warning em preview escala (linha 1994) que silenciava falha ao calcular carga_horaria_min_dia com minutos = 0 sem diagnostico
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Proximo alvo: revisar outros except sem log restantes em ponto_module.py e nfse_*.py.
+
+---
+
+### Ciclo: 2026-12-30 21:01
+- **DATA:** 2026-12-30 21:01
+- **AGENTE:** BACK-END GERAL
+- **HASH_COMMIT:** da6146a3
+- **ARQUIVOS:** rmv-4.1/ponto_module.py
+- **RESUMO_ALTERACAO:** Adiciona log de warning em preview escala (linha 2004) que silenciava falha ao calcular get_horarios_dia com horarios = None sem diagnostico
 - **PACOTES_INSTALADOS:** nenhum
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
