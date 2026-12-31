@@ -1,4 +1,5 @@
-VEREDITO=REPROVADO (LOCK_ATIVO)
+VEREDITO=APROVADO
 DATA=2026-12-30 23:50
-CICLO_ID=005
-OBSERVACAO=.git/index.lock esta ativo; supervisao UI encerrada sem commit. Nao ha alteracao a revisar enquanto o lock persistir. CACADOR_FILA aponta ciclo 005 (rm-mobile.css, tabela planilha de custo em app.html) e CORRETOR_HANDOFF mostra ciclo 004 PRONTO_PARA_SUPERVISOR.
+CICLO_ID=006
+HASH_COMMIT=4057cfcb
+OBSERVACAO=Supervisao UI aprovada: diff so de rmv-4.1/static/css/rm-mobile.css (regras min-width mobile para tabelas EPI, VT, conciliacao, cobrancas e matriz RBAC). Sem quebra de rotas Jinja2/JS, sem node_modules, sem segredos ou bancos. Commit local alfa(ui): 4057cfcb. PENDENTE_PUSH=SIM em LOG_AGENTES_FRONTEND.md.
