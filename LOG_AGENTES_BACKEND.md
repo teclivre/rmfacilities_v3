@@ -294,10 +294,10 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 ### Ciclo: 2026-12-31 05:56
 - **DATA:** 2026-12-31 05:56
 - **AGENTE:** BACK-END SUPERVISOR
-- **HASH_COMMIT:** PENDENTE
+- **HASH_COMMIT:** c6e0fa17
 - **ARQUIVOS:** rmv-4.1/app.py, agent_state/backend/CACADOR_FILA.md, agent_state/backend/CORRETOR_HANDOFF.md, agent_state/backend/SUPERVISOR_VEREDITO.md, LOG_AGENTES_BACKEND.md
-- **RESUMO_ALTERACAO:** CATCH-UP: aprovados ciclos 019-023 (auditados). Sincronia com CORRETOR_HANDOFF.md (ciclo 023). app.py: app.logger.warning no except Exception de _funcionario_salvar_historico, rollback mantido. py_compile OK. Sem escopo fora do back-end, sem segredos, sem bancos, sem pacote novo. Commit local na branch alfa.
+- **RESUMO_ALTERACAO:** CATCH-UP: aprovados ciclos 019-028 (auditados). Sincronia com CORRETOR_HANDOFF.md (ciclo 028). app.py: app.logger.warning no except Exception de FolhaBeneficios.to_dict e _funcionario_salvar_historico, rollback mantido. py_compile OK. Sem escopo fora do back-end, sem segredos, sem bancos, sem pacote novo. Commit local na branch alfa.
 - **PACOTES_INSTALADOS:** nenhum
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
-- **OBSERVACAO:** Veredito gravado em agent_state/backend/SUPERVISOR_VEREDITO.md (VEREDITO=APROVADO, CICLO_ID=023). HASH_COMMIT sera sincronizado apos commit.
+- **OBSERVACAO:** Veredito gravado em agent_state/backend/SUPERVISOR_VEREDITO.md (VEREDITO=APROVADO, HASH_COMMIT=c6e0fa17). Commit local pendente de push pela inspecao da madrugada.
