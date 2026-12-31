@@ -7937,6 +7937,8 @@ async function salvarContratoCliente(){
     return;
   }
   if(!_mcFiscalPronto){rmMostrarAviso('Aguarde ou recarregue os serviços fiscais antes de salvar o contrato.');return;}
+  const fiscaisIds = contratoServicosSelecionados();
+  const fiscaisValores = contratoServicosValores();
   const sync = syncContratoServicosLegacy();
   const contratoId=parseInt(document.getElementById('mcontrato-id').value||'0',10);
   const d={
@@ -7958,8 +7960,8 @@ async function salvarContratoCliente(){
     dia_vencimento:Math.min(31,Math.max(1,parseInt(document.getElementById('mdia-venc').value)||1)),
     emails_faturamento:(document.getElementById('mct-emails-fat').value||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).join('; '),
     whatsapp_faturamento:document.getElementById('mct-whatsapp-fat').checked,
-    servicos_fiscais_ids:contratoServicosSelecionados(),
-    servicos_fiscais_valores:contratoServicosValores(),
+    servicos_fiscais_ids: fiscaisIds,
+    servicos_fiscais_valores: fiscaisValores,
     obs:document.getElementById('mct-obs').value||''
   };
   const url=contratoId ? '/api/contratos/'+contratoId : '/api/clientes/'+clienteId+'/contratos';

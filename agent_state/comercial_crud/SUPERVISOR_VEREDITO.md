@@ -1,5 +1,5 @@
-- **CICLO_ID:** 004
+- **CICLO_ID:** 005
 - **VEREDITO:** REPROVADO
-- **MOTIVO:** CICLOS_DESSINCRONIZADOS (CACADOR_FILA CICLO_ID: 004 > CORRETOR_HANDOFF CICLO_ID: 003) — CORRETOR precisa processar novo bug de servicos fiscais em contratos antes de SUPERVISOR avaliar
+- **MOTIVO:** CICLOS_DESSINCRONIZADOS (CACADOR_FILA CICLO_ID: 005 > CORRETOR_HANDOFF CICLO_ID: 004) — CORRETOR precisa processar novo bug de ordem de execução syncContratoServicosLegacy() vs contratoServicosSelecionados/Valores antes de SUPERVISOR avaliar
 - **HASH_COMMIT:** NENHUM
 - **PENDENTE_PUSH:** NAO
