@@ -1,11 +1,10 @@
 - **MODULO_ATIVO:** backend
-- **CICLO_ID:** 003
-- **DATA:** 2026-12-31 17:02
-- **ARQUIVO_ALVO:** NENHUM (ponto_module.py ja commitado no ciclo 006, sem modificacao pendente no git status)
-- **RESUMO_CORRECAO:** Ajuste de reprovacao (REPROVACAO_BACKEND.md, STATUS=REPROVADO): HANDOFF.md apontava ponto_module.py como ARQUIVO_ALVO mas o arquivo nao estava modificado no git status (divergencia de handoff). ponto_module.py ja estava commitado (ciclo 006) e exaustivamente auditado (BUG-FIX 1-20) sem bugs reais nao corrigidos restantes no escopo (ponto_module.py, nfse_*.py, rotas back-end em app.py). Ajuste: ARQUIVO_ALVO= NENHUM, sem alteracao de codigo, sem novos pacotes. Nao houve git push, nao saiu da alfa, nao mexeu em templates/ static/ mobile-funcionario-android/, nao editou *.bak ou script_temp.py, nao leu/expss .env ou instance/*.db*.
+- **CICLO_ID:** 004
+- **DATA:** 2026-12-31 17:51
+- **ARQUIVO_ALVO:** rmv-4.1/app.py
+- **RESUMO_CORRECAO:** Ajuste de reprovacao (REPROVACAO_BACKEND.md, STATUS=REPROVADO, ciclo_supervisor 009): HANDOFF.md declarava ARQUIVO_ALVO=NENHUM e nao declarava rmv-4.1/app.py modificado no git status (divergencia handoff vs git status -s / git diff --stat), com CICLO_IDs dessincronizados (CACADOR_FILA 057 vs CORRETOR_HANDOFF 055). Correcao: sincronizar declarando app.py no HANDOFF.md com ARQUIVOS_ALTERADOS e LINHAS_ALTERADAS extraidos via git diff -U0. app.py recebeu 35 insercoes de validacoes de back-end (CNPJ duplicado, empresa_id invalida, email invalido, bloqueio de exclusao de cliente/contrato com vinculados, consistencia de datas de contrato e unicidade de numero de contrato) nas funcoes api_criar_cliente, api_atualizar_cliente, api_deletar_cliente, api_criar_contrato, api_atualizar_contrato, api_deletar_contrato. Nao ha novo bug a corrigir (ponto_module.py exaustivamente auditado BUG-FIX 1-20; nfse_*.py revisadas; rotas de app.py revisadas). Sem novos pacotes Python. Nao houve git push, nao saiu da alfa, nao mexeu em templates/ static/ mobile-funcionario-android/, nao editou *.bak ou script_temp.py, nao leu/expss .env ou instance/*.db*.
 - **PACOTES_INSTALADOS:** nenhum
-- **ARQUIVOS_ALTERADOS:** NENHUM
-- **LINHAS_ALTERADAS:** NENHUM
+- **ARQUIVOS_ALTERADOS:** rmv-4.1/app.py
+- **LINHAS_ALTERADAS:** 35 insercoes via git diff -U0: 17435-17444 (api_criar_cliente), 17473-17480 (api_atualizar_cliente), 17555-17556 (api_deletar_cliente), 17669-17675 (api_criar_contrato), 17716-17723 (api_atualizar_contrato), 17751-17752 (api_deletar_contrato)
 - **TIPO_MUDANCA:** backend
-- **STATUS_CORRECAO:** REPROVADO_PARA_AJUSTE
-- **MOTIVO_REPROVACAO:** handoff vazio — ARQUIVO_ALVO=NENHUM e nao declara rmv-4.1/app.py modificado no git status. CICLO_IDs dessincronizados (CACADOR_FILA 057 vs CORRETOR_HANDOFF 055).
+- **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR

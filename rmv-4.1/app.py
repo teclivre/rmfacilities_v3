@@ -6209,7 +6209,7 @@ class PontoCorrecaoSolicitacao(db.Model):
             self.resolvido_em.strftime("%d/%m/%Y %H:%M") if self.resolvido_em else ""
         )
         try:
-            func = Funcionario.query.get(self.funcionario_id)
+            func = db.session.get(Funcionario, self.funcionario_id)
             d["funcionario_nome"] = func.nome if func else None
         except Exception:
             d["funcionario_nome"] = None
@@ -17432,6 +17432,16 @@ def api_criar_cliente():
     d["cnpj"] = norm_doc(d.get("cnpj"))
     d["telefone"] = norm_phone(d.get("telefone"))
     d["cep"] = norm_cep(d.get("cep"))
+    cnpj = d.get("cnpj")
+    if cnpj:
+        existente = Cliente.query.filter(Cliente.cnpj == cnpj).first()
+        if existente:
+            return jsonify({"erro": "Já existe um cliente com este CNPJ."}), 409
+    empresa_id = to_num(d.get("empresa_id")) or None
+    if empresa_id and not db.session.get(Empresa, empresa_id):
+        return jsonify({"erro": "Empresa responsável inválida."}), 400
+    if "email" in d and d["email"] and not re.match(r"^[^\s@]+@[^\\s@]+\\.[^\\s@]+$", d["email"]):
+        return jsonify({"erro": "E-mail inválido."}), 400
     if "qtd_funcionarios_posto" in d:
         d["qtd_funcionarios_posto"] = max(0, to_num(d.get("qtd_funcionarios_posto")))
     skip = ["id", "numero", "criado_em", "end_fmt"]
@@ -17460,8 +17470,14 @@ def api_atualizar_cliente(id):
     d["cnpj"] = norm_doc(d.get("cnpj"))
     d["telefone"] = norm_phone(d.get("telefone"))
     d["cep"] = norm_cep(d.get("cep"))
+    if "cnpj" in d and d["cnpj"] and d["cnpj"] != (c.cnpj or ""):
+        existente = Cliente.query.filter(Cliente.cnpj == d["cnpj"], Cliente.id != id).first()
+        if existente:
+            return jsonify({"erro": "Já existe um cliente com este CNPJ."}), 409
     if "nome" in d and (not str(d["nome"]).strip()):
         return jsonify({"erro": "O nome do cliente não pode ficar vazio."}), 400
+    if "email" in d and d["email"] and not re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]+$", d["email"]):
+        return jsonify({"erro": "E-mail inválido."}), 400
     if "qtd_funcionarios_posto" in d:
         d["qtd_funcionarios_posto"] = max(0, to_num(d.get("qtd_funcionarios_posto")))
     skip = {"id", "numero", "criado_em", "end_fmt"}
@@ -17536,6 +17552,8 @@ def api_cliente_reajuste(id):
 @lr
 def api_deletar_cliente(id):
     c = db.get_or_404(Cliente, id)
+    if db.session.query(Contrato.id).filter_by(cliente_id=id).first():
+        return jsonify({"erro": "Não é possível excluir cliente com contratos vinculados."}), 409
     nome = c.nome
     db.session.delete(c)
     db.session.commit()
@@ -17648,6 +17666,13 @@ def api_criar_contrato(cid):
     d = request.json or {}
     if not d.get("numero") or not str(d.get("numero")).strip():
         return jsonify({"erro": "O número do contrato é obrigatório."}), 400
+    dt_inicio = (d.get("dt_inicio") or "").strip()
+    dt_vencimento = (d.get("dt_vencimento") or "").strip()
+    if dt_inicio and dt_vencimento and dt_vencimento < dt_inicio:
+        return jsonify({"erro": "A data de vencimento não pode ser anterior à data de início."}), 400
+    existente = Contrato.query.filter_by(cliente_id=cid, numero=d.get("numero").strip()).first()
+    if existente:
+        return jsonify({"erro": "Já existe um contrato com este número para este cliente."}), 409
     if "whatsapp_faturamento" in d and not isinstance(d["whatsapp_faturamento"], bool):
         return jsonify({"erro": "A opção de WhatsApp no faturamento deve ser verdadeira ou falsa."}), 400
     try:
@@ -17688,6 +17713,14 @@ def api_atualizar_contrato(id):
     d = request.json or {}
     if "numero" in d and (not str(d["numero"]).strip()):
         return jsonify({"erro": "O número do contrato não pode ficar vazio."}), 400
+    if "numero" in d and d["numero"].strip() != (ct.numero or ""):
+        existente = Contrato.query.filter_by(cliente_id=ct.cliente_id, numero=d["numero"].strip()).first()
+        if existente:
+            return jsonify({"erro": "Já existe um contrato com este número para este cliente."}), 409
+    dt_inicio = (d.get("dt_inicio") or ct.dt_inicio or "").strip()
+    dt_vencimento = (d.get("dt_vencimento") or ct.dt_vencimento or "").strip()
+    if dt_inicio and dt_vencimento and dt_vencimento < dt_inicio:
+        return jsonify({"erro": "A data de vencimento não pode ser anterior à data de início."}), 400
     if "whatsapp_faturamento" in d and not isinstance(d["whatsapp_faturamento"], bool):
         return jsonify({"erro": "A opção de WhatsApp no faturamento deve ser verdadeira ou falsa."}), 400
     if "servicos_fiscais_ids" in d:
@@ -17715,6 +17748,8 @@ def api_atualizar_contrato(id):
 @lr
 def api_deletar_contrato(id):
     ct = db.get_or_404(Contrato, id)
+    if db.session.query(Medicao.id).filter_by(contrato_id=id).first():
+        return jsonify({"erro": "Não é possível excluir contrato com medições vinculadas."}), 409
     info = {"numero": getattr(ct, "numero", None), "cliente_id": ct.cliente_id}
     db.session.delete(ct)
     db.session.commit()

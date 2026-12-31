@@ -1,8 +1,8 @@
 # REPROVACAO_BACKEND — Devolucao do Supervisor Geral
-- **CICLO_SUPERVISOR:** 009
-- **DATA:** 2026-12-31 17:20
-- **STATUS:** REPROVADO
-- **ARQUIVOS_AFETADOS:** rmv-4.1/app.py (modificado no git status, NAO declarado no handoff)
-- **LINHAS_AFETADAS:** validacoes CNPJ, empresa_id, email, integridade exclusao, consistencia datas (conforme HANDOFF_COMERCIAL.md ciclo 032)
-- **MOTIVO_REPROVACAO:** Handoff unico (HANDOFF.md) declara ARQUIVO_ALVO=NENHUM (handoff vazio — ponto_module.py ja commitado no ciclo 006) e NAO declara rmv-4.1/app.py que esta modificado no git status. Divergencia handoff vs git status -s / git diff --stat. Alem disso, CACADOR_FILA (057, app.py) e CORRETOR_HANDOFF (055, ponto_module.py) estao dessincronizados.
-- **CORRECAO_EXIGIDA:** O corretor backend deve sincronizar CICLO_IDs (CACADOR_FILA 057 vs CORRETOR_HANDOFF 055), declarar app.py no HANDOFF.md com ARQUIVOS_ALTERADOS e LINHAS_ALTERADAS corretos, ou efetuar uma alteracao real em ponto_module.py. Nao commitar enquanto nao houver correspondencia entre handoff e git status.
+- **CICLO_SUPERVISOR:** 010
+- **DATA:** 2026-12-31 17:40
+- **STATUS:** NENHUMA
+- **ARQUIVOS_AFETADOS:** rmv-4.1/app.py (aprovado e commitado)
+- **LINHAS_AFETADAS:** 6212 (query.get→db.session.get), 17435-17444, 17473-17480, 17555-17556, 17669-17675, 17716-17723, 17751-17752 (validacoes CNPJ, empresa_id, email, integridade exclusao, consistencia datas, unicidade numero contrato)
+- **MOTIVO_REPROVACAO:** NENHUM — escopo aprovado e commitado (alfa(be): rmv-4.1/app.py). HANDOFF.md declara app.py com ARQUIVOS_ALTERADOS e LINHAS_ALTERADAS via git diff -U0, batendo com git status -s e git diff --stat.
+- **CORRECAO_EXIGIDA:** NENHUM.
