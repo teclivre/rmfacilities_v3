@@ -1,10 +1,10 @@
 - **MODULO_ATIVO:** frontend
-- **CICLO_ID:** 010
-- **DATA:** 2026-12-31 19:55
-- **ARQUIVO_ALVO:** rmv-4.1/templates/codigo_conduta.html, rmv-4.1/static/css/rm-mobile.css, rmv-4.1/templates/assinatura_validacao.html, rmv-4.1/templates/beneficios_relatorio_preview.html, rmv-4.1/templates/cadastro_candidato.html, rmv-4.1/templates/app.html
-- **RESUMO_CORRECAO:** ajuste reprovacao frontend: declara todos os 6 arquivos modificados (codigo_conduta.html tema RM, rm-mobile.css remocao duplicacao #ben-pane-pp, assinatura_validacao.html bloco <style>, beneficios_relatorio_preview.html tema RM, cadastro_candidato.html tema dark, app.html validacoes comerciais CNPJ/email/CEP/telefone/contrato/datas)
-- **ARQUIVOS_ALTERADOS:** rmv-4.1/templates/codigo_conduta.html, rmv-4.1/static/css/rm-mobile.css, rmv-4.1/templates/assinatura_validacao.html, rmv-4.1/templates/beneficios_relatorio_preview.html, rmv-4.1/templates/cadastro_candidato.html, rmv-4.1/templates/app.html
-- **LINHAS_ALTERADAS:** git diff -U0: codigo_conduta.html --bg #0B1120/--card #0F172A/--accent #3B82F6/fonte Inter/.tag/.contact-box/.blockquote alinhados; rm-mobile.css removido bloco duplicado #ben-pane-pp (8 regras + comentario); assinatura_validacao.html inserido bloco <style> tema RM (19 linhas apos linha 8); beneficios_relatorio_preview.html body bg #0B1120/fonte Inter, .title #fff, .sub #94a3b8, .summary/.tbl/.empty/.card/.card-header/.card-title/.foot alinhados; cadastro_candidato.html --azul #3B82F6/--bg #0B1120/--card #0F172A/fonte Inter; app.html theme-color #0B1120, openModal carrega clientes via /api/clientes fallback, salvarCliente valida CNPJ/email/CEP/telefone/empresa, syncContratoServicosLegacy nao reseta checked, openModalContrato btn-salvar-contrato habilitado, contratoClienteAlterado/RecarregarServicos async, salvarContratoCliente valida numero/datas/reajuste/emails e sanitiza campos
+- **CICLO_ID:** 013
+- **DATA:** 2026-12-31 20:28
+- **ARQUIVO_ALVO:** rmv-4.1/templates/coletivo_ponto.html
+- **RESUMO_CORRECAO:** modernizacao tema coletivo_ponto.html alinhado padrao #0B1120/#0F172A/#3B82F6/fonte Inter
+- **ARQUIVOS_ALTERADOS:** rmv-4.1/templates/coletivo_ponto.html
+- **LINHAS_ALTERADAS:** git diff -U0: theme-color #0B1120, --bg #0B1120/--card #0F172A/--border #1e293b/--text #e2e8f0/--text2 #94a3b8/--blue #3B82F6, bg gradiente rgba(59,130,246,.08), fonte Inter, btn #3B82F6
 - **TIPO_MUDANCA:** ui
-- **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR
-- **MOTIVO_REPROVACAO:** NENHUM
+- **STATUS_CORRECAO:** REPROVADO_PARA_AJUSTE
+- **MOTIVO_REPROVACAO:** handoff declara apenas coletivo_ponto.html, mas git status mostra rm-mobile.css, assinatura_validacao.html, beneficios_relatorio_preview.html, cadastro_candidato.html e codigo_conduta.html tambem modificados NAO declarados. SUPERVISOR_VEREDITO.md REPROVADO (duplicacao CSS #ben-pane-pp).

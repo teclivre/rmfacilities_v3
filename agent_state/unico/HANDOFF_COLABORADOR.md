@@ -1,6 +1,12 @@
-- **MODULO_ATIVO:** colaborador_be
-- **CICLO_ID:** 032
+- **MODULO_ATIVO:** colaborador_android
+- **CICLO_ID:** 035
 - **DATA:** 2026-12-31
-- **ARQUIVO_ALVO:** rmv-4.1/ponto_module.py
-- **RESUMO_CORRECAO:** Correção de HE mínima de autorização não aplicada no `_ponto_resumo_func_dia` (ponto_module.py). As HE 50% e 100% recebiam o valor bruto diretamente (`he_50_min = he_50_min_bruto`, `he_100_min = he_100_min_bruto`) sem aplicar a regra de HE mínima de 60 min. No `app.py` (`_app_ponto_resumo_dia`, linhas 29344-29351), se o bruto for > 0 e < 60 min, o valor é zerado. Como `HE_MINIMA_AUTORIZACAO_MIN = 60` já existe na linha 113 do ponto_module.py e já é usada para o saldo (linha 1267), a regra simplesmente faltava para as HE. Correção cirúrgica: adicionada a mesma regra do app.py para `he_50_min` e `he_100_min`. Sem alteração de contrato de API.\n- **PACOTES_INSTALADOS:** NENHUM\n- **ARQUIVOS_ALTERADOS:** rmv-4.1/ponto_module.py\n- **LINHAS_ALTERADAS:** rmv-4.1/ponto_module.py: linhas 1297-1305 — substituição de `he_50_min = he_50_min_bruto` / `he_100_min = he_100_min_bruto` por blocos `if` que zeram a HE quando 0 < bruto < 60 min, espelhando o app.py (+7/-2). py_compile OK.\n- **TIPO_MUDANCA:** backend\n- **STATUS_CORRECAO:** REPROVADO_PARA_AJUSTE\n- **REQUER_NOVA_VERSAO_PLAY_STORE:** NAO
-- **MOTIVO_REPROVACAO:** ApiClient.kt e version.properties modificados nao declarados no handoff. Divergencia handoff vs git status.
+- **ARQUIVO_ALVO:** mobile-funcionario-android/app/src/main/java/br/com/rmfacilities/funcionarioapp/ApiClient.kt
+- **RESUMO_CORRECAO:** Correção de ausência de tratamento de 401 (sessão expirada) no método `assinarDocumento()` da ApiClient.kt. O método é autenticado (envia header Bearer), mas não verificava `resp.code == 401`: quando o servidor retornava 401, o Gson tentava fazer parse do corpo de erro como JSON, resultando em erro genérico em vez de "Sessão expirada.". Isso impedia o fluxo automático de renovação de token/logout. Correção cirúrgica: adicionado `if (resp.code == 401) return ApiSimpleResponse(ok = false, erro = "Sessão expirada.")` antes do parse do corpo, espelhando os outros métodos autenticados da ApiClient.kt que já tinham esse tratamento (ciclos 007, 009-034). Este é o 19º método autenticado a receber tratamento 401; resta apenas `salvarPreferenciaCanalOtp()` (não alterado neste ciclo). Sem alteração de contrato de API.
+- **PACOTES_INSTALADOS:** NENHUM
+- **ARQUIVOS_ALTERADOS:** mobile-funcionario-android/app/src/main/java/br/com/rmfacilities/funcionarioapp/ApiClient.kt (+2 linhas no assinarDocumento)
+- **LINHAS_ALTERADAS:** ApiClient.kt linhas 689-691 — inserido bloco `if (resp.code == 401) { return ApiSimpleResponse(ok = false, erro = "Sessão expirada.") }` antes de `val raw = resp.body?.string().orEmpty()`.
+- **TIPO_MUDANCA:** android_app
+- **STATUS_CORRECAO:** REPROVADO_PARA_AJUSTE
+- **REQUER_NOVA_VERSAO_PLAY_STORE:** SIM
+- **MOTIVO_REPROVACAO:** ActionRetryQueue.kt e version.properties modificados nao declarados no handoff. Divergencia handoff vs git status.
