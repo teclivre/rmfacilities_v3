@@ -574,6 +574,33 @@
     #logs-tb th:nth-child(4), #logs-tb td:nth-child(4) { min-width: 90px; }  /* Tag */
     #logs-tb th:nth-child(5), #logs-tb td:nth-child(5) { min-width: 160px; } /* Mensagem */
     #logs-tb th:nth-child(6), #logs-tb td:nth-child(6) { min-width: 80px; }  /* Versão */
+
+    /* Tabela de faturamento (Financeiro) — mobile < 480px: 9 colunas com larguras mínimas */
+    #pg-faturamento .tabela {
+      min-width: 900px;
+    }
+    #pg-faturamento .tabela th:nth-child(1), #pg-faturamento .tabela td:nth-child(1) { min-width: 50px; }   /* Nº */
+    #pg-faturamento .tabela th:nth-child(2), #pg-faturamento .tabela td:nth-child(2) { min-width: 180px; } /* Cliente */
+    #pg-faturamento .tabela th:nth-child(3), #pg-faturamento .tabela td:nth-child(3) { min-width: 140px; } /* Empresa */
+    #pg-faturamento .tabela th:nth-child(4), #pg-faturamento .tabela td:nth-child(4) { min-width: 90px; }  /* Mês Ref. */
+    #pg-faturamento .tabela th:nth-child(5), #pg-faturamento .tabela td:nth-child(5) { min-width: 100px; } /* Emissão */
+    #pg-faturamento .tabela th:nth-child(6), #pg-faturamento .tabela td:nth-child(6) { min-width: 100px; } /* Vencimento */
+    #pg-faturamento .tabela th:nth-child(7), #pg-faturamento .tabela td:nth-child(7) { min-width: 100px; } /* Valor */
+    #pg-faturamento .tabela th:nth-child(8), #pg-faturamento .tabela td:nth-child(8) { min-width: 100px; } /* Status */
+    #pg-faturamento .tabela th:nth-child(9), #pg-faturamento .tabela td:nth-child(9) { min-width: 120px; } /* Ações */
+
+    /* Tabela de despesas (Financeiro) — mobile < 480px: 8 colunas com larguras mínimas */
+    #pg-despesas .tabela {
+      min-width: 800px;
+    }
+    #pg-despesas .tabela th:nth-child(1), #pg-despesas .tabela td:nth-child(1) { min-width: 160px; } /* Descrição */
+    #pg-despesas .tabela th:nth-child(2), #pg-despesas .tabela td:nth-child(2) { min-width: 90px; }  /* Valor */
+    #pg-despesas .tabela th:nth-child(3), #pg-despesas .tabela td:nth-child(3) { min-width: 100px; } /* Categoria */
+    #pg-despesas .tabela th:nth-child(4), #pg-despesas .tabela td:nth-child(4) { min-width: 90px; }  /* Data */
+    #pg-despesas .tabela th:nth-child(5), #pg-despesas .tabela td:nth-child(5) { min-width: 100px; } /* Comprovante */
+    #pg-despesas .tabela th:nth-child(6), #pg-despesas .tabela td:nth-child(6) { min-width: 120px; } /* Obs. */
+    #pg-despesas .tabela th:nth-child(7), #pg-despesas .tabela td:nth-child(7) { min-width: 100px; } /* Criado em */
+    #pg-despesas .tabela th:nth-child(8), #pg-despesas .tabela td:nth-child(8) { min-width: 100px; } /* Ações */
   }
 }
 
