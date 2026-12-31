@@ -5701,7 +5701,11 @@ class FolhaBeneficios(db.Model):
         )
         try:
             d["dados"] = json.loads(self.dados_json or "{}")
-        except Exception:
+        except Exception as _exc_dj:
+            app.logger.warning(
+                "FolhaBeneficios.to_dict: falha ao parsear JSON de dados_json para competencia=%s empresa_ref_id=%s — %s; usando dict vazio",
+                self.competencia, getattr(self, "empresa_ref_id", None), _exc_dj,
+            )
             d["dados"] = {}
         return d
 
