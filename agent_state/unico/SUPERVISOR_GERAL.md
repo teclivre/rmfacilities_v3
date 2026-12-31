@@ -9,4 +9,4 @@
 - **PENDENTE_PUSH:** SIM
 - **ALERTA_PLAY_STORE:** SIM
 - **MOTIVO_PLAY_STORE:** ALERTA mantido de ciclo anterior (ciclo 009): colaborador_be alterou mobile-funcionario-android/ApiClient.kt (tratamento 401 sessao expirada em 20+ metodos HTTP) e version.properties (VERSION_CODE 845->847, VERSION_PATCH 44->46) — alteracoes que exigem geracao de nova versao na Google Play. Nao zerar ate o usuario confirmar build e subida da nova versao. Neste ciclo 010, HANDOFF_COLABORADOR.md indica REQUER_NOVA_VERSAO_PLAY_STORE=NAO (apenas correcao SQLAlchemy 2.x em app.py, sem impacto no Android).
-- **HASH_COMMIT:** PENDENTE
+- **HASH_COMMIT:** 6e95e75d
