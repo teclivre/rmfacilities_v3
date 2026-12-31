@@ -9,4 +9,4 @@
 - **PENDENTE_PUSH:** SIM
 - **ALERTA_PLAY_STORE:** SIM
 - **MOTIVO_PLAY_STORE:** HANDOFF_COLABORADOR.md indica REQUER_NOVA_VERSAO_PLAY_STORE=SIM. Arquivos modificados do colaborador_be: mobile-funcionario-android/app/src/main/java/br/com/rmfacilities/funcionarioapp/ApiClient.kt (tratamento 401 sessao expirada no metodo POST enviarArquivoMensagem, ciclo 016) e mobile-funcionario-android/app/version.properties (VERSION_CODE 845->847, VERSION_PATCH 44->46) — alteracoes que exigem geracao de nova versao na Google Play. rmv-4.1/static/sw.js tambem modificado (/ponto no CORE_ASSETS do PWA). Escopo colaborador_be bloqueado por divergencia de handoff, nao commitado neste ciclo. Nao zerar ate o usuario confirmar build e subida da nova versao.
-- **HASH_COMMIT:** PENDENTE
+- **HASH_COMMIT:** b153cd0d
