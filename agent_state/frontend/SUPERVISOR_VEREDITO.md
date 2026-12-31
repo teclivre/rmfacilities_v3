@@ -1,16 +1,4 @@
-# SUPERVISOR_VEREDITO.md
-
-Projeto: rmfacilities_v3
-Branch: alfa
-Papel: SUPERVISOR UI (Front-end do programa)
-Restricao: PROIBIDO git push, PROIBIDO sair da branch alfa, PROIBIDO ler/expor .env, *.db, *.sqlite, *.tmp.
-
-## Ultimo veredito
-- **CICLO_ID:** 000
-- **DATA:** YYYY-MM-DD HH:MM
-- **ESCOPO_UI_OK:** PENDENTE | SIM | NAO
-- **DIFF_LIMPO:** PENDENTE | SIM | NAO
-- **HASH_COMMIT:** NENHUM
-- **VEREDITO:** AGUARDANDO | APROVADO | REPROVADO
-- **MOTIVO:** <resumo da conferencia>
-- **PENDENTE_PUSH:** NAO
+VEREDITO=REPROVADO (LOCK_ATIVO)
+DATA=2026-12-30 23:50
+CICLO_ID=005
+OBSERVACAO=.git/index.lock esta ativo; supervisao UI encerrada sem commit. Nao ha alteracao a revisar enquanto o lock persistir. CACADOR_FILA aponta ciclo 005 (rm-mobile.css, tabela planilha de custo em app.html) e CORRETOR_HANDOFF mostra ciclo 004 PRONTO_PARA_SUPERVISOR.

@@ -69,3 +69,12 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
 - **OBSERVACAO:** Tabela #logs-tb sem regras mobile anteriormente; correcao consistente com fixes anteriores. Push pendente (PROIBIDO neste ciclo).
+
+- **DATA:** 2026-12-30 21:45
+- **AGENTE:** FRONT-END UI
+- **HASH_COMMIT:** 343d3983
+- **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css
+- **RESUMO_ALTERACAO:** Fix larguras mínimas das colunas das tabelas financeiras (faturamento e despesas) em mobile < 480px — faturamento 9 colunas (min-width 900px) e despesas 8 colunas (min-width 800px) com min-width por coluna; padroniza com regras ja aplicadas nas tabelas de RH
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Correcao consistente com fixes anteriores de tabelas RH (funcionarios, candidatos, ferias, exportacao, jornadas, escalas, auditoria, painel do dia, painel assinatura, logs). Ciclo 001 — CACADOR_FILA e CORRETOR_HANDOFF confirmados.

@@ -601,6 +601,62 @@
     #pg-despesas .tabela th:nth-child(6), #pg-despesas .tabela td:nth-child(6) { min-width: 120px; } /* Obs. */
     #pg-despesas .tabela th:nth-child(7), #pg-despesas .tabela td:nth-child(7) { min-width: 100px; } /* Criado em */
     #pg-despesas .tabela th:nth-child(8), #pg-despesas .tabela td:nth-child(8) { min-width: 100px; } /* Ações */
+
+    /* Tabela de EPIs (RH — SST) — mobile < 480px: 7 colunas com larguras mínimas */
+    #epi-tabela {
+      min-width: 800px;
+    }
+    #epi-tabela th:nth-child(1), #epi-tabela td:nth-child(1) { min-width: 100px; }  /* Data Retirada */
+    #epi-tabela th:nth-child(2), #epi-tabela td:nth-child(2) { min-width: 100px; }  /* Data Devolução */
+    #epi-tabela th:nth-child(3), #epi-tabela td:nth-child(3) { min-width: 50px; }   /* Qtd. */
+    #epi-tabela th:nth-child(4), #epi-tabela td:nth-child(4) { min-width: 60px; }   /* Unid. */
+    #epi-tabela th:nth-child(5), #epi-tabela td:nth-child(5) { min-width: 200px; }  /* Descrição do Equipamento */
+    #epi-tabela th:nth-child(6), #epi-tabela td:nth-child(6) { min-width: 80px; }   /* Nº C.A. */
+    #epi-tabela th:nth-child(7), #epi-tabela td:nth-child(7) { min-width: 44px; }   /* Ações */
+
+    /* Tabela de Vale-Transporte (RH) — mobile < 480px: 4 colunas com larguras mínimas */
+    #vt-tabela {
+      min-width: 560px;
+    }
+    #vt-tabela th:nth-child(1), #vt-tabela td:nth-child(1) { min-width: 160px; } /* Tipo (Ônibus, VEM, Metrô...) */
+    #vt-tabela th:nth-child(2), #vt-tabela td:nth-child(2) { min-width: 150px; } /* Qtd. Ida e Volta */
+    #vt-tabela th:nth-child(3), #vt-tabela td:nth-child(3) { min-width: 140px; } /* Valor Unitário (R$) */
+    #vt-tabela th:nth-child(4), #vt-tabela td:nth-child(4) { min-width: 40px; }  /* Ações */
+
+    /* Tabela de conciliação (Financeiro) — mobile < 480px: 7 colunas com larguras mínimas */
+    #pg-conciliacao .t {
+      min-width: 720px;
+    }
+    #pg-conciliacao .t th:nth-child(1), #pg-conciliacao .t td:nth-child(1) { min-width: 90px; }   /* Data */
+    #pg-conciliacao .t th:nth-child(2), #pg-conciliacao .t td:nth-child(2) { min-width: 180px; } /* Histórico */
+    #pg-conciliacao .t th:nth-child(3), #pg-conciliacao .t td:nth-child(3) { min-width: 70px; }  /* Doc */
+    #pg-conciliacao .t th:nth-child(4), #pg-conciliacao .t td:nth-child(4) { min-width: 90px; }  /* Tipo */
+    #pg-conciliacao .t th:nth-child(5), #pg-conciliacao .t td:nth-child(5) { min-width: 100px; } /* Valor */
+    #pg-conciliacao .t th:nth-child(6), #pg-conciliacao .t td:nth-child(6) { min-width: 100px; } /* Medição */
+    #pg-conciliacao .t th:nth-child(7), #pg-conciliacao .t td:nth-child(7) { min-width: 50px; }  /* Ações */
+
+    /* Tabela de histórico de envios/cobranças (Financeiro) — mobile < 480px: 6 colunas com larguras mínimas */
+    #pg-cobrancas .t {
+      min-width: 680px;
+    }
+    #pg-cobrancas .t th:nth-child(1), #pg-cobrancas .t td:nth-child(1) { min-width: 120px; } /* Data/Hora */
+    #pg-cobrancas .t th:nth-child(2), #pg-cobrancas .t td:nth-child(2) { min-width: 110px; } /* Nº Fatura */
+    #pg-cobrancas .t th:nth-child(3), #pg-cobrancas .t td:nth-child(3) { min-width: 160px; } /* Cliente */
+    #pg-cobrancas .t th:nth-child(4), #pg-cobrancas .t td:nth-child(4) { min-width: 90px; }  /* Tipo */
+    #pg-cobrancas .t th:nth-child(5), #pg-cobrancas .t td:nth-child(5) { min-width: 100px; } /* Destino */
+    #pg-cobrancas .t th:nth-child(6), #pg-cobrancas .t td:nth-child(6) { min-width: 100px; } /* Status */
+
+    /* Tabela de matriz de permissões RBAC (Admin) — mobile < 480px: 7 colunas com larguras mínimas */
+    #perm-matrix {
+      min-width: 520px;
+    }
+    #perm-matrix th:nth-child(1), #perm-matrix td:nth-child(1) { min-width: 120px; }  /* Área */
+    #perm-matrix th:nth-child(2), #perm-matrix td:nth-child(2) { min-width: 50px; }   /* Ver */
+    #perm-matrix th:nth-child(3), #perm-matrix td:nth-child(3) { min-width: 50px; }   /* Criar */
+    #perm-matrix th:nth-child(4), #perm-matrix td:nth-child(4) { min-width: 50px; }   /* Editar */
+    #perm-matrix th:nth-child(5), #perm-matrix td:nth-child(5) { min-width: 50px; }   /* Excluir */
+    #perm-matrix th:nth-child(6), #perm-matrix td:nth-child(6) { min-width: 50px; }   /* Aprovar */
+    #perm-matrix th:nth-child(7), #perm-matrix td:nth-child(7) { min-width: 50px; }   /* Export. */
   }
 }
 
