@@ -107,3 +107,12 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
 - **OBSERVACAO:** Commit local na branch alfa (PROIBIDO git push). Modo CATCH-UP: sincronizado ciclo 008 (CACADOR_FILA 009 -> CORRETOR_HANDOFF 008). Push pendente para o inspetor da madrugada.
+
+- **DATA:** 2026-12-31 00:20
+- **AGENTE:** FRONT-END UI
+- **HASH_COMMIT:** ec043421
+- **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css, agent_state/frontend/CACADOR_FILA.md, agent_state/frontend/CORRETOR_HANDOFF.md
+- **RESUMO_ALTERACAO:** Aprovacao UI ciclo 009 CATCH-UP — regras CSS min-width mobile (< 480px) para tabela #docs-pane-candidatos table.tbl (fichas de candidatos, 6 colunas: Nome, Cargo desejado, Cidade, Contato, Recebida em, Acoes) em rm-mobile.css
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Commit local na branch alfa (PROIBIDO git push). Modo CATCH-UP: sincronizado ciclo 009 (CACADOR_FILA 010 -> CORRETOR_HANDOFF 009). Push pendente para o inspetor da madrugada.
