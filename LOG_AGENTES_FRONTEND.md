@@ -89,3 +89,12 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** NAO
 - **OBSERVACAO:** Commit local na branch alfa (PROIBIDO git push). Push pendente para o inspetor da madrugada.
+
+- **DATA:** 2026-12-31 00:10
+- **AGENTE:** FRONT-END UI
+- **HASH_COMMIT:** 0b26be01
+- **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css, agent_state/frontend/CACADOR_FILA.md, agent_state/frontend/CORRETOR_HANDOFF.md, agent_state/frontend/SUPERVISOR_VEREDITO.md, LOG_AGENTES_FRONTEND.md
+- **RESUMO_ALTERACAO:** Aprovacao UI ciclo 007 CATCH-UP — regras CSS min-width mobile (< 480px) para tabela #fp-previa-tb (previsao de folha, 8 colunas: Nome, RE, Salario base, Adicionais, Descontos, Total, Status banco, Acoes) em rm-mobile.css
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Commit local na branch alfa (PROIBIDO git push). Modo CATCH-UP executado; ciclos sincronizados (007 == 007). Push pendente para o inspetor da madrugada.
