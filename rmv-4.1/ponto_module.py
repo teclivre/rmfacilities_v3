@@ -1065,8 +1065,11 @@ def register_ponto_routes(
                     arr = json.loads(txt)
                     if isinstance(arr, list):
                         return [str(x or "").strip() for x in arr if str(x or "").strip()]
-                except Exception:
-                    pass
+                except Exception as _exc_json:
+                    _log.warning(
+                        "_parse_postos: falha ao parsear JSON em postos=%r — %s; caindo para split por virgula",
+                        txt[:80], _exc_json,
+                    )
             return [p.strip() for p in txt.split(",") if p.strip()]
 
         try:
@@ -3169,7 +3172,11 @@ def register_ponto_routes(
                 _esc_obj = db.session.get(Escala, _ef_esc.escala_id)
                 if _esc_obj and _esc_obj.ativo:
                     _nome_escala = f"{_esc_obj.nome} ({_esc_obj.tipo})"
-        except Exception:
+        except Exception as _exc_esc_nome:
+            _log.warning(
+                "geracao de espelho: falha ao consultar escala do funcionario_id=%s — %s; usando fallback 'Normal'",
+                getattr(funcionario, "id", "?"), _exc_esc_nome,
+            )
             _nome_escala = "Normal"
 
         if _esc_obj and getattr(_esc_obj, "tipo", "") == "12x36":

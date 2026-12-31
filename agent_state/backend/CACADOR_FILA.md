@@ -7,10 +7,10 @@ Escopo permitido de leitura: rmv-4.1/app.py, rmv-4.1/ponto_module.py, rmv-4.1/nf
 Restricao: PROIBIDO editar codigo de negocio, instalar pacotes ou ler/expor .env, *.db, *.sqlite, *.tmp.
 
 ## Alvo ativo (atualizar a cada ciclo)
-- **CICLO_ID:** 009
-- **DATA:** 2026-12-30 01:02
+- **CICLO_ID:** 010
+- **DATA:** 2026-12-31 01:02
 - **ARQUIVO_ALVO:** rmv-4.1/ponto_module.py
-- **BUG_DESCRICAO:** _parse_postos dentro de _feriados_para_data (linha 1064-1069) silencia falha de json.loads — except Exception: pass sem log, formato JSON invalido em postos cai silenciosamente para split por virgula sem diagnostico
+- **BUG_DESCRICAO:** geracao de espelho (linha 3175-3176) silencia excecao ao consultar EscalaFuncionario/Escala — except Exception: _nome_escala = "Normal" sem log, falha de consulta de escala cai em fallback silencioso sem diagnostico
 - **GRAVIDADE:** BAIXA
 - **STATUS_FILA:** PRONTO_PARA_CORRETOR
 - **REFERENCIA_HISTORICO:** f075a6e1 (ultimo commit back-end aprovado, nao repetido)
