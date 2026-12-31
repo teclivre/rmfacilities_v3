@@ -78,3 +78,14 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
 - **OBSERVACAO:** Correcao consistente com fixes anteriores de tabelas RH (funcionarios, candidatos, ferias, exportacao, jornadas, escalas, auditoria, painel do dia, painel assinatura, logs). Ciclo 001 — CACADOR_FILA e CORRETOR_HANDOFF confirmados.
+
+---
+
+- **DATA:** 2026-12-30 23:50
+- **AGENTE:** FRONT-END UI
+- **HASH_COMMIT:** 4057cfcb
+- **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css, agent_state/frontend/CACADOR_FILA.md, agent_state/frontend/CORRETOR_HANDOFF.md, agent_state/frontend/SUPERVISOR_VEREDITO.md, LOG_AGENTES_FRONTEND.md
+- **RESUMO_ALTERACAO:** Aprovacao UI ciclo 006 — regras CSS min-width mobile (< 480px) para tabelas #epi-tabela (7 colunas), #vt-tabela (4 colunas), #pg-conciliacao .t (7 colunas), #pg-cobrancas .t (6 colunas) e #perm-matrix (7 colunas: Area, Ver, Criar, Editar, Excluir, Aprovar, Export.) em rm-mobile.css
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Commit local na branch alfa (PROIBIDO git push). Push pendente para o inspetor da madrugada.
