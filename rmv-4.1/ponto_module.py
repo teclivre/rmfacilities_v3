@@ -1294,8 +1294,15 @@ def register_ponto_routes(
         else:
             he_50_min_bruto = 0
             he_100_min_bruto = 0
-        he_50_min = he_50_min_bruto
-        he_100_min = he_100_min_bruto
+        # Aplicar regra de HE mínima de autorização (60 min)
+        if he_50_min_bruto > 0 and he_50_min_bruto < HE_MINIMA_AUTORIZACAO_MIN:
+            he_50_min = 0
+        else:
+            he_50_min = he_50_min_bruto
+        if he_100_min_bruto > 0 and he_100_min_bruto < HE_MINIMA_AUTORIZACAO_MIN:
+            he_100_min = 0
+        else:
+            he_100_min = he_100_min_bruto
         # ── Adicional noturno e intrajornada ─────────────────────────────────
         # BUG-FIX 11: usar período noturno configurado na escala do funcionário,
         # se existir — em vez dos valores hardcoded 22:00-05:00.

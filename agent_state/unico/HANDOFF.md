@@ -1,10 +1,10 @@
 - **MODULO_ATIVO:** backend
-- **CICLO_ID:** 005
-- **DATA:** 2026-12-31 18:41
+- **CICLO_ID:** 007
+- **DATA:** 2026-12-31 19:45
 - **ARQUIVO_ALVO:** rmv-4.1/ponto_module.py
-- **RESUMO_CORRECAO:** Ajuste de reprovacao (REPROVACAO_BACKEND.md, STATUS=REPROVADO, ciclo_supervisor 011): HANDOFF.md (ciclo 004) declarava ARQUIVO_ALVO=rmv-4.1/app.py mas app.py nao estava modificado no git status (commitado no ciclo 010); o arquivo efetivamente modificado e ponto_module.py, nao declarado no handoff (divergencia handoff vs git status -s / git diff --stat). Correcao: atualizar HANDOFF.md declarando ponto_module.py como ARQUIVO_ALVO com ARQUIVOS_ALTERADOS e LINHAS_ALTERADAS corretos extraidos via git diff -U0. ponto_module.py recebeu correcao real de bug: os blocos saida_intervalo e saida agora acumulam segundos_total e adicionam o par (aberta_em, data_hora_logica) a intervalos_logicos antes de limpar aberta_em (antes apenas limpavam aberta_em sem contabilizar o tempo trabalhado, perdendo intervalos no calculo de horas_trabalhadas_min). Adicionada inicializacao segundos_total = 0 antes do loop. Corrigido o calculo de horas trabalhadas para incluir intervalos entre entrada e saida/saida_intervalo. 3 locais alterados (linhas 1174, 1196-1199, 1207-1210). Sem novos pacotes Python. Nao houve git push, nao saiu da alfa, nao mexeu em templates/ static/ mobile-funcionario-android/, nao editou *.bak ou script_temp.py, nao leu/expss .env ou instance/*.db*.
+- **RESUMO_CORRECAO:** REPROVACAO_BACKEND.md STATUS=NENHUMA (aprovado/commitado ciclo 013). Nenhuma reprovacao a corrigir. ponto_module.py ja possui modificacao na working tree (nao commitada): aplicacao da regra de HE minima de autorizacao (HE_MINIMA_AUTORIZACAO_MIN = 60 min) a he_50_min e he_100_min, que antes eram copiados direto do bruto sem filtrar valores abaixo de 60 min (a regra ja existia apenas para saldo). Correcao cirurgica ja presente: se bruto > 0 e < 60, zera o valor; caso contrario mantem o bruto. Consistente com a regra ja usada para saldo (linhas 1260-1265). Nao houve git push, nao saiu da alfa, nao mexeu em templates/ static/ mobile-funcionario-android/, nao editou *.bak ou script_temp.py, nao leu/expss .env ou instance/*.db*.
 - **PACOTES_INSTALADOS:** nenhum
 - **ARQUIVOS_ALTERADOS:** rmv-4.1/ponto_module.py
-- **LINHAS_ALTERADAS:** 3 locais via git diff -U0: linha 1174 (+ segundos_total = 0); linhas 1195-1199 (substituicao de aberta_em = None por acumulacao de segundos_total e append a intervalos_logicos no bloco saida_intervalo); linhas 1203-1207 (mesma substituicao no bloco saida). Total: 2 remocoes, 9 adicoes (7 linhas liquidas).
+- **LINHAS_ALTERADAS:** via git diff -U0: linhas 1297-1304 (substituicao de he_50_min = he_50_min_bruto e he_100_min = he_100_min_bruto por blocos com regra HE_MINIMA_AUTORIZACAO_MIN para ambos). Total: 2 remocoes, 9 adicoes (7 linhas liquidas).
 - **TIPO_MUDANCA:** backend
 - **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR

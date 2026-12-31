@@ -7,7 +7,7 @@
 - [x] rmv-4.1/templates/assinatura_validacao.html
 - [x] rmv-4.1/templates/auditoria_admin.html
 - [x] rmv-4.1/templates/beneficios_relatorio_preview.html
-- [ ] rmv-4.1/templates/cadastro_candidato.html
+- [x] rmv-4.1/templates/cadastro_candidato.html
 - [ ] rmv-4.1/templates/codigo_conduta.html
 - [ ] rmv-4.1/templates/coletivo_ponto.html
 - [ ] rmv-4.1/templates/doc_assinatura.html
