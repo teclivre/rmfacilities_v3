@@ -670,6 +670,20 @@
     #fp-previa-tb th:nth-child(6), #fp-previa-tb td:nth-child(6) { min-width: 110px; }  /* Total */
     #fp-previa-tb th:nth-child(7), #fp-previa-tb td:nth-child(7) { min-width: 110px; }  /* Status banco */
     #fp-previa-tb th:nth-child(8), #fp-previa-tb td:nth-child(8) { min-width: 100px; }  /* Ações */
+
+    /* Tabela de Serviços (Operacional) — mobile < 480px: 9 colunas com larguras mínimas */
+    table.svc-tbl {
+      min-width: 640px;
+    }
+    table.svc-tbl th:nth-child(1), table.svc-tbl td:nth-child(1) { min-width: 28px; }   /* # */
+    table.svc-tbl th:nth-child(2), table.svc-tbl td:nth-child(2) { min-width: 180px; }  /* Descrição do serviço */
+    table.svc-tbl th:nth-child(3), table.svc-tbl td:nth-child(3) { min-width: 72px; }   /* Unidade */
+    table.svc-tbl th:nth-child(4), table.svc-tbl td:nth-child(4) { min-width: 60px; }   /* Qtd. */
+    table.svc-tbl th:nth-child(5), table.svc-tbl td:nth-child(5) { min-width: 110px; }  /* Valor unit. (R$) */
+    table.svc-tbl th:nth-child(6), table.svc-tbl td:nth-child(6) { min-width: 80px; }   /* Materiais */
+    table.svc-tbl th:nth-child(7), table.svc-tbl td:nth-child(7) { min-width: 90px; }   /* Equipamentos */
+    table.svc-tbl th:nth-child(8), table.svc-tbl td:nth-child(8) { min-width: 110px; }  /* Valor total */
+    table.svc-tbl th:nth-child(9), table.svc-tbl td:nth-child(9) { min-width: 30px; }   /* Ações */
   }
 }
 
