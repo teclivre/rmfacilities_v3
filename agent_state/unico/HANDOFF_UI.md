@@ -1,10 +1,10 @@
 - **MODULO_ATIVO:** frontend
-- **CICLO_ID:** 006
-- **DATA:** 2026-12-31 18:52
-- **ARQUIVO_ALVO:** rmv-4.1/templates/beneficios_relatorio_preview.html
-- **RESUMO_CORRECAO:** modernizacao tema beneficios_relatorio_preview.html alinhado padrao #0B1120/#0F172A/#3B82F6/fonte Inter
-- **ARQUIVOS_ALTERADOS:** rmv-4.1/templates/beneficios_relatorio_preview.html
-- **LINHAS_ALTERADAS:** git diff -U0: body bg var(--bg)->#0B1120 e fonte Inter, .title var(--azul)->#fff, .sub cor #94a3b8, .summary bg #0F172A borda #1e293b, .tbl background/borda/cabecalho alinhados, .empty/.card/.card-header/.card-title alinhados, removidas variaveis CSS nao definidas (--bg, --preto, --azul, --borda, --r)
+- **CICLO_ID:** 007
+- **DATA:** 2026-12-31 19:15
+- **ARQUIVO_ALVO:** rmv-4.1/templates/cadastro_candidato.html
+- **RESUMO_CORRECAO:** modernizacao tema cadastro_candidato.html alinhado padrao #0B1120/#0F172A/#3B82F6/fonte Inter
+- **ARQUIVOS_ALTERADOS:** rmv-4.1/templates/cadastro_candidato.html
+- **LINHAS_ALTERADAS:** git diff -U0: --azul #205d8a→#3B82F6, --bg #f8fafc→#0B1120, --card #ffffff→#0F172A, --text #1e293b→#e2e8f0, --muted #64748b→#94a3b8, --borda #d3d3d3→#1e293b, --input-bg/--input-border/--input-text alinhados, dark theme --bg/--card/--azul alinhados, fonte body 'Manrope'→'Inter', gradientes fundo ajustados ao azul padrão
 - **TIPO_MUDANCA:** ui
 - **STATUS_CORRECAO:** REPROVADO_PARA_AJUSTE
-- **MOTIVO_REPROVACAO:** handoff declara apenas beneficios_relatorio_preview.html, mas assinatura_validacao.html tambem esta modificado no git status NAO declarado. SUPERVISOR_VEREDITO.md REPROVADO (duplicacao CSS #ben-pane-pp).
+- **MOTIVO_REPROVACAO:** handoff declara apenas cadastro_candidato.html, mas git status mostra rm-mobile.css, assinatura_validacao.html, beneficios_relatorio_preview.html e app.html tambem modificados NAO declarados. SUPERVISOR_VEREDITO.md REPROVADO (duplicacao CSS #ben-pane-pp).

@@ -1,0 +1,33 @@
+# FILA_MODERNIZACAO_UI — Referencia: rmv-4.1/templates/app.html
+- **PADRAO:** fundo #0B1120, cards #0F172A, destaques #3B82F6, fonte Inter
+- **REGRA:** 1 HTML por ciclo, sem quebrar Jinja/API/CRUD comercial
+
+- [x] rmv-4.1/templates/app.html
+- [x] rmv-4.1/templates/assinatura.html
+- [x] rmv-4.1/templates/assinatura_validacao.html
+- [x] rmv-4.1/templates/auditoria_admin.html
+- [x] rmv-4.1/templates/beneficios_relatorio_preview.html
+- [ ] rmv-4.1/templates/cadastro_candidato.html
+- [ ] rmv-4.1/templates/codigo_conduta.html
+- [ ] rmv-4.1/templates/coletivo_ponto.html
+- [ ] rmv-4.1/templates/doc_assinatura.html
+- [ ] rmv-4.1/templates/doc_validacao.html
+- [ ] rmv-4.1/templates/envelope_assinar.html
+- [ ] rmv-4.1/templates/envelope_validar.html
+- [ ] rmv-4.1/templates/folha_pagamento_historico.html
+- [ ] rmv-4.1/templates/folha_pagamento_preview.html
+- [ ] rmv-4.1/templates/funcionario_app.html
+- [ ] rmv-4.1/templates/gestor.html
+- [ ] rmv-4.1/templates/gestor_login.html
+- [ ] rmv-4.1/templates/login.html
+- [ ] rmv-4.1/templates/partials/ponto_edit_modal.html
+- [ ] rmv-4.1/templates/partials/popup.html
+- [ ] rmv-4.1/templates/partials/rh_gestao_facil.html
+- [ ] rmv-4.1/templates/partials/rh_ponto_auditoria_section.html
+- [ ] rmv-4.1/templates/partials/rh_ponto_section.html
+- [ ] rmv-4.1/templates/partials/toast_popup.html
+- [ ] rmv-4.1/templates/ponto_kiosk.html
+- [ ] rmv-4.1/templates/ponto_totem.html
+- [ ] rmv-4.1/templates/privacidade_publica.html
+- [ ] rmv-4.1/templates/supervisor.html
+- [ ] rmv-4.1/templates/supervisor_login.html
