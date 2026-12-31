@@ -1,0 +1,6 @@
+- **CICLO_ID:** 004
+- **DATA:** 2026-12-31
+- **ARQUIVO_ALVO:** rmv-4.1/templates/app.html
+- **BUG_DESCRICAO:** Causa raiz: ao criar/editar contrato, os serviços fiscais selecionados via checkbox na secao "Servicos fiscais da empresa responsavel" (mc-servicos-fiscais) nao sao copiados para a lista mc-lista-servicos. Como syncContratoServicosLegacy() (linha 7719) le apenas de mc-lista-servicos, os servicos fiscais marcados nos checkboxes sao perdidos ao salvar: servicos_fiscais_ids e servicos_fiscais_valores vao vazios no payload, enquanto o backend (/api/clientes/<cid>/contratos POST e /api/contratos/<id> PUT, linhas 17620/17658 de app.py) os espera. Adicionalmente, contratoCarregarServicos e chamado sem await na linha 7860, abrindo o modal antes dos servicos fiscais carregarem, permitindo que o usuario clique Salvar com _mcFiscalPronto ainda falso (bloqueio na linha 7939).
+- **GRAVIDADE:** ALTA
+- **STATUS_FILA:** PRONTO_PARA_CORRETOR

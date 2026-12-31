@@ -7802,7 +7802,7 @@ function openModalContrato(clienteId, contratoId){
   if(clienteId) sel.value=String(clienteId);
   if(contratoId){
     // load existing contract
-    api('/api/contratos/'+contratoId).then(ct=>{
+    api('/api/contratos/'+contratoId).then(async ct=>{
       if(token!==_mcFiscalToken)return;
       if(!ct||ct.erro||!Array.isArray(ct.servicos_fiscais_ids)){
         const erro=ct?.erro||'Não foi possível carregar os serviços vinculados ao contrato.';
@@ -7857,7 +7857,7 @@ function openModalContrato(clienteId, contratoId){
       document.getElementById('mod-contrato-tit').textContent='Editar contrato';
       document.getElementById('btn-excluir-contrato').style.display='';
       _mcContratoCarregado=true;
-      contratoCarregarServicos(ct.cliente_id,ct.servicos_fiscais_ids,ct.id,ct.servicos_fiscais_valores||[]);
+      await contratoCarregarServicos(ct.cliente_id,ct.servicos_fiscais_ids,ct.id,ct.servicos_fiscais_valores||[]);
     });
   } else {
     document.getElementById('mod-contrato-tit').textContent='Novo contrato';
@@ -7958,8 +7958,8 @@ async function salvarContratoCliente(){
     dia_vencimento:Math.min(31,Math.max(1,parseInt(document.getElementById('mdia-venc').value)||1)),
     emails_faturamento:(document.getElementById('mct-emails-fat').value||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).join('; '),
     whatsapp_faturamento:document.getElementById('mct-whatsapp-fat').checked,
-    servicos_fiscais_ids:sync.fiscalIds,
-    servicos_fiscais_valores:sync.fiscalValores,
+    servicos_fiscais_ids:contratoServicosSelecionados(),
+    servicos_fiscais_valores:contratoServicosValores(),
     obs:document.getElementById('mct-obs').value||''
   };
   const url=contratoId ? '/api/contratos/'+contratoId : '/api/clientes/'+clienteId+'/contratos';
