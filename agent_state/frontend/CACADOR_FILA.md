@@ -8,10 +8,10 @@ Restricao: PROIBIDO editar codigo de negocio, instalar pacotes ou ler/expor .env
 Identidade visual de referencia: fundo #0B1120, cards #0F172A, destaques #3B82F6, fonte Inter.
 
 ## Alvo ativo (atualizar a cada ciclo)
-- **CICLO_ID:** 010
-- **DATA:** 2026-12-31 00:25
+- **CICLO_ID:** 013
+- **DATA:** 2026-12-31 00:40
 - **ARQUIVO_ALVO:** rmv-4.1/static/css/rm-mobile.css
-- **BUG_DESCRICAO:** Tabela de itens de uniforme em rmv-4.1/templates/app_3.html (linha 2444) usa style="min-width:600px" dentro de div style="overflow-x:auto;margin-bottom:8px" (nao .tbl-wrap), SEM regras de largura minima por coluna para mobile (< 480px) no @media (max-width: 480px) do rm-mobile.css. Nao estao cobertas por nenhuma regra @media existente — colunas (Descricao do item, Tipo/Cor, Qtde, Tamanho) ficam comprimidas/ilegiveis em telas estreitas.
+- **BUG_DESCRICAO:** Tabela #tb-cli (Clientes) em rmv-4.1/templates/app_3.html (linha 1375-1382) usa div class="tbl-wrap", tabela class="tbl" com 6 colunas (Nº, Cliente, Empresa, Contato, Status, Acoes), SEM regras de largura minima por coluna para mobile (< 480px) no @media (max-width: 480px) do rm-mobile.css. Nao estao cobertas por nenhuma regra @media existente — colunas ficam comprimidas/ilegiveis em telas estreitas.
 - **GRAVIDADE:** MEDIA
 - **STATUS_FILA:** PRONTO_PARA_CORRETOR
-- **REFERENCIA_HISTORICO:** Nao repete ajuste ja aprovado — ciclos 001-009 corrigiram tabelas .tabela, #epi-tabela/#vt-tabela, class="t" de conciliacao/cobrancas, planilha de custo, #perm-matrix, #fp-previa-tb, .svc-tbl e docs-pane-candidatos; tabela de itens de uniforme em app_3.html ainda sem regras CSS de coluna para mobile
+- **REFERENCIA_HISTORICO:** Nao repete ajuste ja aprovado — ciclos 001-012 corrigiram tabelas .tabela, #epi-tabela/#vt-tabela, class="t" de conciliacao/cobrancas, planilha de custo, #perm-matrix, #fp-previa-tb, .svc-tbl, docs-pane-candidatos, itens de uniforme, #tb-ponto-dia e #gf-tb-folha; tabela #tb-cli de clientes ainda sem regras CSS de coluna para mobile

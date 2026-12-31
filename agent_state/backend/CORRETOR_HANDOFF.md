@@ -7,9 +7,9 @@ Escopo permitido de edicao: rmv-4.1/ponto_module.py, rmv-4.1/nfse_*.py, rmv-4.1/
 Restricao: PROIBIDO mexer em templates/ ou static/, PROIBIDO git push, PROIBIDO ler/expor .env, *.db, *.sqlite, *.tmp.
 
 ## Ultima entrega do corretor
-- **CICLO_ID:** 013
-- **DATA:** 2026-12-31 01:08
+- **CICLO_ID:** 016
+- **DATA:** 2026-12-31 01:14
 - **ARQUIVOS_ALTERADOS:** rmv-4.1/ponto_module.py
 - **PACOTES_INSTALADOS:** NENHUM
-- **RESUMO_CORRECAO:** CATCH-UP: processado ciclo 013 (pendente apos 012). Adicionado _log.warning no except Exception silencioso ao formatar deciso_em com strftime em _enrich_sol, de modo que falha de formatacao de data deixe rastro de diagnostico em vez de cair no fallback silencioso str()[:16]. Comportamento de negocio inalterado (decidido_fmt=str()[:16] em erro).
+- **RESUMO_CORRECAO:** CATCH-UP: processado ciclo 016 (pendente apos 015). Adicionado _log.warning no except Exception silencioso ao formatar data/hora com strftime em _fmt_data_hora_csv, de modo que falha de formatacao de data/hora deixe rastro de diagnostico em vez de cair no fallback silencioso str(dt). Comportamento de negocio inalterado (retorna str(dt) em erro).
 - **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR

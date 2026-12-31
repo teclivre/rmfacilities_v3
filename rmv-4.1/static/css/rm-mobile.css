@@ -695,6 +695,21 @@
     #docs-pane-candidatos table.tbl th:nth-child(4), #docs-pane-candidatos table.tbl td:nth-child(4) { min-width: 120px; }  /* Contato */
     #docs-pane-candidatos table.tbl th:nth-child(5), #docs-pane-candidatos table.tbl td:nth-child(5) { min-width: 120px; }  /* Recebida em */
     #docs-pane-candidatos table.tbl th:nth-child(6), #docs-pane-candidatos table.tbl td:nth-child(6) { min-width: 100px; }  /* Ações */
+
+    /* Tabela de marcações do dia (RH — Ponto) — mobile < 480px: 5 colunas com larguras mínimas */
+    #tb-ponto-dia th:nth-child(1), #tb-ponto-dia td:nth-child(1) { min-width: 100px; }  /* Tipo */
+    #tb-ponto-dia th:nth-child(2), #tb-ponto-dia td:nth-child(2) { min-width: 90px; }   /* Horário */
+    #tb-ponto-dia th:nth-child(3), #tb-ponto-dia td:nth-child(3) { min-width: 120px; }  /* Origem */
+    #tb-ponto-dia th:nth-child(4), #tb-ponto-dia td:nth-child(4) { min-width: 200px; }  /* Observação */
+    #tb-ponto-dia th:nth-child(5), #tb-ponto-dia td:nth-child(5) { min-width: 100px; }  /* Ações */
+
+    /* Tabela de Clientes (Financeiro) — mobile < 480px: 6 colunas com larguras mínimas */
+    #tb-cli th:nth-child(1), #tb-cli td:nth-child(1) { min-width: 30px; }   /* Nº */
+    #tb-cli th:nth-child(2), #tb-cli td:nth-child(2) { min-width: 160px; }  /* Cliente */
+    #tb-cli th:nth-child(3), #tb-cli td:nth-child(3) { min-width: 140px; }  /* Empresa */
+    #tb-cli th:nth-child(4), #tb-cli td:nth-child(4) { min-width: 120px; }  /* Contato */
+    #tb-cli th:nth-child(5), #tb-cli td:nth-child(5) { min-width: 90px; }   /* Status */
+    #tb-cli th:nth-child(6), #tb-cli td:nth-child(6) { min-width: 100px; }  /* Ações */
   }
 }
 
