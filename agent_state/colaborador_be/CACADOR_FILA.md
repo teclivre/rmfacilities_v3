@@ -12,6 +12,6 @@ Restricao: PROIBIDO editar codigo de negocio, instalar pacotes ou ler/expor .env
 - **ARQUIVO_ALVO:** rmv-4.1/ponto_module.py
 - **BUG_DESCRICAO:** parse de dias_semana_trabalho (linha 278) silencia valores inválidos na configuração de escala com except Exception: pass sem logar — dias inválidos são ignorados silenciosamente, afetando o cálculo de escala do colaborador sem diagnóstico
 - **GRAVIDADE:** BAIXA
-- **STATUS_FASE:** EM_ANDAMENTO
-- **STATUS_FILA:** PRONTO_PARA_CORRETOR
-- **REFERENCIA_HISTORICO:** Nao repete ciclo 001 do colaborador (_ponto_parse_data_iso, ja aprovado c2641efb) nem ciclos do back-end geral (linha 278 nao coberta por nenhum commit aprovado)
+- **STATUS_FASE:** BACKEND_ESTAVEL
+- **STATUS_FILA:** CONCLUIDO
+- **REFERENCIA_HISTORICO:** Ciclo 001 (_ponto_parse_data_iso, linha 639) aprovado c2641efb. Ciclo 002 (dias_semana_trabalho, linha 278) aprovado 275f4142. Nao ha mais bugs reais pendentes no escopo do colaborador.

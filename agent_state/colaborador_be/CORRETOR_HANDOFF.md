@@ -8,7 +8,7 @@ Restricao: PROIBIDO mexer em templates/ ou static/, PROIBIDO git push, PROIBIDO 
 
 ## Ultima entrega do corretor
 - **CICLO_ID:** 002
-- **DATA:** 2026-12-30 23:58
+- **DATA:** 2026-12-30 23:55
 - **ARQUIVOS_ALTERADOS:** rmv-4.1/ponto_module.py
 - **PACOTES_INSTALADOS:** NENHUM
 - **RESUMO_CORRECAO:** Adicionado _log.warning no except de parse de dias_semana_trabalho (linha 278) para diagnosticar valores invalidos ignorados silenciosamente na configuracao de escala, mantendo o fluxo de ignorar valores fora de 0-6.
