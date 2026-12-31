@@ -747,6 +747,14 @@
     #ben-per-resultado table.tbl th:nth-child(11), #ben-per-resultado table.tbl td:nth-child(11) { min-width: 60px; } /* Dias VR */
     #ben-per-resultado table.tbl th:nth-child(12), #ben-per-resultado table.tbl td:nth-child(12) { min-width: 80px; } /* Dias combustível */
     #ben-per-resultado table.tbl th:nth-child(13), #ben-per-resultado table.tbl td:nth-child(13) { min-width: 70px; } /* Fonte */
+
+    /* Tabela de Usuários (Admin) — mobile < 480px: 6 colunas com larguras mínimas */
+    #pg-usuarios table.tbl th:nth-child(1), #pg-usuarios table.tbl td:nth-child(1) { min-width: 140px; }  /* Nome */
+    #pg-usuarios table.tbl th:nth-child(2), #pg-usuarios table.tbl td:nth-child(2) { min-width: 160px; }  /* E-mail */
+    #pg-usuarios table.tbl th:nth-child(3), #pg-usuarios table.tbl td:nth-child(3) { min-width: 100px; }  /* Telefone */
+    #pg-usuarios table.tbl th:nth-child(4), #pg-usuarios table.tbl td:nth-child(4) { min-width: 90px; }   /* Perfil */
+    #pg-usuarios table.tbl th:nth-child(5), #pg-usuarios table.tbl td:nth-child(5) { min-width: 90px; }   /* Status */
+    #pg-usuarios table.tbl th:nth-child(6), #pg-usuarios table.tbl td:nth-child(6) { min-width: 90px; }   /* Ações */
   }
 }
 
