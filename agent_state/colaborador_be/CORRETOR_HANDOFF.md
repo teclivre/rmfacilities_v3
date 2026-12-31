@@ -7,9 +7,9 @@ Escopo permitido de edicao: rmv-4.1/ponto_module.py, modulos de back-end do cola
 Restricao: PROIBIDO mexer em templates/ ou static/, PROIBIDO git push, PROIBIDO ler/expor .env, *.db, *.sqlite, *.tmp.
 
 ## Ultima entrega do corretor
-- **CICLO_ID:** 001
-- **DATA:** 2026-12-30 23:45
+- **CICLO_ID:** 002
+- **DATA:** 2026-12-30 23:58
 - **ARQUIVOS_ALTERADOS:** rmv-4.1/ponto_module.py
 - **PACOTES_INSTALADOS:** NENHUM
-- **RESUMO_CORRECAO:** Adicionado _log.warning no except de _ponto_parse_data_iso (linha 639) para diagnosticar falhas de parse de data ISO (YYYY-MM-DD) em férias/demissão/afastamento, sem alterar o retorno None do fluxo.
+- **RESUMO_CORRECAO:** Adicionado _log.warning no except de parse de dias_semana_trabalho (linha 278) para diagnosticar valores invalidos ignorados silenciosamente na configuracao de escala, mantendo o fluxo de ignorar valores fora de 0-6.
 - **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR

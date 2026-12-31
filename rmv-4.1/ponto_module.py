@@ -276,6 +276,7 @@ def register_ponto_routes(
                                         if 0 <= iv <= 6:
                                             sem_trab.add(iv)
                                     except Exception:
+                                        _log.warning("dias_semana_trabalho valor invalido ignorado: %r", x)
                                         pass
                                 if sem_trab:
                                     idx_tpl_trab = next(
@@ -685,7 +686,11 @@ def register_ponto_routes(
             return None
         try:
             return float(valor)
-        except Exception:
+        except Exception as _exc_sf:
+            _log.warning(
+                "_safe_float: falha ao converter %r para float — %s; retornando None",
+                str(valor)[:80], _exc_sf,
+            )
             return None
 
     def _fmt_geo(lat, lon, precisao):
