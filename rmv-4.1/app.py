@@ -7541,7 +7541,11 @@ def _funcionario_salvar_historico(funcionario_id, usuario_id, usuario_nome, alte
                 )
                 db.session.add(hist)
         db.session.commit()
-    except Exception:
+    except Exception as _exc_hist:
+        app.logger.warning(
+            "_funcionario_salvar_historico: falha ao salvar historico de alteracoes funcionario_id=%s — %s; rollback executado",
+            funcionario_id, _exc_hist,
+        )
         db.session.rollback()
 
 
