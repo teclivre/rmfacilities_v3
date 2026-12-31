@@ -9,4 +9,4 @@
 - **PENDENTE_PUSH:** SIM
 - **ALERTA_PLAY_STORE:** SIM
 - **MOTIVO_PLAY_STORE:** rmv-4.1/static/sw.js modificado no working tree (adicionado /ponto ao CORE_ASSETS do Service Worker) — afeta o PWA instalado na Google Play e exige geracao de nova versao. Escopo colaborador_be bloqueado, nao commitado neste ciclo.
-- **HASH_COMMIT:** PENDENTE
+- **HASH_COMMIT:** 5b80a11c
