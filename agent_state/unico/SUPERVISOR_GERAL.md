@@ -9,4 +9,4 @@
 - **PENDENTE_PUSH:** SIM
 - **ALERTA_PLAY_STORE:** SIM
 - **MOTIVO_PLAY_STORE:** colaborador_be tem arquivos modificados no working tree: rmv-4.1/static/sw.js (adicionado /ponto ao CORE_ASSETS do Service Worker, afetando PWA offline) e mobile-funcionario-android/app/src/main/java/.../ApiClient.kt (tratamento de 401 sessao expirada em múltiplos endpoints) — alteracoes que afetam o app instalado na Google Play e exigem geracao de nova versao. Escopo bloqueado por divergencia de handoff, nao commitado neste ciclo.
-- **HASH_COMMIT:** PENDENTE
+- **HASH_COMMIT:** 5876bb37
