@@ -810,7 +810,11 @@ def register_ponto_routes(
             return ""
         try:
             return dt.strftime("%Y-%m-%d %H:%M:%S")
-        except Exception:
+        except Exception as _exc_dh:
+            _log.warning(
+                "_fmt_data_hora_csv: falha ao formatar data/hora %r — %s; usando fallback str(dt)",
+                dt, _exc_dh,
+            )
             return str(dt)
 
     def _fmt_data_ref_csv(data_ref):
