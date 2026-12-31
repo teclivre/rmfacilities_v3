@@ -1,11 +1,12 @@
 - **MODULO_ATIVO:** colaborador_be
-- **CICLO_ID:** 023
-- **DATA:** 2026-12-31 23:58
-- **ARQUIVO_ALVO:** mobile-funcionario-android/app/src/main/java/br/com/rmfacilities/funcionarioapp/ApiClient.kt
-- **RESUMO_CORRECAO:** ApiClient.kt: adicionado tratamento de resposta 401 (sessao expirada) no metodo GET historicoBeneficios. Antes, se o token expirava, o metodo retornava HistoricoBeneficiosResponse(ok = false) sem distinguir expiracao de sessao de outra falha. Agora retorna HistoricoBeneficiosResponse(ok = false) imediatamente ao receber 401, permitindo que o chamador saiba que a solicitacao falhou por expiracao de sessao. Consistente com as correcoes ja aplicadas a outros metodos (ciclos 007, 009-022). A classe HistoricoBeneficiosResponse nao tem campo erro, entao usa ok = false como sinalizador. Este e o ultimo metodo do ApiClient.kt a receber tratamento de 401.
+- **CICLO_ID:** 026
+- **DATA:** 2026-12-31
+- **ARQUIVO_ALVO:** rmv-4.1/ponto_module.py
+- **RESUMO_CORRECAO:** Correção de cálculo de horas trabalhadas no `_ponto_resumo_func_dia` (ponto_module.py). No caso `saida`, o tempo entre a última entrada/retorno e a saída final não era acumulado em `segundos_total` nem registrado em `intervalos_logicos`, fazendo com que as horas trabalhadas após o último retorno/entrada fossem perdidas no cálculo do ponto do colaborador. A versão paralela em app.py (`_app_ponto_resumo_dia`) já fazia esse acúmulo corretamente. Agora o ponto_module.py acumula o período e registra o intervalo lógico no caso `saida`, corrigindo horas trabalhadas, horas noturnas e intrajornada. Sem alteração de contrato de API, sem impacto no Android. (Este ciclo complementa o ciclo 025, que corrigiu o mesmo problema no caso `saida_intervalo`.)
 - **PACOTES_INSTALADOS:** NENHUM
-- **ARQUIVOS_ALTERADOS:** mobile-funcionario-android/app/src/main/java/br/com/rmfacilities/funcionarioapp/ApiClient.kt, mobile-funcionario-android/app/src/main/java/br/com/rmfacilities/funcionarioapp/MensagensActivity.kt, mobile-funcionario-android/app/version.properties
-- **LINHAS_ALTERADAS:** ApiClient.kt: historicoBeneficios agora verifica if (resp.code == 401) { return HistoricoBeneficiosResponse(ok = false) } (+3 linhas). MensagensActivity.kt e version.properties: inalterados neste ciclo (ja declarados nos ciclos 018-022).
-- **TIPO_MUDANCA:** android_app
-- **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR
-- **REQUER_NOVA_VERSAO_PLAY_STORE:** SIM
+- **ARQUIVOS_ALTERADOS:** rmv-4.1/ponto_module.py
+- **LINHAS_ALTERADAS:** rmv-4.1/ponto_module.py: linha 1203-1206 — adicionado `else:` com `segundos_total += ...` e `intervalos_logicos.append(...)` antes de `aberta_em = None` no case `saida` (+4/-1 linha). py_compile OK.
+- **TIPO_MUDANCA:** backend
+- **STATUS_CORRECAO:** REPROVADO_PARA_AJUSTE
+- **MOTIVO_REPROVACAO:** divergencia de diff — version.properties modificado (VERSION_CODE 847->848, VERSION_PATCH 46->47) nao declarado no handoff. Declarar o arquivo antes de nova aprovacao.
+- **REQUER_NOVA_VERSAO_PLAY_STORE:** NAO

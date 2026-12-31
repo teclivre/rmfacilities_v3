@@ -7,4 +7,5 @@
 - **ARQUIVOS_ALTERADOS:** rmv-4.1/app.py
 - **LINHAS_ALTERADAS:** 35 insercoes via git diff -U0: 17435-17444 (api_criar_cliente), 17473-17480 (api_atualizar_cliente), 17555-17556 (api_deletar_cliente), 17669-17675 (api_criar_contrato), 17716-17723 (api_atualizar_contrato), 17751-17752 (api_deletar_contrato)
 - **TIPO_MUDANCA:** backend
-- **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR
+- **STATUS_CORRECAO:** REPROVADO_PARA_AJUSTE
+- **MOTIVO_REPROVACAO:** handoff declara app.py como ARQUIVO_ALVO mas app.py nao esta modificado no git status (ja commitado). ponto_module.py esta modificado e nao declarado no handoff. Divergencia handoff vs git status.
