@@ -10,7 +10,7 @@ Restricao: PROIBIDO git push, PROIBIDO sair da branch alfa, PROIBIDO ler/expor .
 - **DATA:** 2026-12-30 23:50
 - **PY_COMPILE:** OK
 - **DIFF_LIMPO:** SIM
-- **HASH_COMMIT:** 99d94536
+- **HASH_COMMIT:** 983e5490
 - **STATUS_FASE:** EM_ANDAMENTO
 - **VEREDITO:** APROVADO
 - **MOTIVO:** py_compile OK em rmv-4.1/ponto_module.py; testes pytest do escopo (test_coletivo_ponto.py, test_ponto_escala.py, test_app_access_whatsapp.py, test_app_password_reset.py, test_comunicado_app_push.py) nao existem no filesystem; diff limpo sem vazamento de segredos/bancos; commit local realizado na branch alfa com arquivos de escopo + agent_state/colaborador_be/* + LOG_AGENTES_COLABORADOR_BE.md
