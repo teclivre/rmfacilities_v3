@@ -684,6 +684,17 @@
     table.svc-tbl th:nth-child(7), table.svc-tbl td:nth-child(7) { min-width: 90px; }   /* Equipamentos */
     table.svc-tbl th:nth-child(8), table.svc-tbl td:nth-child(8) { min-width: 110px; }  /* Valor total */
     table.svc-tbl th:nth-child(9), table.svc-tbl td:nth-child(9) { min-width: 30px; }   /* Ações */
+
+    /* Tabela de fichas de candidatos (RH — Documentos) — mobile < 480px: 6 colunas com larguras mínimas */
+    #docs-pane-candidatos table.tbl {
+      min-width: 760px;
+    }
+    #docs-pane-candidatos table.tbl th:nth-child(1), #docs-pane-candidatos table.tbl td:nth-child(1) { min-width: 160px; }  /* Nome */
+    #docs-pane-candidatos table.tbl th:nth-child(2), #docs-pane-candidatos table.tbl td:nth-child(2) { min-width: 160px; }  /* Cargo desejado */
+    #docs-pane-candidatos table.tbl th:nth-child(3), #docs-pane-candidatos table.tbl td:nth-child(3) { min-width: 120px; }  /* Cidade */
+    #docs-pane-candidatos table.tbl th:nth-child(4), #docs-pane-candidatos table.tbl td:nth-child(4) { min-width: 120px; }  /* Contato */
+    #docs-pane-candidatos table.tbl th:nth-child(5), #docs-pane-candidatos table.tbl td:nth-child(5) { min-width: 120px; }  /* Recebida em */
+    #docs-pane-candidatos table.tbl th:nth-child(6), #docs-pane-candidatos table.tbl td:nth-child(6) { min-width: 100px; }  /* Ações */
   }
 }
 
