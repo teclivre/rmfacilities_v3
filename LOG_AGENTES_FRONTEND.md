@@ -125,3 +125,12 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
 - **OBSERVACAO:** Commit local na branch alfa (PROIBIDO git push). Modo CATCH-UP: sincronizado ate CICLO_ID 013 (CICLO_ID 010 e 012 pulados pelo corretor). Push pendente para o inspetor da madrugada.
+
+- **DATA:** 2026-12-31 01:00
+- **AGENTE:** FRONT-END UI
+- **HASH_COMMIT:** d945054b
+- **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css, agent_state/frontend/CACADOR_FILA.md, agent_state/frontend/CORRETOR_HANDOFF.md
+- **RESUMO_ALTERACAO:** Aprovacao UI ciclos 014-016 CATCH-UP — regras CSS min-width mobile (< 480px) para tabela #tbl-painel-ass (painel de assinatura, 10 colunas: Funcionario, Documento, Tipo, Competencia, Canal, Enviado em, Prazo, Status, Assinado em, Acoes) em rm-mobile.css
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Commit local na branch alfa (PROIBIDO git push). Modo CATCH-UP: sincronizado ate CICLO_ID 016 (CICLO_ID 014 e 015 pulados pelo corretor). Push pendente para o inspetor da madrugada.
