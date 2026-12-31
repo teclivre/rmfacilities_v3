@@ -563,6 +563,17 @@
     #tbl-painel-ass th:nth-child(8), #tbl-painel-ass td:nth-child(8) { min-width: 90px; }  /* Status */
     #tbl-painel-ass th:nth-child(9), #tbl-painel-ass td:nth-child(9) { min-width: 110px; } /* Assinado em */
     #tbl-painel-ass th:nth-child(10), #tbl-painel-ass td:nth-child(10) { min-width: 100px; } /* Ações */
+
+    /* Tabela de logs mobile (diagnóstico) — mobile < 480px: 6 colunas com larguras mínimas */
+    #logs-tb {
+      min-width: 640px;
+    }
+    #logs-tb th:nth-child(1), #logs-tb td:nth-child(1) { min-width: 60px; }  /* Nível */
+    #logs-tb th:nth-child(2), #logs-tb td:nth-child(2) { min-width: 120px; } /* Quando */
+    #logs-tb th:nth-child(3), #logs-tb td:nth-child(3) { min-width: 100px; } /* Funcionário */
+    #logs-tb th:nth-child(4), #logs-tb td:nth-child(4) { min-width: 90px; }  /* Tag */
+    #logs-tb th:nth-child(5), #logs-tb td:nth-child(5) { min-width: 160px; } /* Mensagem */
+    #logs-tb th:nth-child(6), #logs-tb td:nth-child(6) { min-width: 80px; }  /* Versão */
   }
 }
 

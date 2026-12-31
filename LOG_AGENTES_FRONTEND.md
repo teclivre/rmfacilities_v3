@@ -58,5 +58,14 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css
 - **RESUMO_ALTERACAO:** Fix larguras mínimas das colunas da tabela de painel de assinatura (RH) em mobile < 480px — 10 colunas (Funcionario, Documento, Tipo, Competencia, Canal, Enviado em, Prazo, Status, Assinado em, Acoes) com min-width por coluna e min-width da tabela 1050px
 - **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **OBSERVACAO:** Tabela #tbl-painel-ass sem regras mobile anteriormente; correcao consistente com fixes anteriores. [PUSH EXECUTADO 2026-12-30 23:45]
+
+- **DATA:** 2026-12-30 21:09
+- **AGENTE:** FRONT-END UI
+- **HASH_COMMIT:** NENHUM
+- **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css
+- **RESUMO_ALTERACAO:** Fix larguras mínimas das colunas da tabela de logs mobile (diagnóstico) em mobile < 480px — 6 colunas (Nível, Quando, Funcionário, Tag, Mensagem, Versão) com min-width por coluna e min-width da tabela 640px
+- **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
-- **OBSERVACAO:** Tabela #tbl-painel-ass sem regras mobile anteriormente; correcao consistente com fixes anteriores. Push pendente (PROIBIDO neste ciclo).
+- **OBSERVACAO:** Tabela #logs-tb sem regras mobile anteriormente; correcao consistente com fixes anteriores. Push pendente (PROIBIDO neste ciclo).
