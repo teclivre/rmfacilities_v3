@@ -754,7 +754,11 @@ def register_ponto_routes(
                 {"uid": int(uid)},
             ).first()
             return int(row[0]) if row and row[0] else None
-        except Exception:
+        except Exception as _exc_uid:
+            _log.warning(
+                "_empresa_id_usuario_logado: falha ao consultar empresa_id do usuario logado uid=%s — %s; retornando None",
+                uid, _exc_uid,
+            )
             return None
 
     def _parse_marcacao_device_info(marcacao):
