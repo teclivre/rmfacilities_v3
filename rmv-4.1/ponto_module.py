@@ -187,7 +187,7 @@ def register_ponto_routes(
                     dt = datetime.strptime(texto, fmt)
                     break
                 except Exception as _e2:
-                    _log.debug(
+                    _log.warning(
                         "_ponto_parse_data_hora: formato %s falhou para %r — %s",
                         fmt, texto, _e2,
                     )
