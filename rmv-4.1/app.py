@@ -5760,7 +5760,11 @@ class GestorFinanceiroLancamento(db.Model):
         try:
             hoje = localnow().date().strftime("%Y-%m-%d")
             d["eh_futuro"] = bool(base and base > hoje and self.status == "previsto")
-        except Exception:
+        except Exception as _exc_ef:
+            app.logger.warning(
+                "GestorFinanceiroLancamento.to_dict: falha ao calcular eh_futuro (base=%s, status=%s) — %s; usando False",
+                base, self.status, _exc_ef,
+            )
             d["eh_futuro"] = False
         return d
 
