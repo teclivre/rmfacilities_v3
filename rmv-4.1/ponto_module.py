@@ -90,7 +90,11 @@ def register_ponto_routes(
             mappers = getattr(reg, "_class_registry", None) if reg is not None else None
             if mappers and name in mappers:
                 return mappers[name]
-        except Exception:
+        except Exception as _exc_rm:
+            _log.warning(
+                "_resolve_model: falha ao resolver modelo %s — %s",
+                name, _exc_rm,
+            )
             pass
         return None
 
@@ -492,7 +496,11 @@ def register_ponto_routes(
         try:
             hh, mm = [int(x) for x in texto.split(":")[:2]]
             return max(0, min(23, hh)) * 60 + max(0, min(59, mm))
-        except Exception:
+        except Exception as _exc_pmh:
+            _log.warning(
+                "_parse_minutos_hhmm: falha ao parsear %r — %s",
+                texto, _exc_pmh,
+            )
             return _parse_minutos_hhmm(padrao, "05:00") if texto != (padrao or "05:00") else 5 * 60
 
     def _ponto_cruza_meia_noite(esc, dia_info):
@@ -673,7 +681,11 @@ def register_ponto_routes(
     def _ponto_fmt_minutos(total, signed=False):
         try:
             minutos = int(total or 0)
-        except Exception:
+        except Exception as _exc_pfm:
+            _log.warning(
+                "_ponto_fmt_minutos: falha ao converter %r para int — %s; retornando 0",
+                str(total)[:80], _exc_pfm,
+            )
             minutos = 0
         sinal = ""
         if signed and minutos < 0:

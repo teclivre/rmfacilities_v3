@@ -1203,7 +1203,11 @@ def api_despesas_delete(id):
             if os.path.exists(abs_path):
                 try:
                     os.remove(abs_path)
-                except Exception:
+                except Exception as _exc_dsp:
+                    app.logger.warning(
+                        "api_despesas_delete: falha ao remover comprovante %s — %s",
+                        abs_path, _exc_dsp,
+                    )
                     pass
         db.session.delete(desp)
         db.session.commit()
@@ -7816,7 +7820,11 @@ def _gc_reload():
     try:
         _gc_cache = {c.chave: c.valor for c in Config.query.all()}
         _gc_cache_ts = time.time()
-    except Exception:
+    except Exception as _exc_gc:
+        app.logger.warning(
+            "_gc_reload: falha ao recarregar cache de configuracao do banco — %s",
+            _exc_gc,
+        )
         pass
 
 
@@ -11578,7 +11586,11 @@ def ai_wa_reply(
                 resposta_holerite = _processa_dialogo_holerite(conversa.id, numero, txt)
                 if resposta_holerite is not None:
                     return resposta_holerite
-        except Exception:
+        except Exception as _exc_wa_ctx:
+            app.logger.warning(
+                "whatsapp_conversa: falha ao parsear contexto JSON conversa id=%s — %s",
+                getattr(conversa, "id", None), _exc_wa_ctx,
+            )
             pass
 
     cfg = ai_wa_cfg()
@@ -12630,7 +12642,11 @@ def smtp_send_proposta_comercial(
                 mime_logo = mimetypes.guess_type(logo_candidato)[0] or "image/png"
             logo_subtype = mime_logo.split("/", 1)[-1].split("+", 1)[0]
             break
-        except Exception:
+        except Exception as _exc_logo:
+            app.logger.warning(
+                "download_logo: falha ao baixar logo remota %s — %s",
+                str(logo_candidato)[:120], _exc_logo,
+            )
             logo_data = None
 
     nome_html = _texto_html(remetente_nome)
@@ -13816,7 +13832,11 @@ def bancos_br_get(refresh=False):
         if remote:
             _bancos_br_save_cache(remote)
             return remote
-    except Exception:
+    except Exception as _exc_bancos:
+        app.logger.warning(
+            "bancos_br_get: falha ao buscar dados de bancos no remoto — %s",
+            _exc_bancos,
+        )
         pass
     cached = _bancos_br_load_cached()
     if cached:
