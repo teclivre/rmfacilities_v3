@@ -7764,7 +7764,7 @@ function syncContratoServicosLegacy() {
   return { servicos, fiscalIds, fiscalValores };
 }
 
-function openModalContrato(clienteId, contratoId){
+async function openModalContrato(clienteId, contratoId){
   const token=++_mcFiscalToken;
   _mcFiscalPronto=false;_mcContratoCarregado=!contratoId;_mcFiscalSelecionados=[];_mcFiscalValoresPendentes=[];_mcFiscalCampos=new Map();
   document.getElementById('btn-salvar-contrato').disabled=true;
@@ -7862,7 +7862,7 @@ function openModalContrato(clienteId, contratoId){
   } else {
     document.getElementById('mod-contrato-tit').textContent='Novo contrato';
     calcVencimentoContrato();
-    contratoCarregarServicos(sel.value,[],null);
+    await contratoCarregarServicos(sel.value,[],null);
   }
   setModalClean('contrato');
   document.getElementById('mod-contrato').classList.add('on');
@@ -7902,6 +7902,7 @@ async function contratoCarregarServicos(clienteId,selecionados,contratoId,valore
     const erro=r?.erro||'Não foi possível carregar os serviços fiscais.';
     status.textContent=erro+' Recarregue os serviços antes de salvar.';
     rmMostrarAviso(status.textContent);
+    _mcFiscalPronto=true;botao.disabled=false;
     return;
   }
   const ids=new Set(selecionados.map(Number));
@@ -7923,6 +7924,7 @@ async function contratoCarregarServicos(clienteId,selecionados,contratoId,valore
   if(selecionados.some(id=>!disponiveis.has(Number(id)))){
     status.textContent='Um serviço selecionado não está mais disponível para esta empresa. Reabra o contrato para conferir os vínculos.';
     rmMostrarAviso(status.textContent);
+    _mcFiscalPronto=true;botao.disabled=false;
     return;
   }
   status.textContent=!r.empresa_configurada?'Defina a empresa responsável no cadastro do cliente.':r.servicos.length?'Selecione um ou mais serviços.':'Nenhum serviço fiscal cadastrado para a empresa.';

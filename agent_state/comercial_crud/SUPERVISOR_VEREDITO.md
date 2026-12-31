@@ -1,5 +1,5 @@
-- **CICLO_ID:** 005
-- **VEREDITO:** REPROVADO
-- **MOTIVO:** CICLOS_DESSINCRONIZADOS (CACADOR_FILA CICLO_ID: 005 > CORRETOR_HANDOFF CICLO_ID: 004) — CORRETOR precisa processar novo bug de ordem de execução syncContratoServicosLegacy() vs contratoServicosSelecionados/Valores antes de SUPERVISOR avaliar
-- **HASH_COMMIT:** NENHUM
-- **PENDENTE_PUSH:** NAO
+- **CICLO_ID:** 007
+- **VEREDITO:** APROVADO
+- **MOTIVO:** CORRETOR_HANDOFF PRONTO_PARA_SUPERVISOR; ciclos sincronizados (007); checagens de escopo (app.html apenas modais clientes/contratos, app.py sem alteracao de rotas), sintaxe (py_compile OK) e funcoes UI (openModal, salvarCliente, openModalContrato, salvarContratoCliente) aprovadas. Correcao em contratoCarregarServicos reabilita btn-salvar-contrato nos dois caminhos de erro da API fiscal.
+- **HASH_COMMIT:** 9781c2459e8e92bd53662d558273329d31e287be
+- **PENDENTE_PUSH:** SIM
