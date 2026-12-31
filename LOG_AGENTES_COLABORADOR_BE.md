@@ -232,11 +232,11 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 
 - **DATA:** 2026-12-31 04:00
 - **AGENTE:** SUPERVISOR (Colaborador BE) - CATCH-UP
-- **HASH_COMMIT:** em aprovacao
+- **HASH_COMMIT:** e5f1622a
 - **ARQUIVOS:** rmv-4.1/ponto_module.py, agent_state/colaborador_be/SUPERVISOR_VEREDITO.md, LOG_AGENTES_COLABORADOR_BE.md
-- **RESUMO_ALTERACAO:** Catch-up supervisor: aprovado CICLO_ID 002 sincronizado com CORRETOR_HANDOFF; ponto_module.py alterado (_log.warning no except de _fmt_data_ref_csv ao formatar data_ref para diagnostico); py_compile OK; pytest escopo 15 passed, 1 failed (test_app_password_reset.py falha pre-existente nao relacionada); diff limpo; commit local na branch alfa em aprovacao
+- **RESUMO_ALTERACAO:** Catch-up supervisor: aprovado CICLO_ID 002 sincronizado com CORRETOR_HANDOFF; ponto_module.py alterado (_log.warning no except de _fmt_data_ref_csv ao formatar data_ref para diagnostico); py_compile OK; pytest escopo 15 passed, 1 failed (test_app_password_reset.py falha pre-existente nao relacionada); diff limpo; commit local e5f1622a na branch alfa
 - **PACOTES_INSTALADOS:** nenhum
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
 - **STATUS_FASE:** BACKEND_ESTAVEL
-- **OBSERVACAO:** Nao ha .git/index.lock, nem conflitos UU; diff limpo sem segredos/bancos/*.bak/node_modules; commit local em aprovacao na branch alfa; pendente push (inspecao madrugada responsavel por push).
+- **OBSERVACAO:** Nao ha .git/index.lock, nem conflitos UU; diff limpo sem segredos/bancos/*.bak/node_modules; commit local e5f1622a na branch alfa; pendente push (inspecao madrugada responsavel por push).
