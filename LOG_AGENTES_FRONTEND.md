@@ -143,3 +143,12 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
 - **OBSERVACAO:** Commit local na branch alfa (PROIBIDO git push). Modo CATCH-UP: sincronizado ciclo 017 (CACADOR_FILA 018 -> CORRETOR_HANDOFF 017). Push pendente para o inspetor da madrugada.
+
+- **DATA:** 2026-12-31 01:15
+- **AGENTE:** FRONT-END UI
+- **HASH_COMMIT:** f569488f
+- **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css, agent_state/frontend/CACADOR_FILA.md, agent_state/frontend/CORRETOR_HANDOFF.md
+- **RESUMO_ALTERACAO:** Aprovacao UI ciclo 020 CATCH-UP — regras CSS min-width mobile (< 480px) para tabela #ben-per-resultado table.tbl (beneficios por periodo, 13 colunas: check, Matricula, Colaborador, Empresa, Dias calendario, Dias com ponto, Dias com 8h+, Faltas, Dias uteis finais, Dias VT, Dias VR, Dias combustivel, Fonte) em rm-mobile.css
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Commit local na branch alfa (PROIBIDO git push). Modo CATCH-UP: sincronizado ciclo 020 (CACADOR_FILA 020 -> CORRETOR_HANDOFF 020). Push pendente para o inspetor da madrugada.
