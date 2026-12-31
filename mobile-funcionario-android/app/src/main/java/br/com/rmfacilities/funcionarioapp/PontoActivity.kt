@@ -83,6 +83,8 @@ class PontoActivity : BaseActivity() {
     private lateinit var tvRelogio: TextView
     private lateinit var tvTrabalhando: TextView
     private var entradaTimestamp: Long? = null
+    // Tipo da próxima marcação esperada (valor bruto: "entrada", "saida_intervalo", etc.)
+    private var proximoTipoAtual: String = "entrada"
 
     private val relogioHandler = Handler(Looper.getMainLooper())
     private val relogioRunnable = object : Runnable {
@@ -487,7 +489,7 @@ class PontoActivity : BaseActivity() {
 
             // Verifica conectividade após obter localização
             if (!isOnline()) {
-                retryQueue.enqueuePonto(loc.latitude, loc.longitude, loc.accuracy, System.currentTimeMillis())
+                retryQueue.enqueuePonto(loc.latitude, loc.longitude, loc.accuracy, System.currentTimeMillis(), proximoTipoAtual)
                 updateStatus("Sem internet. Ponto salvo offline — será sincronizado automaticamente.", R.color.mobile_semantic_pending)
                 btnMarcarPonto.isEnabled = true
                 val hora = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
@@ -545,7 +547,7 @@ class PontoActivity : BaseActivity() {
                     val tipoLabel = tvProximoTipo.text?.toString()?.removePrefix("Próxima marcação: ") ?: "Marcação"
                     localPendentes.add(LocalMarcacao(hora, tipoLabel, LocalStatus.ERROR))
                     renderMarcacoesComLocais(null)
-                    retryQueue.enqueuePonto(loc.latitude, loc.longitude, loc.accuracy, System.currentTimeMillis())
+                    retryQueue.enqueuePonto(loc.latitude, loc.longitude, loc.accuracy, System.currentTimeMillis(), proximoTipoAtual)
                     val erroCurto = (resp.erro ?: "Falha ao enviar ponto.").take(140)
                     updateStatus("$erroCurto Ponto salvo — será sincronizado automaticamente.", R.color.mobile_semantic_pending)
                     atualizarBadgePendentes()
@@ -707,6 +709,8 @@ class PontoActivity : BaseActivity() {
         tvHorasEsperadas.text = resumo?.horas_esperadas_fmt ?: "00:00"
         tvSaldo.text = resumo?.saldo_fmt ?: "00:00"
         tvProximoTipo.text = "Próxima marcação: ${resumo?.proximo_tipo_label ?: "Entrada"}"
+        // Armazena o tipo bruto para uso no enfileiramento offline
+        resumo?.proximo_tipo?.let { proximoTipoAtual = it }
         tvProximoTipo.setTextColor(ContextCompat.getColor(this, R.color.mobile_semantic_info))
 
         // Timer "Trabalhando há..." — ativo quando há entrada sem saída NEM intervalo em aberto

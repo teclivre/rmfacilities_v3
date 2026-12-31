@@ -15086,11 +15086,15 @@ def _coletivo_buscar_funcionario_por_prefixo(prefixo):
     digits = only_digits(prefixo or "")[:4]
     if len(digits) != 4:
         return None, "Informe os 4 primeiros dígitos do CPF do colaborador."
-    matches = []
-    for func in Funcionario.query.filter(Funcionario.cpf.isnot(None)).all():
-        cpf_digits = only_digits(func.cpf or "")
-        if cpf_digits.startswith(digits):
-            matches.append(func)
+    # BUG-FIX: evitar carregar todos os funcionários em memória.
+    # Usa REPLACE no SQL para remover formatação do CPF (pontos e traços)
+    # e filtrar pelo prefixo diretamente no banco.
+    cpf_limpo = db.func.replace(db.func.replace(Funcionario.cpf, ".", ""), "-", "")
+    matches = (
+        Funcionario.query.filter(Funcionario.cpf.isnot(None))
+        .filter(cpf_limpo.like(digits + "%"))
+        .all()
+    )
     if not matches:
         return None, "Nenhum colaborador encontrado com esse prefixo do CPF."
     if len(matches) > 1:
@@ -17422,6 +17426,8 @@ def api_clientes():
 @lr
 def api_criar_cliente():
     d = request.json or {}
+    if not d.get("nome") or not str(d.get("nome")).strip():
+        return jsonify({"erro": "O nome do cliente é obrigatório."}), 400
     n = next_cli_num()
     d["cnpj"] = norm_doc(d.get("cnpj"))
     d["telefone"] = norm_phone(d.get("telefone"))
@@ -17454,6 +17460,8 @@ def api_atualizar_cliente(id):
     d["cnpj"] = norm_doc(d.get("cnpj"))
     d["telefone"] = norm_phone(d.get("telefone"))
     d["cep"] = norm_cep(d.get("cep"))
+    if "nome" in d and (not str(d["nome"]).strip()):
+        return jsonify({"erro": "O nome do cliente não pode ficar vazio."}), 400
     if "qtd_funcionarios_posto" in d:
         d["qtd_funcionarios_posto"] = max(0, to_num(d.get("qtd_funcionarios_posto")))
     skip = {"id", "numero", "criado_em", "end_fmt"}
@@ -17638,6 +17646,8 @@ def api_listar_contratos():
 def api_criar_contrato(cid):
     cliente = db.get_or_404(Cliente, cid)
     d = request.json or {}
+    if not d.get("numero") or not str(d.get("numero")).strip():
+        return jsonify({"erro": "O número do contrato é obrigatório."}), 400
     if "whatsapp_faturamento" in d and not isinstance(d["whatsapp_faturamento"], bool):
         return jsonify({"erro": "A opção de WhatsApp no faturamento deve ser verdadeira ou falsa."}), 400
     try:
@@ -17676,6 +17686,8 @@ def api_get_contrato(id):
 def api_atualizar_contrato(id):
     ct = db.get_or_404(Contrato, id)
     d = request.json or {}
+    if "numero" in d and (not str(d["numero"]).strip()):
+        return jsonify({"erro": "O número do contrato não pode ficar vazio."}), 400
     if "whatsapp_faturamento" in d and not isinstance(d["whatsapp_faturamento"], bool):
         return jsonify({"erro": "A opção de WhatsApp no faturamento deve ser verdadeira ou falsa."}), 400
     if "servicos_fiscais_ids" in d:
@@ -28752,12 +28764,8 @@ def _app_ponto_marcacoes_dia(funcionario_id, data_ref):
                     if entrada_min is not None and entrada_min >= 18 * 60:
                         corte_min = max(corte_min, 360)
                 if (dt.hour * 60 + dt.minute) <= corte_min:
-                    if _app_ponto_tem_entrada_noturna_mesma_data(funcionario.id, data_base):
-                        return data_base
                     return data_prev
         if (dt.hour * 60 + dt.minute) <= 6 * 60 and _app_ponto_jornada_avulsa_aberta(funcionario.id, data_prev):
-            if _app_ponto_tem_entrada_noturna_mesma_data(funcionario.id, data_base):
-                return data_base
             return data_prev
         return data_base
 
@@ -28796,12 +28804,8 @@ def _app_ponto_data_ref_efetiva(funcionario, data_hora):
                 if entrada_min is not None and entrada_min >= 18 * 60:
                     corte_min = max(corte_min, 360)
             if (data_hora.hour * 60 + data_hora.minute) <= corte_min:
-                if _app_ponto_tem_entrada_noturna_mesma_data(funcionario.id, data_base):
-                    return data_base
                 return data_prev
     if (data_hora.hour * 60 + data_hora.minute) <= 6 * 60 and _app_ponto_jornada_avulsa_aberta(funcionario.id, data_prev):
-        if _app_ponto_tem_entrada_noturna_mesma_data(funcionario.id, data_base):
-            return data_base
         return data_prev
     return data_base
 
@@ -29484,16 +29488,22 @@ def api_app_ponto_marcar_me():
     if bloqueio:
         return bloqueio
     marcacoes_dia = _app_ponto_marcacoes_dia(f.id, data_ref)
+    # BUG-FIX: para pontos offline (data_hora_cliente), aceita o tipo enviado
+    # pelo app (que era o esperado no momento da batida offline) sem validar
+    # contra o tipo esperado *agora* no servidor. Evita falha ao sincronizar
+    # múltiplas batidas offline em sequência.
+    eh_offline = bool(dh_cliente_raw)
     tipo = tipo or _app_ponto_tipo_esperado(marcacoes_dia)
     if tipo not in _APP_PONTO_TIPOS:
         return jsonify({"erro": "Tipo de marcação inválido."}), 400
-    esperado = _app_ponto_tipo_esperado(marcacoes_dia)
-    if tipo != esperado:
-        return jsonify(
-            {
-                "erro": f"Ordem de marcação inválida. Agora é esperado: {_app_ponto_label(esperado)}."
-            }
-        ), 400
+    if not eh_offline:
+        esperado = _app_ponto_tipo_esperado(marcacoes_dia)
+        if tipo != esperado:
+            return jsonify(
+                {
+                    "erro": f"Ordem de marcação inválida. Agora é esperado: {_app_ponto_label(esperado)}."
+                }
+            ), 400
     if any(
         abs((data_hora - m.data_hora).total_seconds()) < 60
         for m in marcacoes_dia

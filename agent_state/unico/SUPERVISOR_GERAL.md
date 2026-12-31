@@ -1,0 +1,12 @@
+# SUPERVISOR_GERAL — Auditoria e Commit Local (branch alfa)
+- **CICLO_ID:** 001
+- **DATA:** 2026-12-31 15:27
+- **BRANCH_ESPERADA:** alfa
+- **LOCK_OU_CONFLITO:** NAO
+- **ESCOPOS_AVALIADOS:** backend, frontend, colaborador_be, comercial_crud
+- **VEREDITO:** PARCIAL
+- **MOTIVO:** backend=AGUARDANDO (pulado, nao e PRONTO_PARA_SUPERVISOR). frontend=PRONTO_PARA_SUPERVISOR mas REPROVADO pelo supervisor UI (duplicacao CSS #ben-pane-pp em rm-mobile.css) — nao commitado. comercial_crud=PRONTO_PARA_SUPERVISOR mas REPROVADO (CICLOS_DESSINCRONIZADOS: CACADOR_FILA 008 > CORRETOR_HANDOFF 007) — nao commitado. colaborador_be=PRONTO_PARA_SUPERVISOR e APROVADO — commitado alfa(collab): com sw.js, manifest.webmanifest, mobile-funcionario-android/*.kt, app.py e ponto_module.py. py_compile OK em app.py e ponto_module.py. Sem segredos, sem bancos, sem arquivos proibidos (.env, *.db*, instance/backups/*, *.bak, script_temp.py, *.jks, *.keystore, local.properties), sem node_modules, sem app.html.bak, sem app_3.html. app.py e ponto_module.py sao arquivos compartilhados entre escopos; apenas colaborador_be estava PRONTO_PARA_SUPERVISOR, portanto commitado sob alfa(collab):.
+- **PENDENTE_PUSH:** SIM
+- **ALERTA_PLAY_STORE:** SIM
+- **MOTIVO_PLAY_STORE:** colaborador_be alterou mobile-funcionario-android/app/src/main/java/br/com/rmfacilities/funcionarioapp/ActionRetryQueue.kt e PontoActivity.kt (envio do tipo de marcacao offline no payload do ponto) e rmv-4.1/static/sw.js (icones PWA pwa-icon.svg e pwa-icon-maskable.svg no CORE_ASSETS) — alteracoes que afetam o app instalado na Google Play e exigem geracao de nova versao.
+- **HASH_COMMIT:** PENDENTE

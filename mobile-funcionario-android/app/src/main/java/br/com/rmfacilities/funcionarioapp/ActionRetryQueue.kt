@@ -191,7 +191,13 @@ class ActionRetryQueue(context: Context) {
         save(items)
     }
 
-    fun enqueuePonto(lat: Double, lon: Double, precisao: Float?, timestampMs: Long = System.currentTimeMillis()) {
+    fun enqueuePonto(
+        lat: Double,
+        lon: Double,
+        precisao: Float?,
+        timestampMs: Long = System.currentTimeMillis(),
+        tipo: String = ""
+    ) {
         // Rejeita ponto offline com mais de 24h (GPS/timestamp inválido para o backend)
         if ((System.currentTimeMillis() - timestampMs) > PONTO_TTL_MS) return
         val items = load()
@@ -204,6 +210,7 @@ class ActionRetryQueue(context: Context) {
             "timestamp_ms" to timestampMs.toString()
         )
         if (precisao != null) payload["precisao"] = precisao.toString()
+        if (tipo.isNotBlank()) payload["tipo"] = tipo
         items.add(
             PendingAction(
                 id = UUID.randomUUID().toString(),
@@ -345,6 +352,7 @@ class ActionRetryQueue(context: Context) {
                         val lat = action.payload["lat"]?.toDoubleOrNull()
                         val lon = action.payload["lon"]?.toDoubleOrNull()
                         val precisao = action.payload["precisao"]?.toFloatOrNull()
+                        val tipo = action.payload["tipo"]?.orEmpty() ?: ""
                         val tsMs = action.payload["timestamp_ms"]?.toLongOrNull() ?: action.createdAt
                         // Converte ms → ISO 8601 UTC para enviar ao backend
                         val dataHoraIso = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
@@ -353,7 +361,7 @@ class ActionRetryQueue(context: Context) {
                         if (lat == null || lon == null) {
                             true // payload invalido: descarta para nao travar fila
                         } else {
-                            val resp = api.marcarPonto(lat = lat, lon = lon, precisao = precisao, dataHoraIso = dataHoraIso)
+                            val resp = api.marcarPonto(lat = lat, lon = lon, precisao = precisao, dataHoraIso = dataHoraIso, tipo = tipo)
                             if (resp.ok) {
                                 true
                             } else {

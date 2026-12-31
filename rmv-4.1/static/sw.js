@@ -3,7 +3,9 @@ const CORE_ASSETS = [
   "/",
   "/static/css/main.css",
   "/static/js/app-ponto.js",
-  "/static/manifest.webmanifest"
+  "/static/manifest.webmanifest",
+  "/static/img/pwa-icon.svg",
+  "/static/img/pwa-icon-maskable.svg"
 ];
 
 self.addEventListener("install", (event) => {

@@ -960,12 +960,8 @@ def register_ponto_routes(
                         if entrada_min is not None and entrada_min >= 18 * 60:
                             corte_min = max(corte_min, 360)
                     if (dt.hour * 60 + dt.minute) <= corte_min:
-                        if _ponto_tem_entrada_noturna_mesma_data(funcionario.id, data_base):
-                            return data_base
                         return data_prev
             if (dt.hour * 60 + dt.minute) <= 6 * 60 and _ponto_jornada_avulsa_aberta(funcionario.id, data_prev):
-                if _ponto_tem_entrada_noturna_mesma_data(funcionario.id, data_base):
-                    return data_base
                 return data_prev
             return data_base
 
@@ -1008,12 +1004,8 @@ def register_ponto_routes(
                     if entrada_min is not None and entrada_min >= 18 * 60:
                         corte_min = max(corte_min, 360)
                 if (data_hora.hour * 60 + data_hora.minute) <= corte_min:
-                    if _ponto_tem_entrada_noturna_mesma_data(funcionario.id, data_base):
-                        return data_base
                     return data_prev
         if (data_hora.hour * 60 + data_hora.minute) <= 6 * 60 and _ponto_jornada_avulsa_aberta(funcionario.id, data_prev):
-            if _ponto_tem_entrada_noturna_mesma_data(funcionario.id, data_base):
-                return data_base
             return data_prev
         return data_base
 
