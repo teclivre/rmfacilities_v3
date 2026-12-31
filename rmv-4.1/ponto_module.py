@@ -2110,7 +2110,11 @@ def register_ponto_routes(
                         if not ef.data_fim or datetime.strptime(ef.data_fim, "%Y-%m-%d").date() >= data_inicio:
                             overlaps = True
                             break
-                    except Exception:
+                    except Exception as _exc_df:
+                        _log.warning(
+                            "api_ponto_escala_bulk_assign: falha ao parsear ef.data_fim=%r para funcionario_id=%s — %s; tratando como conflito",
+                            getattr(ef, 'data_fim', None), fid, _exc_df,
+                        )
                         overlaps = True
                         break
                 if overlaps:
