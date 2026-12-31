@@ -1022,7 +1022,11 @@ def _is_true_param(v):
 def _to_float_safe(v, default=0.0):
     try:
         return float(str(v).replace(",", "."))
-    except Exception:
+    except Exception as _exc_tf:
+        app.logger.warning(
+            "_to_float_safe: falha ao converter %r para float — %s; usando default %s",
+            v, _exc_tf, default,
+        )
         return default
 
 
