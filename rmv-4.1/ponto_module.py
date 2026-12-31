@@ -820,7 +820,11 @@ def register_ponto_routes(
             if hasattr(data_ref, "strftime"):
                 return data_ref.strftime("%Y-%m-%d")
             return str(data_ref)
-        except Exception:
+        except Exception as _exc_dr:
+            _log.warning(
+                "_fmt_data_ref_csv: falha ao formatar data %r — %s; usando fallback str(data_ref)",
+                data_ref, _exc_dr,
+            )
             return str(data_ref)
 
     def _auditoria_row_from_marcacao(marcacao, funcionario, data_ref_efetiva):
