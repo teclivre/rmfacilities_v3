@@ -1,6 +1,6 @@
 # REPROVACAO_COLABORADOR — Devolucao do Supervisor Geral
-- **CICLO_SUPERVISOR:** 011
-- **DATA:** 2026-12-31 18:15
+- **CICLO_SUPERVISOR:** 012
+- **DATA:** 2026-12-31 18:45
 - **STATUS:** REPROVADO
 - **ARQUIVOS_AFETADOS:** rmv-4.1/ponto_module.py (declarado no handoff, bate com git status), mobile-funcionario-android/app/version.properties (modificado no git status, NAO declarado no handoff)
 - **LINHAS_AFETADAS:** ponto_module.py (acumulacao segundos_total nos casos saida_intervalo e saida), version.properties (VERSION_CODE 847->848, VERSION_PATCH 46->47)

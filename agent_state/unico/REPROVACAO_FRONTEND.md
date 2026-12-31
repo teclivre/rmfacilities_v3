@@ -1,6 +1,6 @@
 # REPROVACAO_FRONTEND — Devolucao do Supervisor Geral
-- **CICLO_SUPERVISOR:** 010
-- **DATA:** 2026-12-31 17:40
+- **CICLO_SUPERVISOR:** 012
+- **DATA:** 2026-12-31 18:45
 - **STATUS:** REPROVADO
 - **ARQUIVOS_AFETADOS:** rmv-4.1/templates/assinatura_validacao.html, rmv-4.1/templates/beneficios_relatorio_preview.html
 - **LINHAS_AFETADAS:** assinatura_validacao.html: bloco <style> (19 linhas) apos linha 8 — tema #0B1120/#0F172A/#3B82F6/fonte Inter. beneficios_relatorio_preview.html: variaveis CSS inline substituídas por valores hardcoded do padrao RM (--bg→#0B1120, --card→#0F172A, --azul→#fff, etc.)
