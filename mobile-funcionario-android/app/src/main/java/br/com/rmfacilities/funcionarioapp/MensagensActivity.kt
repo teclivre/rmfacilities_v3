@@ -454,7 +454,7 @@ class MensagensActivity : BaseActivity() {
         Toast.makeText(this, "Baixando ${item.arquivo_nome ?: "arquivo"}...", Toast.LENGTH_SHORT).show()
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val bytes = api.downloadMensagemArquivo(arquivoUrl)
+                val bytes = api.downloadMensagemArquivo(arquivoUrl) ?: return
                 // Sanitiza nome: remove separadores e ../ para evitar path traversal.
                 val rawName = item.arquivo_nome ?: "arquivo_${item.id}"
                 val safeName = rawName

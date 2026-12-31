@@ -102,6 +102,9 @@ class ApiClient(private val session: SessionManager) {
             .build()
 
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return UltimoPagamentoResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, UltimoPagamentoResponse::class.java)
@@ -119,6 +122,9 @@ class ApiClient(private val session: SessionManager) {
             .build()
 
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return HistoricoPagamentosResponse(ok = false)
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, HistoricoPagamentosResponse::class.java)
@@ -136,6 +142,9 @@ class ApiClient(private val session: SessionManager) {
             .build()
 
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return HistoricoBeneficiosResponse(ok = false)
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, HistoricoBeneficiosResponse::class.java)
@@ -325,6 +334,9 @@ class ApiClient(private val session: SessionManager) {
             .build()
 
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return PasswordChangeResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, PasswordChangeResponse::class.java)
@@ -428,6 +440,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Content-Type", "application/json")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return ContatoUpdateResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, ContatoUpdateResponse::class.java)
@@ -444,6 +459,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return AlteracaoListResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, AlteracaoListResponse::class.java)
@@ -462,6 +480,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Content-Type", "application/json")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return SolicitacaoResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, SolicitacaoResponse::class.java)
@@ -478,6 +499,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return FeriasResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, FeriasResponse::class.java)
@@ -510,6 +534,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Content-Type", "application/json")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return CorrecaoPontoResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, CorrecaoPontoResponse::class.java)
@@ -526,6 +553,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return CorrecaoPontoListResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, CorrecaoPontoListResponse::class.java)
@@ -542,6 +572,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return ResumoMesResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, ResumoMesResponse::class.java)
@@ -677,6 +710,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return emptyList()
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 val type = object : TypeToken<List<MensagemItem>>() {}.type
@@ -694,6 +730,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Content-Type", "application/json")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return null
+            }
             val raw = resp.body?.string().orEmpty()
             return try { gson.fromJson(raw, MensagemItem::class.java) } catch (_: Exception) { null }
         }
@@ -705,7 +744,12 @@ class ApiClient(private val session: SessionManager) {
             .delete()
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
-        http.newCall(req).execute().use { resp -> return resp.isSuccessful }
+        http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return false
+            }
+            return resp.isSuccessful
+        }
     }
 
     /** Marca como lidas as mensagens do RH para o funcionário autenticado.
@@ -718,7 +762,12 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .addHeader("Content-Type", "application/json")
             .build()
-        http.newCall(req).execute().use { resp -> return resp.isSuccessful }
+        http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return false
+            }
+            return resp.isSuccessful
+        }
     }
 
     fun enviarArquivoMensagem(
@@ -740,18 +789,24 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return null
+            }
             val raw = resp.body?.string().orEmpty()
             return try { gson.fromJson(raw, MensagemItem::class.java) } catch (_: Exception) { null }
         }
     }
 
-    fun downloadMensagemArquivo(arquivoUrl: String): ByteArray {
+    fun downloadMensagemArquivo(arquivoUrl: String): ByteArray? {
         val req = Request.Builder()
             .url(url(arquivoUrl))
             .get()
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return null
+            }
             if (!resp.isSuccessful) throw IllegalStateException("Falha no download: HTTP ${resp.code}")
             val body = resp.body ?: throw IllegalStateException("Arquivo vazio")
             val contentLength = body.contentLength()
@@ -773,6 +828,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return 0
+            }
             val raw = resp.body?.string().orEmpty()
             return try { gson.fromJson(raw, NaoLidasResponse::class.java).nao_lidas } catch (_: Exception) { 0 }
         }
@@ -785,6 +843,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return emptyList()
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 val type = object : com.google.gson.reflect.TypeToken<List<ComunicadoItem>>() {}.type
@@ -793,16 +854,24 @@ class ApiClient(private val session: SessionManager) {
         }
     }
 
-    fun marcarComunicadoLido(id: Int) {
-        try {
+    fun marcarComunicadoLido(id: Int): Boolean {
+        return try {
             val req = Request.Builder()
                 .url(url("/api/app/funcionario/comunicados/$id/lido"))
                 .post("{}".toRequestBody("application/json".toMediaType()))
                 .addHeader("Authorization", "Bearer ${session.accessToken}")
                 .addHeader("Content-Type", "application/json")
                 .build()
-            http.newCall(req).execute().use { }
-        } catch (_: Exception) { }
+            http.newCall(req).execute().use { resp ->
+                if (resp.code == 401) {
+                    false
+                } else {
+                    resp.isSuccessful
+                }
+            }
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun uploadFoto(bytes: ByteArray, mimeType: String): FotoUploadResponse {
@@ -821,6 +890,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return FotoUploadResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try { gson.fromJson(raw, FotoUploadResponse::class.java) }
             catch (_: Exception) { FotoUploadResponse(ok = false, erro = "Falha ao enviar foto.") }
@@ -836,6 +908,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Content-Type", "application/json")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return ApiSimpleResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, ApiSimpleResponse::class.java)
@@ -908,6 +983,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return HistoricoAssinaturasResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, HistoricoAssinaturasResponse::class.java)
@@ -941,6 +1019,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return PontoHistoricoResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try { gson.fromJson(raw, PontoHistoricoResponse::class.java) }
             catch (_: Exception) { PontoHistoricoResponse(ok = false, erro = "Falha ao carregar histórico.") }
@@ -954,6 +1035,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return PontoEspelhoStatusResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try { gson.fromJson(raw, PontoEspelhoStatusResponse::class.java) }
             catch (_: Exception) { PontoEspelhoStatusResponse(ok = false, erro = "Falha ao carregar competências.") }
@@ -967,6 +1051,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return PontoEspelhoDadosResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try { gson.fromJson(raw, PontoEspelhoDadosResponse::class.java) }
             catch (_: Exception) { PontoEspelhoDadosResponse(ok = false, erro = "Falha ao carregar dados.") }

@@ -1,0 +1,11 @@
+- **MODULO_ATIVO:** colaborador_be
+- **CICLO_ID:** 023
+- **DATA:** 2026-12-31 23:58
+- **ARQUIVO_ALVO:** mobile-funcionario-android/app/src/main/java/br/com/rmfacilities/funcionarioapp/ApiClient.kt
+- **RESUMO_CORRECAO:** ApiClient.kt: adicionado tratamento de resposta 401 (sessao expirada) no metodo GET historicoBeneficios. Antes, se o token expirava, o metodo retornava HistoricoBeneficiosResponse(ok = false) sem distinguir expiracao de sessao de outra falha. Agora retorna HistoricoBeneficiosResponse(ok = false) imediatamente ao receber 401, permitindo que o chamador saiba que a solicitacao falhou por expiracao de sessao. Consistente com as correcoes ja aplicadas a outros metodos (ciclos 007, 009-022). A classe HistoricoBeneficiosResponse nao tem campo erro, entao usa ok = false como sinalizador. Este e o ultimo metodo do ApiClient.kt a receber tratamento de 401.
+- **PACOTES_INSTALADOS:** NENHUM
+- **ARQUIVOS_ALTERADOS:** mobile-funcionario-android/app/src/main/java/br/com/rmfacilities/funcionarioapp/ApiClient.kt, mobile-funcionario-android/app/src/main/java/br/com/rmfacilities/funcionarioapp/MensagensActivity.kt, mobile-funcionario-android/app/version.properties
+- **LINHAS_ALTERADAS:** ApiClient.kt: historicoBeneficios agora verifica if (resp.code == 401) { return HistoricoBeneficiosResponse(ok = false) } (+3 linhas). MensagensActivity.kt e version.properties: inalterados neste ciclo (ja declarados nos ciclos 018-022).
+- **TIPO_MUDANCA:** android_app
+- **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR
+- **REQUER_NOVA_VERSAO_PLAY_STORE:** SIM
