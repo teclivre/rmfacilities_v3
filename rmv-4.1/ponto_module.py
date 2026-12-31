@@ -2001,7 +2001,11 @@ def register_ponto_routes(
                 try:
                     if hasattr(esc, 'get_horarios_dia'):
                         horarios = esc.get_horarios_dia(indice)
-                except Exception:
+                except Exception as _e:
+                    _log.warning(
+                        "preview escala: falha ao calcular get_horarios_dia escala_id=%s indice=%s: %s",
+                        escala_id, indice, _e,
+                    )
                     horarios = None
                 preview.append({
                     "data_ref": d.strftime("%Y-%m-%d"),
