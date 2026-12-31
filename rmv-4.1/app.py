@@ -5983,7 +5983,11 @@ class Feriado(db.Model):
                 if self.data
                 else ""
             )
-        except Exception:
+        except Exception as _exc_df:
+            app.logger.warning(
+                "Feriado.to_dict: falha ao formatar data %r — %s; usando fallback data bruta",
+                self.data, _exc_df,
+            )
             d["data_fmt"] = self.data or ""
         return d
 
