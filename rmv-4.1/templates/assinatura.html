@@ -5,6 +5,41 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Assinatura Eletrônica - RM Facilities</title>
   <link rel="stylesheet" href="/static/css/main.css">
+  <style>
+    /* Tema padrao RM — assinatura.html: fundo #0B1120, cards #0F172A, destaques #3B82F6, fonte Inter */
+    body.public-page{background:#0B1120;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif;margin:0}
+    .public-topbar{background:#0B1120;border-bottom:1px solid #1e293b;padding:12px 16px;display:flex;align-items:center;gap:12px}
+    .public-topbar-brand h1{color:#fff;font-family:'Inter',system-ui,sans-serif;font-size:18px;margin:0}
+    .public-topbar-brand img{height:32px;width:auto;display:block}
+    .public-main{padding:24px 16px;min-height:100dvh;box-sizing:border-box}
+    .public-container{max-width:460px;margin:0 auto}
+    .public-card{background:#0F172A;border:1px solid #1e293b;border-radius:12px;padding:20px;box-shadow:0 8px 24px rgba(0,0,0,0.35)}
+    .public-card h1{color:#fff;margin:0 0 8px 0;font-size:20px;font-family:'Inter',system-ui,sans-serif}
+    .sub{color:#94a3b8;font-size:13px;margin:0 0 14px 0}
+    .public-tag{display:inline-block;background:#3B82F6;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px;margin-bottom:14px}
+    .public-kv{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-bottom:18px}
+    .public-kv .k{color:#64748b;font-size:12px}
+    .public-kv .v{color:#e2e8f0;font-size:13px;grid-column:2}
+    .public-form{margin-bottom:16px}
+    .public-form-group{margin-bottom:12px}
+    .public-form-group label{display:block;color:#cbd5e1;font-size:13px;margin-bottom:6px}
+    .public-form-group input{width:100%;background:#0B1120;border:1.5px solid #334155;border-radius:8px;color:#e2e8f0;padding:8px 10px;font-size:14px;font-family:'Inter',system-ui,sans-serif;box-sizing:border-box}
+    .public-form-group input:focus{outline:none;border-color:#3B82F6}
+    .public-check{display:flex;align-items:flex-start;gap:8px;color:#cbd5e1;font-size:13px;margin-bottom:14px;cursor:pointer}
+    .public-check input{margin-top:2px;width:16px;height:16px;accent-color:#3B82F6}
+    .public-btngroup{display:flex;gap:8px}
+    .public-btn{border:none;border-radius:8px;padding:10px 14px;font-size:14px;font-family:'Inter',system-ui,sans-serif;cursor:pointer}
+    .public-btn-primary{background:#3B82F6;color:#fff}
+    .public-btn-primary:hover{background:#2563eb}
+    .public-btn-secondary{background:#1e293b;color:#e2e8f0;border:1px solid #334155}
+    .public-btn-secondary:hover{background:#334155}
+    .public-msg{margin-top:12px;font-size:13px}
+    .public-msg.ok{color:#34d399}
+    .public-msg.err{color:#f87171}
+    .public-alert{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px;color:#e2e8f0;margin-bottom:14px}
+    .public-alert.err{border-color:#f87171}
+    .public-alert strong{color:#fca5a5}
+  </style>
 </head>
 <body class="public-page">
   <div class="public-topbar">
