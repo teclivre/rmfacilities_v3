@@ -156,7 +156,7 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RESUMO_ALTERACAO:** Adiciona log de warning em preview escala (linha 2004) que silenciava falha ao calcular get_horarios_dia com horarios = None sem diagnostico
 - **PACOTES_INSTALADOS:** nenhum
 - **RISCO:** BAIXO
-- **PENDENTE_PUSH:** SIM
+- **PENDENTE_PUSH:** NAO
 - **OBSERVACAO:** Correção de observabilidade mínima e focada. Sintaxe válida (py_compile OK). Diff limpo (apenas ponto_module.py). Proximo alvo: revisar outros except sem log restantes em ponto_module.py e nfse_*.py.
 
 ---
@@ -169,7 +169,7 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RESUMO_ALTERACAO:** Supervisor aprovou ciclo 001: py_compile OK, diff limpo (apenas _log.debug -> _log.warning em _ponto_parse_data_hora, ponto_module.py). Sem escopo fora do back-end, sem segredos, sem bancos, sem pacote novo. Commit local na branch alfa.
 - **PACOTES_INSTALADOS:** nenhum
 - **RISCO:** BAIXO
-- **PENDENTE_PUSH:** SIM
+- **PENDENTE_PUSH:** NAO
 - **OBSERVACAO:** Veredito gravado em agent_state/backend/SUPERVISOR_VEREDITO.md (VEREDITO=APROVADO, HASH_COMMIT=139a9b10). Aguarda push da inspecao da madrugada.
 
 ---
@@ -182,5 +182,18 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RESUMO_ALTERACAO:** Supervisor aprovou ciclo 007: py_compile OK, diff limpo (apenas _log.warning no except Exception de ef.data_fim em api_ponto_escala_bulk_assign, ponto_module.py). Sem escopo fora do back-end, sem segredos, sem bancos, sem pacote novo. Commit local na branch alfa.
 - **PACOTES_INSTALADOS:** nenhum
 - **RISCO:** BAIXO
-- **PENDENTE_PUSH:** SIM
+- **PENDENTE_PUSH:** NAO
 - **OBSERVACAO:** Veredito gravado em agent_state/backend/SUPERVISOR_VEREDITO.md (VEREDITO=APROVADO, HASH_COMMIT=f075a6e1). Aguarda push da inspecao da madrugada.
+
+---
+
+### Ciclo: 2026-12-30 23:56
+- **DATA:** 2026-12-30 23:56
+- **AGENTE:** BACK-END SUPERVISOR
+- **HASH_COMMIT:** 2fb21718
+- **ARQUIVOS:** agent_state/backend/SUPERVISOR_VEREDITO.md
+- **RESUMO_ALTERACAO:** CATCH-UP: sincronia confirmada — supervisor ciclo 007 = corretor handoff ciclo 007. Sem ciclos pendentes para auditar (ciclo 008 esta PRONTO_PARA_CORRETOR). Nenhum arquivo Python modificado. Sem lock, sem conflitos UU.
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **OBSERVACAO:** Veredito gravado em agent_state/backend/SUPERVISOR_VEREDITO.md (VEREDITO=APROVADO, HASH_COMMIT=2fb21718). Commit local pendente de push pela inspecao da madrugada.
