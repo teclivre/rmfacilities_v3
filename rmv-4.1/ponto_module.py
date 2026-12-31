@@ -1171,6 +1171,7 @@ def register_ponto_routes(
         inconsistencias = []
         esperado = "entrada"
         aberta_em = None
+        segundos_total = 0
         for marcacao in marcacoes:
             if not getattr(marcacao, "data_hora", None):
                 inconsistencias.append(
@@ -1192,7 +1193,10 @@ def register_ponto_routes(
             elif marcacao.tipo == "saida_intervalo":
                 if aberta_em is None:
                     inconsistencias.append("Saída para intervalo sem entrada anterior.")
-                aberta_em = None
+                else:
+                    segundos_total += max(0, int((data_hora_logica - aberta_em).total_seconds()))
+                    intervalos_logicos.append((aberta_em, data_hora_logica))
+                    aberta_em = None
             elif marcacao.tipo == "retorno_intervalo":
                 if aberta_em is not None:
                     inconsistencias.append("Retorno de intervalo sem saída anterior.")
@@ -1200,7 +1204,10 @@ def register_ponto_routes(
             elif marcacao.tipo == "saida":
                 if aberta_em is None:
                     inconsistencias.append("Saída final sem entrada anterior.")
-                aberta_em = None
+                else:
+                    segundos_total += max(0, int((data_hora_logica - aberta_em).total_seconds()))
+                    intervalos_logicos.append((aberta_em, data_hora_logica))
+                    aberta_em = None
             esperado = _ponto_next_tipo(marcacao.tipo)
         if aberta_em is not None:
             # Em escala noturna cruzando meia-noite, a última entrada noturna
@@ -1255,7 +1262,7 @@ def register_ponto_routes(
         esc_info_dia = _ponto_escala_info_data(funcionario, data_ref)
         minutos_esperados = 0 if dia_tipo in ("pre_admissao", "demitido", "afastamento", "ferias", "feriado") else _ponto_min_esperado_data(funcionario, data_ref)
         if dia_tipo == "normal" and minutos_esperados == 0 and not marcacoes:
-            dia_tipo = "folga"
+            dia_tipo = "normal"
         saldo_bruto = minutos_trabalhados - minutos_esperados
         if saldo_bruto > 0 and saldo_bruto < HE_MINIMA_AUTORIZACAO_MIN:
             saldo = 0
