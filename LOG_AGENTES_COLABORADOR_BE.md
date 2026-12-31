@@ -162,3 +162,14 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **PENDENTE_PUSH:** NAO
 - **STATUS_FASE:** BACKEND_ESTAVEL
 - **OBSERVACAO:** Ciclo repetido com fase ja estavel (BACKEND_ESTAVEL). Nao houve bug real novo pendente; encerrou sem alterar codigo e sem commit.
+
+- **DATA:** 2026-12-30 23:50
+- **AGENTE:** SUPERVISOR (Colaborador BE)
+- **HASH_COMMIT:** 99d94536
+- **ARQUIVOS:** rmv-4.1/ponto_module.py, agent_state/colaborador_be/*
+- **RESUMO_ALTERACAO:** Aprova correção CICLO 001 - adiciona logging warning em _ponto_parse_data_iso (linha 639) para diagnosticar falhas de parse de data ISO (YYYY-MM-DD) em férias/demissão/afastamento, sem alterar retorno None
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **STATUS_FASE:** EM_ANDAMENTO
+- **OBSERVACAO:** py_compile OK; testes pytest do escopo nao existem (arquivos ausentes); diff limpo; commit local na branch alfa
