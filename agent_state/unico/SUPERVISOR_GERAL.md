@@ -1,12 +1,12 @@
 # SUPERVISOR_GERAL — Auditoria e Commit Local (branch alfa)
-- **CICLO_ID:** 002
-- **DATA:** 2026-12-31 15:34
+- **CICLO_ID:** 003
+- **DATA:** 2026-12-31 15:42
 - **BRANCH_ESPERADA:** alfa
 - **LOCK_OU_CONFLITO:** NAO
 - **ESCOPOS_AVALIADOS:** backend, frontend, colaborador_be, comercial_crud
 - **VEREDITO:** PARCIAL
-- **MOTIVO:** backend=AGUARDANDO (pulado, nao e PRONTO_PARA_SUPERVISOR). frontend=PRONTO_PARA_SUPERVISOR, handoff nao vazio (ARQUIVO_ALVO=rm-mobile.css, CORRETOR_HANDOFF ARQUIVOS_ALTERADOS=rm-mobile.css), sem divergencia com git status -s, sem arquivos Python para compilar, check_ui_diff.sh nao existe, sem segredos, sem vazamento de escopo — commitado alfa(ui): rmv-4.1/static/css/rm-mobile.css + agent_state/frontend/* + LOG_AGENTES_FRONTEND.md. colaborador_be=PRONTO_PARA_SUPERVISOR mas BLOQUEADO: divergencia de handoff — HANDOFF_COLABORADOR.md ARQUIVO_ALVO=sw.js diverge de CORRETOR_HANDOFF.md ARQUIVOS_ALTERADOS=ponto_module.py (ponto_module.py NAO esta modificado no git status). Nao commitado. comercial_crud=AGUARDANDO (pulado). py_compile OK em app.py e ponto_module.py. Sem segredos (.env, *.db*, instance/backups/*, *.bak, script_temp.py, *.jks, *.keystore, local.properties), sem node_modules, sem app.html.bak, sem app_3.html.
+- **MOTIVO:** backend=PRONTO_PARA_SUPERVISOR, handoff bate com git status -s (ponto_module.py linha 2378: notify_ponto_email(funcionario, marcacao)->nova) e com diff --stat, py_compile OK, sem segredos, sem vazamento de escopo — commitado alfa(be): rmv-4.1/ponto_module.py. frontend=PRONTO_PARA_SUPERVISOR mas BLOQUEADO: handoff aponta rm-mobile.css que NAO esta modificado no git status (ja commitado) — handoff vazio, nao commitado. colaborador_be=PRONTO_PARA_SUPERVISOR mas BLOQUEADO: divergencia de handoff (HANDOFF_COLABORADOR.md aponta sw.js; CORRETOR_HANDOFF.md aponta ponto_module.py) e vazamento de escopo (sw.js e' static/, proibido para colaborador_be) — nao commitado. comercial_crud=PRONTO_PARA_SUPERVISOR mas BLOQUEADO: SUPERVISOR_VEREDITO=REPROVADO (CICLOS_DESSINCRONIZADOS CACADOR 008 > CORRETOR 007) e divergencia de handoff (HANDOFF_COMERCIAL aponta app.py; CORRETOR_HANDOFF aponta app.html) — nao commitado. py_compile OK em app.py e ponto_module.py. Sem segredos (.env, *.db*, instance/backups/*, *.bak, script_temp.py, *.jks, *.keystore, local.properties), sem node_modules, sem app.html.bak, sem app_3.html.
 - **PENDENTE_PUSH:** SIM
 - **ALERTA_PLAY_STORE:** SIM
-- **MOTIVO_PLAY_STORE:** colaborador_be tem arquivos modificados no working tree: rmv-4.1/static/sw.js (adicionado /ponto ao CORE_ASSETS do Service Worker, afetando PWA offline) e mobile-funcionario-android/app/src/main/java/.../ApiClient.kt (tratamento de 401 sessao expirada em múltiplos endpoints) — alteracoes que afetam o app instalado na Google Play e exigem geracao de nova versao. Escopo bloqueado por divergencia de handoff, nao commitado neste ciclo.
-- **HASH_COMMIT:** 5876bb37
+- **MOTIVO_PLAY_STORE:** rmv-4.1/static/sw.js modificado no working tree (adicionado /ponto ao CORE_ASSETS do Service Worker) — afeta o PWA instalado na Google Play e exige geracao de nova versao. Escopo colaborador_be bloqueado, nao commitado neste ciclo.
+- **HASH_COMMIT:** PENDENTE

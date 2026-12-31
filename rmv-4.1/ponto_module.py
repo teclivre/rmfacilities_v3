@@ -2375,7 +2375,7 @@ def register_ponto_routes(
                 db.session.add(ajuste)
                 db.session.commit()
                 if notify_ponto_email:
-                    notify_ponto_email(funcionario, marcacao)
+                    notify_ponto_email(funcionario, nova)
                 audit_event(
                     "ponto_ajuste",
                     "usuario",
