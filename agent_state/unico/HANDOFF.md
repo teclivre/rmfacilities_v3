@@ -1,11 +1,10 @@
 - **MODULO_ATIVO:** backend
-- **CICLO_ID:** 004
-- **DATA:** 2026-12-31 17:51
-- **ARQUIVO_ALVO:** rmv-4.1/app.py
-- **RESUMO_CORRECAO:** Ajuste de reprovacao (REPROVACAO_BACKEND.md, STATUS=REPROVADO, ciclo_supervisor 009): HANDOFF.md declarava ARQUIVO_ALVO=NENHUM e nao declarava rmv-4.1/app.py modificado no git status (divergencia handoff vs git status -s / git diff --stat), com CICLO_IDs dessincronizados (CACADOR_FILA 057 vs CORRETOR_HANDOFF 055). Correcao: sincronizar declarando app.py no HANDOFF.md com ARQUIVOS_ALTERADOS e LINHAS_ALTERADAS extraidos via git diff -U0. app.py recebeu 35 insercoes de validacoes de back-end (CNPJ duplicado, empresa_id invalida, email invalido, bloqueio de exclusao de cliente/contrato com vinculados, consistencia de datas de contrato e unicidade de numero de contrato) nas funcoes api_criar_cliente, api_atualizar_cliente, api_deletar_cliente, api_criar_contrato, api_atualizar_contrato, api_deletar_contrato. Nao ha novo bug a corrigir (ponto_module.py exaustivamente auditado BUG-FIX 1-20; nfse_*.py revisadas; rotas de app.py revisadas). Sem novos pacotes Python. Nao houve git push, nao saiu da alfa, nao mexeu em templates/ static/ mobile-funcionario-android/, nao editou *.bak ou script_temp.py, nao leu/expss .env ou instance/*.db*.
+- **CICLO_ID:** 005
+- **DATA:** 2026-12-31 18:41
+- **ARQUIVO_ALVO:** rmv-4.1/ponto_module.py
+- **RESUMO_CORRECAO:** Ajuste de reprovacao (REPROVACAO_BACKEND.md, STATUS=REPROVADO, ciclo_supervisor 011): HANDOFF.md (ciclo 004) declarava ARQUIVO_ALVO=rmv-4.1/app.py mas app.py nao estava modificado no git status (commitado no ciclo 010); o arquivo efetivamente modificado e ponto_module.py, nao declarado no handoff (divergencia handoff vs git status -s / git diff --stat). Correcao: atualizar HANDOFF.md declarando ponto_module.py como ARQUIVO_ALVO com ARQUIVOS_ALTERADOS e LINHAS_ALTERADAS corretos extraidos via git diff -U0. ponto_module.py recebeu correcao real de bug: os blocos saida_intervalo e saida agora acumulam segundos_total e adicionam o par (aberta_em, data_hora_logica) a intervalos_logicos antes de limpar aberta_em (antes apenas limpavam aberta_em sem contabilizar o tempo trabalhado, perdendo intervalos no calculo de horas_trabalhadas_min). Adicionada inicializacao segundos_total = 0 antes do loop. Corrigido o calculo de horas trabalhadas para incluir intervalos entre entrada e saida/saida_intervalo. 3 locais alterados (linhas 1174, 1196-1199, 1207-1210). Sem novos pacotes Python. Nao houve git push, nao saiu da alfa, nao mexeu em templates/ static/ mobile-funcionario-android/, nao editou *.bak ou script_temp.py, nao leu/expss .env ou instance/*.db*.
 - **PACOTES_INSTALADOS:** nenhum
-- **ARQUIVOS_ALTERADOS:** rmv-4.1/app.py
-- **LINHAS_ALTERADAS:** 35 insercoes via git diff -U0: 17435-17444 (api_criar_cliente), 17473-17480 (api_atualizar_cliente), 17555-17556 (api_deletar_cliente), 17669-17675 (api_criar_contrato), 17716-17723 (api_atualizar_contrato), 17751-17752 (api_deletar_contrato)
+- **ARQUIVOS_ALTERADOS:** rmv-4.1/ponto_module.py
+- **LINHAS_ALTERADAS:** 3 locais via git diff -U0: linha 1174 (+ segundos_total = 0); linhas 1195-1199 (substituicao de aberta_em = None por acumulacao de segundos_total e append a intervalos_logicos no bloco saida_intervalo); linhas 1203-1207 (mesma substituicao no bloco saida). Total: 2 remocoes, 9 adicoes (7 linhas liquidas).
 - **TIPO_MUDANCA:** backend
-- **STATUS_CORRECAO:** REPROVADO_PARA_AJUSTE
-- **MOTIVO_REPROVACAO:** handoff declara app.py como ARQUIVO_ALVO mas app.py nao esta modificado no git status (ja commitado). ponto_module.py esta modificado e nao declarado no handoff. Divergencia handoff vs git status.
+- **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR

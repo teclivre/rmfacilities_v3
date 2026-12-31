@@ -1,6 +1,7 @@
 const CACHE_NAME = "rmfacilities-v2";
 const CORE_ASSETS = [
   "/",
+  "/ponto",
   "/static/css/main.css",
   "/static/js/app-ponto.js",
   "/static/manifest.webmanifest",
