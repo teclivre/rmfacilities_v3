@@ -9,4 +9,4 @@
 - **PENDENTE_PUSH:** SIM
 - **ALERTA_PLAY_STORE:** SIM
 - **MOTIVO_PLAY_STORE:** colaborador_be alterou mobile-funcionario-android/app/src/main/java/br/com/rmfacilities/funcionarioapp/ActionRetryQueue.kt e PontoActivity.kt (envio do tipo de marcacao offline no payload do ponto) e rmv-4.1/static/sw.js (icones PWA pwa-icon.svg e pwa-icon-maskable.svg no CORE_ASSETS) — alteracoes que afetam o app instalado na Google Play e exigem geracao de nova versao.
-- **HASH_COMMIT:** PENDENTE
+- **HASH_COMMIT:** 389376fb
