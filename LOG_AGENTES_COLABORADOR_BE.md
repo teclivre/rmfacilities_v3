@@ -173,3 +173,15 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **PENDENTE_PUSH:** SIM
 - **STATUS_FASE:** EM_ANDAMENTO
 - **OBSERVACAO:** py_compile OK; testes pytest do escopo nao existem (arquivos ausentes); diff limpo; commit local na branch alfa
+
+
+- **DATA:** 2026-12-30 23:05
+- **AGENTE:** SUPERVISOR (Colaborador BE)
+- **HASH_COMMIT:** 275f4142
+- **ARQUIVOS:** rmv-4.1/ponto_module.py, agent_state/colaborador_be/CACADOR_FILA.md, agent_state/colaborador_be/CORRETOR_HANDOFF.md, agent_state/colaborador_be/SUPERVISOR_VEREDITO.md, LOG_AGENTES_COLABORADOR_BE.md
+- **RESUMO_ALTERACAO:** Aprovada correcao CICLO 002 - ponto_module.py linha 278: adicionado _log.warning ao ignorar valor invalido de dias_semana_trabalho para diagnosticar escala do colaborador sem alterar o fluxo de ignorar valores fora de 0-6
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** SIM
+- **STATUS_FASE:** EM_ANDAMENTO
+- **OBSERVACAO:** py_compile OK; pytest escopo: 15 passed, 1 failed (test_app_password_reset.py falha pre-existente e nao relacionada a ponto_module.py; app.py esta no HEAD); diff limpo sem segredos/bancos/*.bak/node_modules; commit local 275f4142 na branch alfa
