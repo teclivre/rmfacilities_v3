@@ -322,7 +322,11 @@ def register_ponto_routes(
                                     if str((dia_info or {}).get("tipo", "")).lower() != "folga" and idx_tpl is not None:
                                         try:
                                             minutos = int(esc.carga_horaria_min_dia(int(idx_tpl)) or 0)
-                                        except Exception:
+                                        except Exception as _exc_ch:
+                                            _log.warning(
+                                                "_ponto_escala_info_data: falha ao calcular carga_horaria_min_dia idx=%s — %s; usando minutos=0",
+                                                idx_tpl, _exc_ch,
+                                            )
                                             minutos = 0
                                     return {
                                         "escala": esc,
@@ -343,7 +347,11 @@ def register_ponto_routes(
                                 if str((dia_info or {}).get("tipo", "")).lower() != "folga" and idx_tpl is not None:
                                     try:
                                         minutos = int(esc.carga_horaria_min_dia(int(idx_tpl)) or 0)
-                                    except Exception:
+                                    except Exception as _exc_ch:
+                                        _log.warning(
+                                            "_ponto_escala_info_data: falha ao calcular carga_horaria_min_dia idx=%s — %s; usando minutos=0",
+                                            idx_tpl, _exc_ch,
+                                        )
                                         minutos = 0
                                 return {
                                     "escala": esc,
@@ -387,7 +395,11 @@ def register_ponto_routes(
                                 if str((dia_info or {}).get("tipo", "")).lower() != "folga" and idx_tpl is not None:
                                     try:
                                         minutos = int(esc.carga_horaria_min_dia(int(idx_tpl)) or 0)
-                                    except Exception:
+                                    except Exception as _exc_ch:
+                                        _log.warning(
+                                            "_ponto_escala_info_data: falha ao calcular carga_horaria_min_dia idx=%s — %s; usando minutos=0",
+                                            idx_tpl, _exc_ch,
+                                        )
                                         minutos = 0
                                 return {
                                     "escala": esc,
@@ -625,6 +637,7 @@ def register_ponto_routes(
         try:
             return datetime.strptime(txt, "%Y-%m-%d").date()
         except Exception:
+            _log.warning("_ponto_parse_data_iso falhou ao parsear data ISO: %r", txt)
             return None
 
     def _ponto_funcionario_em_ferias_na_data(funcionario, data_ref):

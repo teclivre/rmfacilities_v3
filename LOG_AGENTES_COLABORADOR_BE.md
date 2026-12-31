@@ -31,4 +31,134 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 
 ## Registros
 
-- *(aguardando primeiro ciclo com este log)*
+- **DATA:** 2026-12-30 20:21
+- **AGENTE:** COLABORADOR BACK-END
+- **HASH_COMMIT:** 86cc5f3c
+- **ARQUIVOS:** rmv-4.1/app.py, VERIFICACAO_COLABORADOR_BE.md
+- **RESUMO_ALTERACAO:** Adiciona suporte offline (data_hora_cliente) em /api/app/funcionario/me/ponto/marcar-qr
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **STATUS_FASE:** EM_ANDAMENTO
+- **OBSERVACAO:** Bug: endpoint /marcar-qr não suportava modo offline (data_hora_cliente), diferente do endpoint regular /marcar. Correção espelha lógica do endpoint /marcar: parse ISO 8601 UTC, conversão para APP_TZ, validação janela 24h/2min. Próximo alvo: verificar outros endpoints do colaborador com inconsistências similares.
+
+- **DATA:** 2026-12-30 20:37
+- **AGENTE:** COLABORADOR BACK-END
+- **HASH_COMMIT:** NENHUM
+- **ARQUIVOS:** nenhum
+- **RESUMO_ALTERACAO:** sem alteracao de codigo
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **STATUS_FASE:** BACKEND_ESTAVEL
+- **OBSERVACAO:** CACADOR: verificado LOG_AGENTES_COLABORADOR_BE.md, VERIFICACAO_COLABORADOR_BE.md e git log -n 5. Nao houve bug real reproduzivel no fluxo do colaborador (ponto, batidas, turno noturno, validacoes, API). Endpoints /marcar e /marcar-qr ja estao consistentes (suporte offline data_hora_cliente e push alerta entrada-sem-saida presentes em ambos). Caminhos carga_horaria_min_dia / _ponto_min_esperado_jornada / _ponto_escala_info_data (6x1, 5x2, template) ja contam com guarda defensiva (retornam 0 + aviso) e logs de diagnostico dos ciclos anteriores. Fase considerada estavel; encerrou sem alterar codigo.
+
+- **DATA:** 2026-12-30 20:38
+- **AGENTE:** COLABORADOR BACK-END
+- **HASH_COMMIT:** NENHUM
+- **ARQUIVOS:** nenhum
+- **RESUMO_ALTERACAO:** sem alteracao de codigo
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **STATUS_FASE:** BACKEND_ESTAVEL
+- **OBSERVACAO:** Ciclo repetido com fase ja estavel (BACKEND_ESTAVEL). Nao houve bug real novo pendente; encerrou sem alterar codigo e sem commit.
+
+- **DATA:** 2026-12-30 20:39
+- **AGENTE:** COLABORADOR BACK-END
+- **HASH_COMMIT:** NENHUM
+- **ARQUIVOS:** nenhum
+- **RESUMO_ALTERACAO:** sem alteracao de codigo
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **STATUS_FASE:** BACKEND_ESTAVEL
+- **OBSERVACAO:** Ciclo repetido com fase ja estavel (BACKEND_ESTAVEL). Nao houve bug real novo pendente; encerrou sem alterar codigo e sem commit.
+
+- **DATA:** 2026-12-30 20:49
+- **AGENTE:** COLABORADOR BACK-END
+- **HASH_COMMIT:** NENHUM
+- **ARQUIVOS:** nenhum
+- **RESUMO_ALTERACAO:** sem alteracao de codigo
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **STATUS_FASE:** BACKEND_ESTAVEL
+- **OBSERVACAO:** Ciclo repetido com fase ja estavel (BACKEND_ESTAVEL). Nao houve bug real novo pendente; encerrou sem alterar codigo e sem commit.
+
+- **DATA:** 2026-12-30 20:51
+- **AGENTE:** COLABORADOR BACK-END
+- **HASH_COMMIT:** NENHUM
+- **ARQUIVOS:** nenhum
+- **RESUMO_ALTERACAO:** sem alteracao de codigo
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **STATUS_FASE:** BACKEND_ESTAVEL
+- **OBSERVACAO:** Ciclo repetido com fase ja estavel (BACKEND_ESTAVEL). Nao houve bug real novo pendente; encerrou sem alterar codigo e sem commit.
+
+- **DATA:** 2026-12-30 20:52
+- **AGENTE:** COLABORADOR BACK-END
+- **HASH_COMMIT:** NENHUM
+- **ARQUIVOS:** nenhum
+- **RESUMO_ALTERACAO:** sem alteracao de codigo
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **STATUS_FASE:** BACKEND_ESTAVEL
+- **OBSERVACAO:** Ciclo repetido com fase ja estavel (BACKEND_ESTAVEL). Nao houve bug real novo pendente; encerrou sem alterar codigo e sem commit.
+
+- **DATA:** 2026-12-30 20:59
+- **AGENTE:** COLABORADOR BACK-END
+- **HASH_COMMIT:** NENHUM
+- **ARQUIVOS:** nenhum
+- **RESUMO_ALTERACAO:** sem alteracao de codigo
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **STATUS_FASE:** BACKEND_ESTAVEL
+- **OBSERVACAO:** Ciclo repetido com fase ja estavel (BACKEND_ESTAVEL). Nao houve bug real novo pendente; encerrou sem alterar codigo e sem commit.
+
+- **DATA:** 2026-12-30 21:21
+- **AGENTE:** COLABORADOR BACK-END
+- **HASH_COMMIT:** NENHUM
+- **ARQUIVOS:** nenhum
+- **RESUMO_ALTERACAO:** sem alteracao de codigo
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **STATUS_FASE:** BACKEND_ESTAVEL
+- **OBSERVACAO:** Ciclo repetido com fase ja estavel (BACKEND_ESTAVEL). Nao houve bug real novo pendente; encerrou sem alterar codigo e sem commit.
+
+- **DATA:** 2026-12-30 21:43
+- **AGENTE:** COLABORADOR BACK-END
+- **HASH_COMMIT:** NENHUM
+- **ARQUIVOS:** nenhum
+- **RESUMO_ALTERACAO:** sem alteracao de codigo
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **STATUS_FASE:** BACKEND_ESTAVEL
+- **OBSERVACAO:** Ciclo repetido com fase ja estavel (BACKEND_ESTAVEL). Nao houve bug real novo pendente; encerrou sem alterar codigo e sem commit.
+
+- **DATA:** 2026-12-30 22:05
+- **AGENTE:** COLABORADOR BACK-END
+- **HASH_COMMIT:** NENHUM
+- **ARQUIVOS:** nenhum
+- **RESUMO_ALTERACAO:** sem alteracao de codigo
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **STATUS_FASE:** BACKEND_ESTAVEL
+- **OBSERVACAO:** Ciclo repetido com fase ja estavel (BACKEND_ESTAVEL). Nao houve bug real novo pendente; encerrou sem alterar codigo e sem commit.
+
+- **DATA:** 2026-12-30 22:31
+- **AGENTE:** COLABORADOR BACK-END
+- **HASH_COMMIT:** NENHUM
+- **ARQUIVOS:** nenhum
+- **RESUMO_ALTERACAO:** sem alteracao de codigo
+- **PACOTES_INSTALADOS:** nenhum
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **STATUS_FASE:** BACKEND_ESTAVEL
+- **OBSERVACAO:** Ciclo repetido com fase ja estavel (BACKEND_ESTAVEL). Nao houve bug real novo pendente; encerrou sem alterar codigo e sem commit.
