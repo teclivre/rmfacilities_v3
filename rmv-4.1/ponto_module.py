@@ -203,7 +203,7 @@ def register_ponto_routes(
             )
             return None
         if dt.tzinfo:
-            dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+            dt = dt.astimezone(ZoneInfo("America/Sao_Paulo")).replace(tzinfo=None)
         return dt
 
     def _ponto_min_esperado_jornada(funcionario):
