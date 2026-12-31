@@ -67,7 +67,7 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css
 - **RESUMO_ALTERACAO:** Fix larguras mínimas das colunas da tabela de logs mobile (diagnóstico) em mobile < 480px — 6 colunas (Nível, Quando, Funcionário, Tag, Mensagem, Versão) com min-width por coluna e min-width da tabela 640px
 - **RISCO:** BAIXO
-- **PENDENTE_PUSH:** SIM
+- **PENDENTE_PUSH:** NAO
 - **OBSERVACAO:** Tabela #logs-tb sem regras mobile anteriormente; correcao consistente com fixes anteriores. Push pendente (PROIBIDO neste ciclo).
 
 - **DATA:** 2026-12-30 21:45
@@ -76,7 +76,7 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css
 - **RESUMO_ALTERACAO:** Fix larguras mínimas das colunas das tabelas financeiras (faturamento e despesas) em mobile < 480px — faturamento 9 colunas (min-width 900px) e despesas 8 colunas (min-width 800px) com min-width por coluna; padroniza com regras ja aplicadas nas tabelas de RH
 - **RISCO:** BAIXO
-- **PENDENTE_PUSH:** SIM
+- **PENDENTE_PUSH:** NAO
 - **OBSERVACAO:** Correcao consistente com fixes anteriores de tabelas RH (funcionarios, candidatos, ferias, exportacao, jornadas, escalas, auditoria, painel do dia, painel assinatura, logs). Ciclo 001 — CACADOR_FILA e CORRETOR_HANDOFF confirmados.
 
 ---
@@ -87,5 +87,5 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **ARQUIVOS:** rmv-4.1/static/css/rm-mobile.css, agent_state/frontend/CACADOR_FILA.md, agent_state/frontend/CORRETOR_HANDOFF.md, agent_state/frontend/SUPERVISOR_VEREDITO.md, LOG_AGENTES_FRONTEND.md
 - **RESUMO_ALTERACAO:** Aprovacao UI ciclo 006 — regras CSS min-width mobile (< 480px) para tabelas #epi-tabela (7 colunas), #vt-tabela (4 colunas), #pg-conciliacao .t (7 colunas), #pg-cobrancas .t (6 colunas) e #perm-matrix (7 colunas: Area, Ver, Criar, Editar, Excluir, Aprovar, Export.) em rm-mobile.css
 - **RISCO:** BAIXO
-- **PENDENTE_PUSH:** SIM
+- **PENDENTE_PUSH:** NAO
 - **OBSERVACAO:** Commit local na branch alfa (PROIBIDO git push). Push pendente para o inspetor da madrugada.

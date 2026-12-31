@@ -657,6 +657,19 @@
     #perm-matrix th:nth-child(5), #perm-matrix td:nth-child(5) { min-width: 50px; }   /* Excluir */
     #perm-matrix th:nth-child(6), #perm-matrix td:nth-child(6) { min-width: 50px; }   /* Aprovar */
     #perm-matrix th:nth-child(7), #perm-matrix td:nth-child(7) { min-width: 50px; }   /* Export. */
+
+    /* Tabela de previsão de folha (Financeiro) — mobile < 480px: colunas com larguras mínimas */
+    #fp-previa-tb {
+      min-width: 640px;
+    }
+    #fp-previa-tb th:nth-child(1), #fp-previa-tb td:nth-child(1) { min-width: 160px; }  /* Nome */
+    #fp-previa-tb th:nth-child(2), #fp-previa-tb td:nth-child(2) { min-width: 60px; }   /* RE */
+    #fp-previa-tb th:nth-child(3), #fp-previa-tb td:nth-child(3) { min-width: 110px; }  /* Salário base */
+    #fp-previa-tb th:nth-child(4), #fp-previa-tb td:nth-child(4) { min-width: 100px; }  /* Adicionais */
+    #fp-previa-tb th:nth-child(5), #fp-previa-tb td:nth-child(5) { min-width: 100px; }  /* Descontos */
+    #fp-previa-tb th:nth-child(6), #fp-previa-tb td:nth-child(6) { min-width: 110px; }  /* Total */
+    #fp-previa-tb th:nth-child(7), #fp-previa-tb td:nth-child(7) { min-width: 110px; }  /* Status banco */
+    #fp-previa-tb th:nth-child(8), #fp-previa-tb td:nth-child(8) { min-width: 100px; }  /* Ações */
   }
 }
 

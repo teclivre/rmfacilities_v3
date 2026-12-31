@@ -8,9 +8,9 @@ Restricao: PROIBIDO mexer em app.py, ponto_module.py ou nfse_*.py, PROIBIDO git 
 Identidade visual obrigatoria: fundo #0B1120, cards #0F172A, destaques #3B82F6, fonte Inter.
 
 ## Ultima entrega do corretor
-- **CICLO_ID:** 006
-- **DATA:** 2026-12-30 22:10
+- **CICLO_ID:** 007
+- **DATA:** 2026-12-30 23:55
 - **ARQUIVOS_ALTERADOS:** rmv-4.1/static/css/rm-mobile.css
 - **PACOTES_INSTALADOS:** NENHUM
-- **RESUMO_CORRECAO:** Adicionadas regras CSS de largura mínima por coluna (min-width) para tabela de matriz de permissões RBAC #perm-matrix (7 colunas: Área, Ver, Criar, Editar, Excluir, Aprovar, Export.) em app.html. A tabela estava em div overflow-x:auto/overflow-y:auto sem .tbl-wrap, sem larguras de coluna definidas para mobile. Segue o mesmo padrão das demais tabelas já corrigidas. Evita colunas comprimidas/illegíveis no scroll horizontal em mobile (< 480px).
+- **RESUMO_CORRECAO:** Adicionadas regras CSS de largura mínima por coluna (min-width) para tabela de previsão de folha #fp-previa-tb (8 colunas: Nome, RE, Salário base, Adicionais, Descontos, Total, Status banco, Ações) em app.html modal #fp-mod-previa. A tabela estava em div overflow:auto/flex:1 sem .tbl-wrap, sem larguras de coluna definidas para mobile. Segue o mesmo padrão das demais tabelas já corrigidas. Evita colunas comprimidas/illegíveis no scroll horizontal em mobile (< 480px).
 - **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR
