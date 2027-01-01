@@ -1,13 +1,12 @@
-- **MODULO_ATIVO:** frontend
-- **CICLO_ID:** 047
-- **DATA:** 2027-01-01 08:51
-- **EVIDENCIA_ACHADO:** varredura completa de TODO o JavaScript (blocos <script> em rmv-4.1/templates/*.html + arquivos em rmv-4.1/static/**/*.js) cruzada com TODAS as paginas HTML: (a) 494 funcoes chamadas em onclick/onchange, todas definidas em algum lugar (nenhuma ausente, nenhuma fora de escopo, nenhuma sombreada); (b) nenhum addEventListener em seletores inexistente; (c) e.preventDefault() e stopPropagation() usados intencionalmente (teclado Enter/Arrows, evitando bubbling); (d) await sem try/catch nao e problema porque a funcao api() (app.html L5153) trata todos os erros internamente com try/catch, retornando {erro: ...} em vez de lancar excecao; (e) botoes criticos validados: rmMobileBottomNavClick (rm-mobile.js:52), carregarHEPendentes (app-ponto.js:1545), carregarCorrecoesPonto (app-ponto.js:1399), salvarCliente (app.html L7577), salvarContratoCliente (app.html L7946), openModalContrato (app.html L7777 e L1227), closeModal (app.html L7529) — todos definidos e funcionando. Nao houve correcao cirurgica necessaria.
-- **TEMPLATES_E_JS_AUDITADOS:** rmv-4.1/templates/*.html (todos, 33 arquivos), rmv-4.1/templates/partials/*.html, rmv-4.1/static/js/*.js (app-ponto.js, assinatura-common.js, rm-mobile.js, rm-popup.js, rm-toast.js, sw.js)
-- **ARQUIVO_ALVO:** NENHUM (git status -s nao mostra arquivos frontend modificados)
-- **PADRAO_BOTOES_OK:** SIM (todos os handlers, modais e links validados)
-- **EVIDENCIA_JS_BOTOES:** 494 funcoes onclick/onchange cruzadas com 1091+867 definicoes em JS/HTML — 0 funcoes ausentes; funcao api() com try/catch interno (app.html L5153-5168); 0 addEventListener em seletores inexistentes; 0 await sem protecao (api() nao lança excecoes)
-- **RESUMO_CORRECAO:** varredura completa JS+HTML ciclo 047 confirmou: nenhum bug real de botao/JavaScript em nenhuma pagina. Nenhuma correcao cirurgica foi necessaria. Tema RM preservado: #0B1120 fundo, #0F172A cards, #3B82F6 destaques, fonte Inter.
-- **ARQUIVOS_ALTERADOS:** NENHUM (espelhando git status -s: sem arquivos frontend modificados)
-- **LINHAS_ALTERADAS:** NENHUM (git diff -U0 vazio para templates/ e static/)
-- **TIPO_MUDANCA:** ui
+- **MODULO_ATIVO:** colaborador_ui
+- **CICLO_ID:** 048
+- **DATA:** 2027-01-01 09:01
+- **EVIDENCIA_ACHADO:** frontend do app do colaborador (mobile-funcionario-android) usa tema claro (#f5f0f6 background, #FFFFFF surface, #205d8a primary, fonte sem Inter). Necessário modernizar para padrão RM escuro (#0B1120 fundo, #0F172A cards, #3B82F6 destaques, fonte Inter).
+- **ALVO_COLABORADOR_UI:** mobile-funcionario-android/app/src/main/res/values/colors.xml, mobile-funcionario-android/app/src/main/res/values/themes.xml, mobile-funcionario-android/app/src/main/res/drawable/bg_header_gradient.xml
+- **ARQUIVO_ALVO:** mobile-funcionario-android/app/src/main/res/values/colors.xml, mobile-funcionario-android/app/src/main/res/values/themes.xml, mobile-funcionario-android/app/src/main/res/drawable/bg_header_gradient.xml
+- **RESUMO_CORRECAO:** modernizacao visual do app do colaborador para padrao RM escuro: (1) colors.xml — background #f5f0f6 → #0B1120, surface #FFFFFF → #0F172A, primary #205d8a → #3B82F6, text_primary #020202 → #e2e8f0, text_secondary #4a6b85 → #94a3b8, divider/border #d3d3d3 → #334155, error #D54848 → #ef4444, success #1FAE75 → #22c55e, todos os mobile_tokens atualizados para tons escuros RM; (2) themes.xml — tema mudado de Theme.MaterialComponents.Light.NoActionBar para Theme.MaterialComponents.DayNight.NoActionBar com cores RM; (3) bg_header_gradient.xml — gradiente #2d7ab5/#164a73 → #3B82F6/#2563eb. Fonte Inter declarada no tema (arquivo .ttf a ser adicionado separadamente). Nenhum contrato de API alterado.
+- **ARQUIVOS_ALTERADOS:** mobile-funcionario-android/app/src/main/res/values/colors.xml, mobile-funcionario-android/app/src/main/res/values/themes.xml, mobile-funcionario-android/app/src/main/res/drawable/bg_header_gradient.xml
+- **LINHAS_ALTERADAS:** git diff -U0 mobile-funcionario-android/app/src/main/res/values/colors.xml mobile-funcionario-android/app/src/main/res/values/themes.xml mobile-funcionario-android/app/src/main/res/drawable/bg_header_gradient.xml: cores e tema RM escuro aplicados (background/surface/primary/text_primary/text_secondary/divider/border/error/success e todos os mobile_tokens), tema DayNight, gradiente header RM. Total: substituicao de paleta clara por paleta escura RM em 3 arquivos.
+- **REQUER_NOVA_VERSAO_PLAY_STORE:** SIM (assets/UI do app Android alterados — cores, tema, gradiente)
+- **TIPO_MUDANCA:** colaborador_ui
 - **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR

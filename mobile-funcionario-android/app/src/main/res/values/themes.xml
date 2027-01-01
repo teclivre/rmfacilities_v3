@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.RMFuncionarioApp" parent="Theme.MaterialComponents.Light.NoActionBar">
+    <style name="Theme.RMFuncionarioApp" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="android:forceDarkAllowed">false</item>
         <item name="colorPrimary">@color/primary</item>
         <item name="colorPrimaryVariant">@color/primary_variant</item>
@@ -13,7 +13,7 @@
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="android:textColorHint">@color/text_hint</item>
-        <item name="android:textColorLink">@color/primary</item>
+        <item name="android:textColorLink">@color/accent_blue</item>
         <item name="materialButtonStyle">@style/Widget.App.Button</item>
         <item name="textInputStyle">@style/Widget.App.TextInputLayout</item>
         <item name="android:windowAnimationStyle">@style/WindowAnimation</item>
