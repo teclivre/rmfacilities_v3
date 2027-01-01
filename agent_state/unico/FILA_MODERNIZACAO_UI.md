@@ -30,4 +30,4 @@
 - [x] rmv-4.1/templates/ponto_totem.html
 - [x] rmv-4.1/templates/privacidade_publica.html
 - [x] rmv-4.1/templates/supervisor.html
-- [ ] rmv-4.1/templates/supervisor_login.html
+- [x] rmv-4.1/templates/supervisor_login.html

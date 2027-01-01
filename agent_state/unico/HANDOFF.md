@@ -1,6 +1,6 @@
 - **MODULO_ATIVO:** backend
-- **CICLO_ID:** 030
-- **DATA:** 2027-01-01 03:25
+- **CICLO_ID:** 044
+- **DATA:** 2027-01-01 08:05
 - **ARQUIVO_ALVO:** rmv-4.1/app.py
 - **RESUMO_CORRECAO:** REPROVACAO_BACKEND.md STATUS=NENHUMA (aprovado/commitado ciclo 025). Nenhuma reprovacao a corrigir. Encontrado 1 bug real nao corrigido no escopo: a funcao `_app_ponto_resumo_dia()` em rmv-4.1/app.py (linha 29168) nao verificava se `funcionario` eh `None` antes de acessar seus atributos, podendo gerar `AttributeError` quando chamado com funcionario invalido/inexistente. Correcao cirurgica aplicada (ja presente na working tree): inserido guarda `if not funcionario: return None` no inicio da funcao. py_compile OK. Sem novos pacotes Python. Nao houve git push, nao saiu da alfa, nao mexeu em templates/ static/ mobile-funcionario-android/, nao editou *.bak ou script_temp.py, nao leu/expss .env ou instance/*.db*.
 - **PACOTES_INSTALADOS:** nenhum
