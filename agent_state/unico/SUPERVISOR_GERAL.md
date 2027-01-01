@@ -9,4 +9,4 @@
 - **PENDENTE_PUSH:** SIM
 - **ALERTA_PLAY_STORE:** SIM
 - **MOTIVO_PLAY_STORE:** HANDOFF_COLABORADOR.md indica REQUER_NOVA_VERSAO_PLAY_STORE=NAO, mas escopo colaborador_be altera mobile-funcionario-android/app/src/main/java/.../ApiClient.kt, mobile-funcionario-android/app/src/main/java/.../ActionRetryQueue.kt e mobile-funcionario-android/app/version.properties (VERSION_CODE 847->848, VERSION_PATCH 46->47) — alteracoes que exigem geracao de nova versao na Google Play. ALERTA mantido de ciclos anteriores. Nao zerar ate o usuario confirmar build e subida da nova versao.
-- **HASH_COMMIT:** PENDENTE (backend pendente de commit neste ciclo)
+- **HASH_COMMIT:** 79a6d93c
