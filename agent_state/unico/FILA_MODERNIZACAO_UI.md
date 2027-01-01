@@ -18,10 +18,10 @@
 - [x] rmv-4.1/templates/folha_pagamento_preview.html
 - [x] rmv-4.1/templates/funcionario_app.html
 - [x] rmv-4.1/templates/gestor.html
-- [ ] rmv-4.1/templates/gestor_login.html
-- [ ] rmv-4.1/templates/login.html
-- [ ] rmv-4.1/templates/partials/ponto_edit_modal.html
-- [ ] rmv-4.1/templates/partials/popup.html
+- [x] rmv-4.1/templates/gestor_login.html
+- [x] rmv-4.1/templates/login.html
+- [x] rmv-4.1/templates/partials/ponto_edit_modal.html
+- [x] rmv-4.1/templates/partials/popup.html
 - [ ] rmv-4.1/templates/partials/rh_gestao_facil.html
 - [ ] rmv-4.1/templates/partials/rh_ponto_auditoria_section.html
 - [ ] rmv-4.1/templates/partials/rh_ponto_section.html

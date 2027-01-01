@@ -1,6 +1,6 @@
 - **MODULO_ATIVO:** backend
-- **CICLO_ID:** 015
-- **DATA:** 2026-12-31 22:25
+- **CICLO_ID:** 017
+- **DATA:** 2026-12-31 23:05
 - **ARQUIVO_ALVO:** rmv-4.1/app.py, rmv-4.1/ponto_module.py
 - **RESUMO_CORRECAO:** Ajuste de reprovacao (REPROVACAO_BACKEND.md, STATUS=REPROVADO, ciclo_supervisor 018): HANDOFF.md (ciclo 013) declarava ponto_module.py como ARQUIVO_ALVO mas ponto_module.py nao estava modificado, enquanto rmv-4.1/app.py estava modificado e NAO declarado (divergencia handoff vs git status). Agora ambos os arquivos estao modificados com correcoes reais de bug e devem ser declarados. Correcoes aplicadas: (1) ponto_module.py: 3 locais (linhas 974, 1694, 1782) onde timedelta(hours=33) — typo que estendia a janela de consulta ate ~09:00 do dia seguinte — foi corrigido para timedelta(hours=3), estendendo apenas ate 03:00 do dia seguinte para cobrir saidas de turno noturno sem capturar dias seguintes; (2) app.py linha 28810 em _app_ponto_marcacoes_dia: mesma correcao hours=33 -> hours=3; (3) app.py linhas 29192-29212 em _app_ponto_resumo_dia: acrescida excecao de turno noturno cruzando meia-noite (nao reportar 'jornada em aberto' quando ultima entrada eh noturna apos 17:00) e divisao inteira (segundos_total // 60 em vez de round()); (4) app.py linha 38963 em api_beneficios_calcular_por_periodo: int(round(seg_total / 60.0)) -> seg_total // 60 para evitar imprecisao acumulada. Correcao cirurgica, sem novos pacotes. Nao houve git push, nao saiu da alfa, nao mexeu em templates/ static/ mobile-funcionario-android/, nao editou *.bak ou script_temp.py, nao leu/expss .env ou instance/*.db*.
 - **PACOTES_INSTALADOS:** nenhum

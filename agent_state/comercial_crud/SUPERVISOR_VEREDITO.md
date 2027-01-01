@@ -1,5 +1,5 @@
-- **CICLO_ID:** 007
-- **VEREDITO:** APROVADO
-- **MOTIVO:** CORRETOR_HANDOFF PRONTO_PARA_SUPERVISOR; ciclos sincronizados (007); checagens de escopo (app.html apenas modais clientes/contratos, app.py sem alteracao de rotas), sintaxe (py_compile OK) e funcoes UI (openModal, salvarCliente, openModalContrato, salvarContratoCliente) aprovadas. Correcao em contratoCarregarServicos reabilita btn-salvar-contrato nos dois caminhos de erro da API fiscal.
-- **HASH_COMMIT:** a6a2b4f78159f2bfe2ded1dfc65b15c71c2639fc
-- **PENDENTE_PUSH:** SIM
+- **CICLO_ID:** 008
+- **VEREDITO:** REPROVADO
+- **MOTIVO:** CICLOS_DESSINCRONIZADOS (CACADOR_FILA CICLO_ID: 008 > CORRETOR_HANDOFF CICLO_ID: 007) — CORRETOR precisa processar novo bug de await ausente em contratoClienteAlterado/contratoRecarregarServicos (linhas 7877-7886) antes de SUPERVISOR avaliar
+- **HASH_COMMIT:** NENHUM
+- **PENDENTE_PUSH:** NAO
