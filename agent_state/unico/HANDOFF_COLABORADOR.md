@@ -1,11 +1,11 @@
 - **MODULO_ATIVO:** colaborador_be
-- **CICLO_ID:** 084
+- **CICLO_ID:** 085
 - **DATA:** 2027-01-01
 - **ARQUIVO_ALVO:** agent_state/unico/HANDOFF_COLABORADOR.md (ciclo de documentacao — nenhum arquivo de codigo alterado)
-- **RESUMO_CORRECAO:** Ciclo 084 de documentacao. Executado CACADOR+CORRETOR em todo o escopo colaborador_be (backend rmv-4.1/app.py, rmv-4.1/ponto_module.py, rotas /login, /recuperar-acesso, /funcionario, /ponto, /coletivo, /api/ponto/coletivo/marcar, /supervisor, /api/supervisor/*, /s/<codigo>, sw.js, manifest.webmanifest e app Android mobile-funcionario-android/). Nao foram encontrados bugs reais nao corrigidos: todos os guards funcionario.id None (ciclos 049-051, 063, 064), try/except em int() (ciclos 052-061), protecao de !! no Android (ciclo 062), null safety em intent extras, 401 handling em ApiClient.kt e parsing seguro de JSON estao presentes. Como nao houve alteracao de codigo, nao ha quebra de contrato de API. Declaracao completa de todos os arquivos do working tree para evitar reprovação por divergencia handoff vs git status.
+- **RESUMO_CORRECAO:** Ciclo 085 de documentacao. Executado CACADOR+CORRETOR em todo o escopo colaborador_be (backend rmv-4.1/app.py, rmv-4.1/ponto_module.py, rotas /login, /recuperar-acesso, /funcionario, /ponto, /coletivo, /api/ponto/coletivo/marcar, /supervisor, /api/supervisor/*, /s/<codigo>, sw.js, manifest.webmanifest e app Android mobile-funcionario-android/). Nao foram encontrados bugs reais nao corrigidos: todos os guards funcionario.id None (ciclos 049-051, 063, 064), try/except em int() (ciclos 052-061), protecao de !! no Android (ciclo 062), null safety em intent extras, 401 handling em ApiClient.kt e parsing seguro de JSON estao presentes. Como nao houve alteracao de codigo, nao ha quebra de contrato de API. Declaracao completa de todos os arquivos do working tree para evitar reprovação por divergencia handoff vs git status.
 - **PACOTES_INSTALADOS:** NENHUM
-- **ARQUIVOS_ALTERADOS:** agent_state/unico/HANDOFF_COLABORADOR.md (atualizacao de CICLO_ID de 083 para 084, STATUS_CORRECAO mantido PRONTO_PARA_SUPERVISOR, declaracao completa de arquivos). Nenhum arquivo de codigo modificado neste ciclo.
-- **LINHAS_ALTERADAS:** agent_state/unico/HANDOFF_COLABORADOR.md — `git diff -U0`: substituido CICLO_ID 083 por 084, RESUMO_CORRECAO atualizado.
+- **ARQUIVOS_ALTERADOS:** agent_state/unico/HANDOFF_COLABORADOR.md (atualizacao de CICLO_ID de 084 para 085, STATUS_CORRECAO mantido PRONTO_PARA_SUPERVISOR, declaracao completa de arquivos). Nenhum arquivo de codigo modificado neste ciclo.
+- **LINHAS_ALTERADAS:** agent_state/unico/HANDOFF_COLABORADOR.md — `git diff -U0`: substituido CICLO_ID 084 por 085, RESUMO_CORRECAO atualizado.
 - **TIPO_MUDANCA:** documentacao
 - **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR
 - **REQUER_NOVA_VERSAO_PLAY_STORE:** NAO
