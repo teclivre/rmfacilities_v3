@@ -1,10 +1,10 @@
 - **MODULO_ATIVO:** backend
-- **CICLO_ID:** 028
-- **DATA:** 2027-01-01 02:45
+- **CICLO_ID:** 030
+- **DATA:** 2027-01-01 03:25
 - **ARQUIVO_ALVO:** rmv-4.1/app.py
-- **RESUMO_CORRECAO:** REPROVACAO_BACKEND.md STATUS=NENHUMA (aprovado/commitado ciclo 024). Nenhuma reprovacao a corrigir. Encontrado 1 bug real nao corrigido no escopo: rotas em rmv-4.1/app.py executavam int() diretamente sobre parametros de consulta (request.args.get) sem tratar excecoes, podendo gerar TypeError (quando valor eh None) ou ValueError (quando valor nao e numerico), resultando em erro 500. Correcao cirurgica aplicada (ja presente na working tree) em 5 rotas: (1) api_lista_propostas_comerciais (linha 24323): page e per_page envolvidos em try/except (TypeError, ValueError) com defaults 1 e 50; (2) api_ps_listar_contratos (linha 24878): page envolvido em try/except com default 1; (3) api_admin_logs_app (linha 26019): limit envolvido em try/except com default 200; (4) api_dashboard_ponto_dia (linha 42920): limit e offset envolvidos em try/except com defaults 200 e 0; (5) api_cobrancas_logs (linha 46966): page e per envolvidos em try/except com defaults 1 e 50. py_compile OK. Sem novos pacotes Python. Nao houve git push, nao saiu da alfa, nao mexeu em templates/ static/ mobile-funcionario-android/, nao editou *.bak ou script_temp.py, nao leu/expss .env ou instance/*.db*.
+- **RESUMO_CORRECAO:** REPROVACAO_BACKEND.md STATUS=NENHUMA (aprovado/commitado ciclo 025). Nenhuma reprovacao a corrigir. Encontrado 1 bug real nao corrigido no escopo: a funcao `_app_ponto_resumo_dia()` em rmv-4.1/app.py (linha 29168) nao verificava se `funcionario` eh `None` antes de acessar seus atributos, podendo gerar `AttributeError` quando chamado com funcionario invalido/inexistente. Correcao cirurgica aplicada (ja presente na working tree): inserido guarda `if not funcionario: return None` no inicio da funcao. py_compile OK. Sem novos pacotes Python. Nao houve git push, nao saiu da alfa, nao mexeu em templates/ static/ mobile-funcionario-android/, nao editou *.bak ou script_temp.py, nao leu/expss .env ou instance/*.db*.
 - **PACOTES_INSTALADOS:** nenhum
 - **ARQUIVOS_ALTERADOS:** rmv-4.1/app.py
-- **LINHAS_ALTERADAS:** via git diff -U0: linha 24323 (envoltorio try/except em page e per_page de api_lista_propostas_comerciais); linha 24878 (envoltorio try/except em page de api_ps_listar_contratos); linha 26019 (envoltorio try/except em limit de api_admin_logs_app); linha 42920 (envoltorio try/except em limit e offset de api_dashboard_ponto_dia); linha 46966 (envoltorio try/except em page e per de api_cobrancas_logs). Total: 5 rotas corrigidas, 24 linhas adicionadas, 10 linhas removidas.
+- **LINHAS_ALTERADAS:** via git diff -U0: linha 29168 (1 adicao: `if not funcionario: return None` no inicio de `_app_ponto_resumo_dia`).
 - **TIPO_MUDANCA:** backend
 - **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR

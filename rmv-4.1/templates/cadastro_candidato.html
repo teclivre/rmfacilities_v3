@@ -1,16 +1,13 @@
 <!doctype html>
-<html lang="pt-BR" data-theme="light">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cadastro de Candidato | RM Facilities</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{
-  color-scheme: light;
+  color-scheme: dark;
   --azul:#3B82F6;--azul-esc:#2563eb;--azul-cl:#dbeafe;
   --laranja:#f28e34;--laranja-esc:#b86820;
   --verde:#34d399;--verde-cl:#d1fae5;
@@ -21,21 +18,10 @@
   --shadow:0 12px 32px rgba(2,2,2,.08);
   --r:10px;--r2:16px;
 }
-html[data-theme='dark']{
-  color-scheme: dark;
-  --bg:#0B1120;--card:#0F172A;--text:#e2e8f0;--muted:#94a3b8;
-  --borda:#21374d;--input-bg:#0B1120;--input-border:#334155;--input-text:#e2e8f7;
-  --azul:#3B82F6;--azul-esc:#2563eb;--azul-cl:#1e3a8a;
-  --laranja:#ff9f4a;--verde:#34d399;--verm:#f87171;
-  --shadow:0 18px 40px rgba(0,0,0,.45);
-}
 body{
   margin:0;font-family:'Inter',system-ui,sans-serif;font-size:14px;
-  background:radial-gradient(1000px 500px at 10% -10%,rgba(59,130,246,.10),transparent 60%),
-             radial-gradient(900px 500px at 100% 100%,rgba(59,130,246,.08),transparent 60%),
-             var(--bg);
+  background:var(--bg);
   color:var(--text);min-height:100vh;
-  transition:background .3s,color .3s;
 }
 .wrap{max-width:960px;margin:auto;padding:24px 16px 56px}
 .header{
@@ -44,7 +30,7 @@ body{
 }
 .brand-title{display:flex;align-items:center;gap:14px}
 .brand-title img{height:46px;width:auto;object-fit:contain;filter:drop-shadow(0 2px 8px rgba(0,0,0,.12))}
-.brand-title h1{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:700;margin:0;color:var(--azul)}
+.brand-title h1{font-family:'Inter',system-ui,sans-serif;font-size:22px;font-weight:700;margin:0;color:var(--azul)}
 .theme-btn{
   border:1px solid var(--borda);background:var(--card);color:var(--text);
   padding:8px 14px;border-radius:999px;font-size:12px;font-weight:700;
@@ -58,7 +44,7 @@ body{
   background:var(--card);border:1px solid var(--borda);border-radius:var(--r2);
   padding:24px;margin-bottom:20px;box-shadow:var(--shadow);
 }
-.hero h2{margin:0 0 6px;font-family:'Space Grotesk',sans-serif;font-size:20px;color:var(--text)}
+.hero h2{margin:0 0 6px;font-family:'Inter',system-ui,sans-serif;font-size:20px;color:var(--text)}
 .hero p{margin:0;color:var(--muted);line-height:1.5;font-size:13px}
 
 .form{
@@ -68,7 +54,7 @@ body{
 .section{padding:22px;border-bottom:1px solid var(--borda)}
 .section:last-of-type{border-bottom:none}
 .section-title{
-  font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:700;
+  font-family:'Inter',system-ui,sans-serif;font-size:16px;font-weight:700;
   color:var(--azul);margin:0 0 16px;display:flex;align-items:center;gap:8px;
 }
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -79,7 +65,7 @@ label{display:block;font-size:11px;font-weight:800;color:var(--muted);text-trans
 input,select,textarea{
   width:100%;border:1.5px solid var(--input-border);border-radius:var(--r);
   padding:12px 14px;background:var(--input-bg);color:var(--input-text);
-  font-family:'Manrope',sans-serif;font-size:14px;outline:none;
+  font-family:'Inter',system-ui,sans-serif;font-size:14px;outline:none;
   transition:all .2s ease;min-height:46px;
 }
 select option {
@@ -103,11 +89,11 @@ input::placeholder{color:var(--muted);opacity:.6}
 .submit{padding:22px;background:rgba(0,0,0,.01)}
 .submit button{
   border:none;border-radius:var(--r);padding:14px 22px;width:100%;min-height:52px;
-  background:linear-gradient(135deg,var(--azul) 0%,var(--azul-esc) 100%);
-  color:#ffffff;font-family:'Manrope',sans-serif;font-weight:800;font-size:16px;
-  cursor:pointer;transition:all .22s ease;box-shadow:0 6px 20px rgba(32,93,138,.3);
+  background:#3B82F6;border-color:#3B82F6;
+  color:#ffffff;font-family:'Inter',system-ui,sans-serif;font-weight:800;font-size:16px;
+  cursor:pointer;transition:all .22s ease;box-shadow:0 6px 20px rgba(59,130,246,.3);
 }
-.submit button:hover{transform:translateY(-1px);box-shadow:0 10px 26px rgba(32,93,138,.45)}
+.submit button:hover{background:#60A5FA;transform:translateY(-1px);box-shadow:0 10px 26px rgba(59,130,246,.45)}
 .submit button:disabled{opacity:.65;cursor:not-allowed;transform:none}
 
 .message{margin-top:14px;padding:12px 16px;border-radius:var(--r);font-size:13px;font-weight:600;display:none}
@@ -153,9 +139,6 @@ input::placeholder{color:var(--muted);opacity:.6}
       <img src="https://rmfacilities.com.br/wp-content/uploads/2023/08/logo-rm-facilities-1.png" alt="RM Facilities" onerror="this.style.display='none'">
       <h1>RM Facilities</h1>
     </div>
-    <button type="button" class="theme-btn" id="theme-toggle" onclick="toggleTheme()">
-      <span id="theme-icon">🌙</span> <span id="theme-label">Tema Escuro</span>
-    </button>
   </header>
 
   <div class="hero">
@@ -338,38 +321,6 @@ input::placeholder{color:var(--muted);opacity:.6}
 </main>
 
 <script>
-// GERENCIAMENTO DE TEMA (CLARO / ESCURO)
-function applyTheme(theme){
-  document.documentElement.setAttribute('data-theme', theme);
-  var icon = document.getElementById('theme-icon');
-  var label = document.getElementById('theme-label');
-  if(theme === 'dark'){
-    if(icon) icon.textContent = '☀️';
-    if(label) label.textContent = 'Tema Claro';
-  } else {
-    if(icon) icon.textContent = '🌙';
-    if(label) label.textContent = 'Tema Escuro';
-  }
-  try{ localStorage.setItem('rmf_theme', theme); }catch(e){}
-}
-
-function toggleTheme(){
-  var current = document.documentElement.getAttribute('data-theme') || 'light';
-  var next = current === 'dark' ? 'light' : 'dark';
-  applyTheme(next);
-}
-
-(function initTheme(){
-  var saved = null;
-  try{ saved = localStorage.getItem('rmf_theme'); }catch(e){}
-  if(!saved){
-    if(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches){
-      saved = 'dark';
-    }
-  }
-  applyTheme(saved || 'light');
-})();
-
 // MÁSCARAS DE ENTRADA
 function digitos(v){ return String(v||'').replace(/\D/g,''); }
 function mascaraCpf(v){
