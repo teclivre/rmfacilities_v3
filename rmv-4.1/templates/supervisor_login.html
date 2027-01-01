@@ -6,17 +6,17 @@
   <title>RM Facilities — Supervisor</title>
   <style>
     :root {
-      --bg: #071822;
-      --panel: #0f2231;
-      --panel-2: #132c3d;
-      --line: rgba(143, 212, 255, 0.18);
-      --text: #edf6ff;
-      --muted: #9db7c8;
-      --primary: #58c2ff;
-      --primary-strong: #2aa7ea;
-      --success: #4fe0b0;
-      --danger: #ff6b6b;
-      --shadow: rgba(0, 0, 0, 0.28);
+      --bg: #0B1120;
+      --panel: #0F172A;
+      --panel-2: #162135;
+      --line: #1E293B;
+      --text: #E2E8F0;
+      --muted: #94A3B8;
+      --primary: #3B82F6;
+      --primary-strong: #2563EB;
+      --success: #34D399;
+      --danger: #F87171;
+      --shadow: rgba(0, 0, 0, 0.35);
     }
 
     * { box-sizing: border-box; }
@@ -26,17 +26,17 @@
       min-height: 100vh;
       display: grid;
       place-items: center;
-      font-family: Arial, Helvetica, sans-serif;
-      background: radial-gradient(circle at top, #12354c 0%, #071822 35%, #020c12 100%);
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #0B1120;
       color: var(--text);
     }
 
     .card {
       width: min(92vw, 430px);
-      background: rgba(13, 31, 41, 0.96);
-      border: 1px solid var(--line);
+      background: #0F172A;
+      border: 1px solid #1E293B;
       border-radius: 18px;
-      box-shadow: 0 20px 50px var(--shadow);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
       padding: 28px 24px 22px;
     }
 
@@ -54,8 +54,8 @@
       border-radius: 12px;
       display: grid;
       place-items: center;
-      background: linear-gradient(135deg, var(--primary) 0%, #77d3ff 100%);
-      color: #062436;
+      background: #3B82F6;
+      color: #fff;
       font-weight: 800;
       font-size: 1.05rem;
     }
@@ -64,20 +64,21 @@
       margin: 0 0 6px;
       text-align: center;
       font-size: clamp(1.6rem, 2vw, 2rem);
+      color: #fff;
     }
 
     .subtitle {
       margin: 0 0 22px;
       text-align: center;
-      color: var(--muted);
+      color: #94A3B8;
       font-size: 0.96rem;
     }
 
     .alert {
       border-radius: 10px;
-      background: rgba(255, 107, 107, 0.08);
-      border: 1px solid rgba(255, 107, 107, 0.3);
-      color: #ffd7d7;
+      background: rgba(248, 113, 113, 0.08);
+      border: 1px solid rgba(248, 113, 113, 0.3);
+      color: #FCA5A5;
       padding: 10px 12px;
       margin-bottom: 18px;
       font-size: 0.9rem;
@@ -93,25 +94,26 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      color: var(--muted);
+      color: #94A3B8;
       font-size: 0.87rem;
       font-weight: 600;
     }
 
     input {
       width: 100%;
-      border: 1px solid var(--line);
-      background: rgba(255,255,255,0.02);
+      border: 1px solid #1E293B;
+      background: #0B1120;
       border-radius: 10px;
-      color: var(--text);
+      color: #E2E8F0;
       padding: 13px 12px;
       font-size: 1rem;
+      font-family: 'Inter', system-ui, sans-serif;
       outline: none;
     }
 
     input:focus {
-      border-color: rgba(88, 194, 255, 0.75);
-      box-shadow: 0 0 0 3px rgba(88, 194, 255, 0.12);
+      border-color: #3B82F6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
     }
 
     button {
@@ -121,20 +123,25 @@
       padding: 14px 16px;
       font-weight: 700;
       font-size: 1rem;
-      color: #061b29;
-      background: linear-gradient(135deg, var(--primary) 0%, var(--success) 100%);
+      color: #fff;
+      background: #3B82F6;
+      font-family: 'Inter', system-ui, sans-serif;
       cursor: pointer;
+    }
+
+    button:hover {
+      background: #60A5FA;
     }
 
     .footer {
       margin-top: 18px;
       text-align: center;
-      color: var(--muted);
+      color: #94A3B8;
       font-size: 0.8rem;
     }
 
     .footer a {
-      color: var(--primary);
+      color: #3B82F6;
       text-decoration: none;
     }
   </style>
