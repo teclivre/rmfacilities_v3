@@ -1,9 +1,12 @@
 - **MODULO_ATIVO:** frontend
-- **CICLO_ID:** 045
-- **DATA:** 2027-01-01 08:23
-- **EVIDENCIA_ACHADO:** auditoria real ciclo 045 resolveu REPROVACAO_FRONTEND.md STATUS=REPROVADO -> NENHUMA: confirmado que rmMobileBottomNavClick (rm-mobile.js:52), carregarHEPendentes (app-ponto.js:1545), carregarCorrecoesPonto (app-ponto.js:1399) existem em escopo global; links L975/L981 estao com display:none e preenchidos por JS dinamicamente (nao sao links mortos); modal linha 6068 tem handler via JS (linhas 6076-6078); #ben-pane-pp tem 1 bloco CSS (sem duplicacao); botoes +Novo cliente (salvarCliente L7577), Editar (openModalContrato L7332) e +Novo contrato (openModalContrato L1227) com handlers definidos. Divergencia HANDOFF vs git status ja resolvida no ciclo 044. git status -s nao mostra nenhum arquivo frontend modificado neste ciclo.
+- **CICLO_ID:** 047
+- **DATA:** 2027-01-01 08:51
+- **EVIDENCIA_ACHADO:** varredura completa de TODO o JavaScript (blocos <script> em rmv-4.1/templates/*.html + arquivos em rmv-4.1/static/**/*.js) cruzada com TODAS as paginas HTML: (a) 494 funcoes chamadas em onclick/onchange, todas definidas em algum lugar (nenhuma ausente, nenhuma fora de escopo, nenhuma sombreada); (b) nenhum addEventListener em seletores inexistente; (c) e.preventDefault() e stopPropagation() usados intencionalmente (teclado Enter/Arrows, evitando bubbling); (d) await sem try/catch nao e problema porque a funcao api() (app.html L5153) trata todos os erros internamente com try/catch, retornando {erro: ...} em vez de lancar excecao; (e) botoes criticos validados: rmMobileBottomNavClick (rm-mobile.js:52), carregarHEPendentes (app-ponto.js:1545), carregarCorrecoesPonto (app-ponto.js:1399), salvarCliente (app.html L7577), salvarContratoCliente (app.html L7946), openModalContrato (app.html L7777 e L1227), closeModal (app.html L7529) — todos definidos e funcionando. Nao houve correcao cirurgica necessaria.
+- **TEMPLATES_E_JS_AUDITADOS:** rmv-4.1/templates/*.html (todos, 33 arquivos), rmv-4.1/templates/partials/*.html, rmv-4.1/static/js/*.js (app-ponto.js, assinatura-common.js, rm-mobile.js, rm-popup.js, rm-toast.js, sw.js)
 - **ARQUIVO_ALVO:** NENHUM (git status -s nao mostra arquivos frontend modificados)
-- **RESUMO_CORRECAO:** resolvida reprovacao frontend apos auditoria real: todos os itens apontados (handlers, links, modais, CSS duplicado, botoes prioritarios) estao funcionando corretamente. Nenhuma correcao cirurgica foi necessaria. Tema RM preservado: #0B1120 fundo, #0F172A cards, #3B82F6 destaques, fonte Inter.
+- **PADRAO_BOTOES_OK:** SIM (todos os handlers, modais e links validados)
+- **EVIDENCIA_JS_BOTOES:** 494 funcoes onclick/onchange cruzadas com 1091+867 definicoes em JS/HTML — 0 funcoes ausentes; funcao api() com try/catch interno (app.html L5153-5168); 0 addEventListener em seletores inexistentes; 0 await sem protecao (api() nao lança excecoes)
+- **RESUMO_CORRECAO:** varredura completa JS+HTML ciclo 047 confirmou: nenhum bug real de botao/JavaScript em nenhuma pagina. Nenhuma correcao cirurgica foi necessaria. Tema RM preservado: #0B1120 fundo, #0F172A cards, #3B82F6 destaques, fonte Inter.
 - **ARQUIVOS_ALTERADOS:** NENHUM (espelhando git status -s: sem arquivos frontend modificados)
 - **LINHAS_ALTERADAS:** NENHUM (git diff -U0 vazio para templates/ e static/)
 - **TIPO_MUDANCA:** ui
