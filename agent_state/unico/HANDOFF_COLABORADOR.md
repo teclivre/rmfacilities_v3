@@ -1,11 +1,12 @@
 - **MODULO_ATIVO:** colaborador_be
-- **CICLO_ID:** 042
+- **CICLO_ID:** 045
 - **DATA:** 2026-12-31
 - **ARQUIVO_ALVO:** rmv-4.1/app.py
-- **RESUMO_CORRECAO:** Correção de typo `timedelta(hours=33)` → `timedelta(hours=3)` na função `_app_ponto_marcacoes_dia` (linha 28810 de app.py). O valor hours=33 estendia a janela de busca de marcações até ~09:00 do dia após o seguinte, capturando batidas de dias seguintes e inflando o total de minutos do dia_ref. Corrigido para hours=3, estendendo apenas até 03:00 do dia seguinte (suficiente para saídas de turno noturno), espelhando a mesma correção aplicada em ponto_module.py (ciclos 038/039). Também já estão no working tree as correções dos ciclos 040 (exceção escala noturna "Jornada em aberto") e 041 (min_trab = segundos_total // 60 em vez de round()). Sem alteração de contrato de API. py_compile OK.
+- **RESUMO_CORRECAO:** Correção de imprecisão acumulada no cálculo de minutos trabalhados na função `api_beneficios_calcular_por_periodo` (linha 38986 de app.py). Substituído `minutos = max(0, int(round(seg_total / 60.0)))` por `minutos = max(0, seg_total // 60)` (divisão inteira/truncate) para evitar erro de +/-1 min que se acumula ao longo do mês em múltiplas marcações. Espelha a mesma correção aplicada em `_app_ponto_resumo_dia` (ciclo 041) e `_ponto_resumo_func_dia` (ponto_module.py, ciclo 024). Esta foi a última ocorrência remanescente do padrão `int(round(... / 60.0))` em app.py. Também já estão no working tree as correções dos ciclos 040 (exceção escala noturna), 042 (timedelta hours=33 em app.py), 043 e 044 (timedelta hours=33 em ponto_module.py). Sem alteração de contrato de API. py_compile OK. Nota: existem arquivos de ciclos anteriores no working tree não declarados em handoffs passados (ActionRetryQueue.kt, ApiClient.kt, version.properties ciclos 029-037) — este ciclo declara apenas app.py como alvo atual.
 - **PACOTES_INSTALADOS:** NENHUM
-- **ARQUIVOS_ALTERADOS:** rmv-4.1/app.py (linha 28810: `timedelta(hours=33)` → `timedelta(hours=3)`; blocos dos ciclos 040 e 041 já presentes)
-- **LINHAS_ALTERADAS:** rmv-4.1/app.py linha 28810 — `git diff -U0`: `- fim = ... + timedelta(hours=33)` / `+ fim = ... + timedelta(hours=3)` (com bloco de comentário BUG-FIX)
+- **ARQUIVOS_ALTERADOS:** rmv-4.1/app.py (linha 38986: `minutos = max(0, int(round(seg_total / 60.0)))` → `minutos = max(0, seg_total // 60)`)
+- **LINHAS_ALTERADAS:** rmv-4.1/app.py linha 38986 — `git diff -U0`: `- minutos = max(0, int(round(seg_total / 60.0)))` / `+ minutos = max(0, seg_total // 60)` (com bloco de comentário BUG-FIX)
 - **TIPO_MUDANCA:** backend
-- **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR
+- **STATUS_CORRECAO:** REPROVADO_PARA_AJUSTE
 - **REQUER_NOVA_VERSAO_PLAY_STORE:** NAO
+- **MOTIVO_REPROVACAO:** ActionRetryQueue.kt, ApiClient.kt e version.properties modificados nao declarados no handoff. Divergencia handoff vs git status.

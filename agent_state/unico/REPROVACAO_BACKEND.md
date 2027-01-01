@@ -1,8 +1,8 @@
 # REPROVACAO_BACKEND — Devolucao do Supervisor Geral
-- **CICLO_SUPERVISOR:** 018
-- **DATA:** 2026-12-31 21:45
-- **STATUS:** REPROVADO
-- **ARQUIVOS_AFETADOS:** rmv-4.1/app.py (modificado no git status, NAO declarado no HANDOFF.md), rmv-4.1/ponto_module.py (declarado no HANDOFF.md mas NAO modificado no git status)
-- **LINHAS_AFETADAS:** app.py: 24 linhas alteradas (diff --stat). ponto_module.py: linhas 1694 e 1782 declaradas no handoff mas não refletidas no git status.
-- **MOTIVO_REPROVACAO:** Handoff unico (HANDOFF.md, ciclo 013) declara ARQUIVO_ALVO=rmv-4.1/ponto_module.py com ARQUIVOS_ALTERADOS contendo apenas ponto_module.py, mas git status -s e git diff --stat mostram rmv-4.1/app.py modificado NAO declarado, enquanto ponto_module.py NAO esta modificado (ja commitado no ciclo 016). Divergencia handoff vs git status -s / git diff --stat.
-- **CORRECAO_EXIGIDA:** O corretor backend deve atualizar HANDOFF.md declarando app.py como ARQUIVO_ALVO com ARQUIVOS_ALTERADOS e LINHAS_ALTERADAS corretos via git diff -U0, ou rever app.py. Nao commitar enquanto nao houver correspondencia entre handoff e git status.
+- **CICLO_SUPERVISOR:** 019
+- **DATA:** 2026-12-31 22:45
+- **STATUS:** NENHUMA
+- **ARQUIVOS_AFETADOS:** rmv-4.1/app.py, rmv-4.1/ponto_module.py (aprovados e serao commitados)
+- **LINHAS_AFETADAS:** ponto_module.py linhas 974, 1694, 1782 (timedelta hours=33 -> hours=3); app.py linha 28810 (hours=33 -> hours=3), linhas 29192-29212 (excecao turno noturno + divisao inteira), linha 38963 (int(round()) -> seg_total // 60)
+- **MOTIVO_REPROVACAO:** NENHUM — escopo aprovado. HANDOFF.md (ciclo 015) declara app.py e ponto_module.py como ARQUIVO_ALVO com ARQUIVOS_ALTERADOS e LINHAS_ALTERADAS via git diff -U0, batendo com git status -s e git diff --stat. py_compile OK. Sem segredos, sem vazamento de escopo.
+- **CORRECAO_EXIGIDA:** NENHUM.

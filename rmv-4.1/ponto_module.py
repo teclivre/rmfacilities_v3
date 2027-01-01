@@ -971,7 +971,12 @@ def register_ponto_routes(
         # cada lado e também cobrir até 06:00 no dia seguinte para turnos noturnos
         # que podem ter saída de madrugada ainda pertencendo à data_ref anterior.
         inicio = datetime.combine(data_ref, datetime.min.time()) - timedelta(hours=3)
-        fim = datetime.combine(data_ref, datetime.min.time()) + timedelta(hours=33)
+        # BUG-FIX: timedelta(hours=33) era um typo que estendia a janela até
+        # ~09:00 do dia após o seguinte, capturando marcações de dias seguintes
+        # e inflando o total do dia_ref. Corrigido para hours=3 (mesma correção
+        # aplicada em app.py ciclo 042 e ponto_module.py linhas 1694/1786 ciclo
+        # 043), estendendo apenas até 03:00 do dia seguinte.
+        fim = datetime.combine(data_ref, datetime.min.time()) + timedelta(hours=3)
         todas = (
             PontoMarcacao.query.filter(PontoMarcacao.funcionario_id == funcionario_id)
             .filter(PontoMarcacao.data_hora >= inicio)
@@ -1691,7 +1696,11 @@ def register_ponto_routes(
 
         empresa_id_logada = _empresa_id_usuario_logado()
         inicio_dt = datetime.combine(data_inicio, datetime.min.time()) - timedelta(hours=3)
-        fim_dt = datetime.combine(data_fim + timedelta(days=1), datetime.min.time()) + timedelta(hours=33)
+        # BUG-FIX: timedelta(hours=33) era um typo que estendia a janela até
+        # 09:00 do dia após o seguinte, capturando marcações de dias seguintes
+        # e inflando o total. Corrigido para hours=3 (mesma correção aplicada
+        # em app.py, ciclo 042), estendendo apenas até 03:00 do dia seguinte.
+        fim_dt = datetime.combine(data_fim + timedelta(days=1), datetime.min.time()) + timedelta(hours=3)
 
         query = PontoMarcacao.query.filter(
             PontoMarcacao.data_hora >= inicio_dt,
@@ -1779,7 +1788,11 @@ def register_ponto_routes(
 
         empresa_id_logada = _empresa_id_usuario_logado()
         inicio_dt = datetime.combine(data_inicio, datetime.min.time()) - timedelta(hours=3)
-        fim_dt = datetime.combine(data_fim + timedelta(days=1), datetime.min.time()) + timedelta(hours=33)
+        # BUG-FIX: timedelta(hours=33) era um typo que estendia a janela até
+        # 09:00 do dia após o seguinte, capturando marcações de dias seguintes
+        # e inflando o total. Corrigido para hours=3 (mesma correção aplicada
+        # em app.py, ciclo 042), estendendo apenas até 03:00 do dia seguinte.
+        fim_dt = datetime.combine(data_fim + timedelta(days=1), datetime.min.time()) + timedelta(hours=3)
 
         q_m = PontoMarcacao.query.filter(
             PontoMarcacao.data_hora >= inicio_dt,

@@ -16,8 +16,8 @@
 - [x] rmv-4.1/templates/envelope_validar.html
 - [x] rmv-4.1/templates/folha_pagamento_historico.html
 - [x] rmv-4.1/templates/folha_pagamento_preview.html
-- [ ] rmv-4.1/templates/funcionario_app.html
-- [ ] rmv-4.1/templates/gestor.html
+- [x] rmv-4.1/templates/funcionario_app.html
+- [x] rmv-4.1/templates/gestor.html
 - [ ] rmv-4.1/templates/gestor_login.html
 - [ ] rmv-4.1/templates/login.html
 - [ ] rmv-4.1/templates/partials/ponto_edit_modal.html

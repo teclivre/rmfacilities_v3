@@ -28807,7 +28807,12 @@ def _app_ponto_marcacoes_dia(funcionario_id, data_ref):
     # BUG-FIX: estender a janela para capturar até 06:00 do dia seguinte
     # em turnos noturnos com saída tardia, sem perder as batidas do dia atual.
     inicio = datetime.combine(data_ref, datetime.min.time()) - timedelta(hours=3)
-    fim = datetime.combine(data_ref, datetime.min.time()) + timedelta(hours=33)
+    # BUG-FIX: timedelta(hours=33) era um typo que estendia a janela até
+    # 09:00 do dia após o seguinte, capturando marcações de dias seguintes
+    # e inflando o total do dia_ref. Corrigido para hours=3 (mesma correção
+    # aplicada em ponto_module.py, ciclos 038/039), estendendo apenas até
+    # 03:00 do dia seguinte para cobrir saídas de turno noturno.
+    fim = datetime.combine(data_ref, datetime.min.time()) + timedelta(hours=3)
     todas = (
         PontoMarcacao.query.filter(PontoMarcacao.funcionario_id == funcionario_id)
         .filter(PontoMarcacao.data_hora >= inicio)
@@ -29189,9 +29194,27 @@ def _app_ponto_resumo_dia(funcionario, data_ref):
                 aberta_em = None
         esperado = _app_ponto_next_tipo(m.tipo)
     if aberta_em is not None:
-        inconsistencias.append("Jornada em aberto (faltou batida de fechamento).")
+        # Em escala noturna cruzando meia-noite, a última entrada noturna
+        # fecha no dia seguinte (saída da madrugada já contabilizada no
+        # fechamento do dia anterior). Não reporta como erro crítico.
+        esc_info = _app_ponto_escala_info_data(funcionario, data_ref)
+        is_noturno_aberto = False
+        if esc_info:
+            esc = esc_info.get("escala")
+            dia_info = esc_info.get("dia_info") or {}
+            if _app_ponto_cruza_meia_noite(esc, dia_info):
+                ultima = marcacoes[-1] if marcacoes else None
+                if ultima and str(getattr(ultima, "tipo", "")).strip().lower() == "entrada":
+                    dt_ult = getattr(ultima, "data_hora", None)
+                    if dt_ult and (dt_ult.hour * 60 + dt_ult.minute) >= 17 * 60:
+                        is_noturno_aberto = True
+        if not is_noturno_aberto:
+            inconsistencias.append("Jornada em aberto (faltou batida de fechamento).")
 
-    min_trab = int(round(segundos_total / 60.0))
+    # BUG-FIX 15: usar divisão inteira (truncate) em vez de round() para evitar
+    # imprecisão acumulada (+/-1 min) em múltiplas marcações ao longo do mês.
+    # Espelha a correção já aplicada em _ponto_resumo_func_dia (ponto_module.py).
+    min_trab = segundos_total // 60
     min_esp = _app_ponto_min_esperado_jornada_em_data(
         funcionario, data_ref.strftime("%Y-%m-%d")
     )
@@ -38960,7 +38983,11 @@ def api_beneficios_calcular_por_periodo():
                 elif m.tipo in ("saida_intervalo", "saida") and aberta_em is not None:
                     seg_total += max(0, int((dh - aberta_em).total_seconds()))
                     aberta_em = None
-            minutos = max(0, int(round(seg_total / 60.0)))
+            # BUG-FIX: usar divisão inteira (truncate) em vez de round() para evitar
+            # imprecisão acumulada (+/-1 min) em múltiplas marcações ao longo do mês.
+            # Espelha a correção aplicada em _app_ponto_resumo_dia (ciclo 041) e
+            # _ponto_resumo_func_dia (ponto_module.py, ciclo 024).
+            minutos = max(0, seg_total // 60)
             ponto_marc_min_map.setdefault(fid, {})[dia] = minutos
 
     itens = []
