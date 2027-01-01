@@ -9,4 +9,4 @@
 - **PENDENTE_PUSH:** SIM
 - **ALERTA_PLAY_STORE:** SIM
 - **MOTIVO_PLAY_STORE:** HANDOFF_COLABORADOR.md indica REQUER_NOVA_VERSAO_PLAY_STORE=NAO, mas escopo colaborador_be altera mobile-funcionario-android/app/src/main/java/.../FcmService.kt (NullPointerException corrigido linha 122: `data["url"]!!` → `data["url"] ?: ""`), mobile-funcionario-android/app/src/main/java/.../ActionRetryQueue.kt (logica de retry), mobile-funcionario-android/app/src/main/java/.../ApiClient.kt (tratamento 401 sessao expirada), mobile-funcionario-android/app/src/main/java/.../SolicitacaoCorrecaoPontoActivity.kt (validacao marcação faltando) e mobile-funcionario-android/app/version.properties (VERSION_CODE 847->848, VERSION_PATCH 46->47) — alteracoes que exigem geracao de nova versao na Google Play. ALERTA mantido de ciclos anteriores. Nao zerar ate o usuario confirmar build e subida da nova versao.
-- **HASH_COMMIT:** PENDENTE (backend pendente de commit neste ciclo)
+- **HASH_COMMIT:** 68fa63e5 (alfa(be): backend)
