@@ -28495,6 +28495,8 @@ def _app_parse_minutos_hhmm(valor, padrao="05:00"):
 
 
 def _app_ponto_escala_info_data(funcionario, data_ref):
+    if not funcionario:
+        return None
     try:
         data_str = data_ref.strftime("%Y-%m-%d") if hasattr(data_ref, "strftime") else str(data_ref)
         data_obj = data_ref if hasattr(data_ref, "weekday") else datetime.strptime(data_str, "%Y-%m-%d").date()

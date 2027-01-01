@@ -1,6 +1,6 @@
 # REPROVACAO_COMERCIAL — Devolucao do Supervisor Geral
-- **CICLO_SUPERVISOR:** 020
-- **DATA:** 2026-12-31 23:30
+- **CICLO_SUPERVISOR:** 021
+- **DATA:** 2026-12-31 23:55
 - **STATUS:** REPROVADO
 - **ARQUIVOS_AFETADOS:** rmv-4.1/templates/app.html
 - **LINHAS_AFETADAS:** openModal, salvarCliente, openModalContrato, salvarContratoCliente, contratoClienteAlterado, contratoRecarregarServicos (rotas /api/clientes e /api/contratos)
