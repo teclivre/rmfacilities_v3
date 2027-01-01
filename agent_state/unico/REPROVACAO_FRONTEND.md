@@ -1,8 +1,8 @@
 # REPROVACAO_FRONTEND — Devolucao do Supervisor Geral
-- **CICLO_SUPERVISOR:** 026
-- **DATA:** 2027-01-01 03:15
+- **CICLO_SUPERVISOR:** 027
+- **DATA:** 2027-01-01 04:00
 - **STATUS:** NENHUMA
-- **ARQUIVOS_AFETADOS:** rmv-4.1/templates/cadastro_candidato.html, rmv-4.1/templates/coletivo_ponto.html (declarados no HANDOFF_UI.md ciclo 044, batem com git status -s e git diff --stat)
-- **LINHAS_AFETADAS:** cadastro_candidato.html: removido links preconnect/Google Fonts, body radial-gradient duplo -> var(--bg) #0B1120 solido, fontes Space Grotesk/Manrope -> Inter, button submit linear-gradient -> #3B82F6 solido, removido sistema tema claro/escuro, color-scheme light -> dark (11 insercoes, 60 delecoes). coletivo_ponto.html: linha 21 html,body background:radial-gradient(...) -> background:var(--bg) #0B1120 solido (1 insercao, 1 delecao).
-- **MOTIVO_REPROVACAO:** NENHUM — escopo aprovado. HANDOFF_UI.md (ciclo 044) declara ARQUIVO_ALVO=cadastro_candidato.html, coletivo_ponto.html com ARQUIVOS_ALTERADOS e LINHAS_ALTERADAS, batendo com git status -s e git diff --stat (sem divergencia). SUPERVISOR_VEREDITO.md (frontend) APROVADO (ciclo 031): duplicacao CSS #ben-pane-pp inexistente. SELETORES_OK=SIM, JINJA_OK=SIM, HTML_TAGS_OK=SIM. Jinja e contratos de API (/api/cep, /api/cadastro-candidato, /api/ponto/coletivo/marcar) e scripts JS preservados.
+- **ARQUIVOS_AFETADOS:** NENHUM (cadastro_candidato.html e coletivo_ponto.html ja commitados no ciclo 026, nada modificado no git status para frontend neste ciclo)
+- **LINHAS_AFETADAS:** NENHUM
+- **MOTIVO_REPROVACAO:** NENHUM — escopo aprovado. HANDOFF_UI.md (ciclo 044) declara ARQUIVO_ALVO=cadastro_candidato.html, coletivo_ponto.html, ja commitados no ciclo 026. Nenhum novo arquivo frontend modificado. SUPERVISOR_VEREDITO.md (frontend) APROVADO (ciclo 031): SELETORES_OK=SIM, JINJA_OK=SIM, HTML_TAGS_OK=SIM.
 - **CORRECAO_EXIGIDA:** NENHUM.

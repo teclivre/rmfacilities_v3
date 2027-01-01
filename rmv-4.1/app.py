@@ -29165,6 +29165,8 @@ def _app_calc_intersec_noturno(ini_dt, fim_dt, noc_ini_min=1320, noc_fim_min=300
 
 
 def _app_ponto_resumo_dia(funcionario, data_ref):
+    if not funcionario:
+        return None
     HE_MINIMA_AUTORIZACAO_MIN = 60
     FALTA_PARCIAL_TOLERANCIA_MIN = 10
     marcacoes = _app_ponto_marcacoes_dia(funcionario.id, data_ref)
