@@ -1,12 +1,11 @@
-- **MODULO_ATIVO:** colaborador_android
-- **CICLO_ID:** 035
+- **MODULO_ATIVO:** colaborador_be
+- **CICLO_ID:** 042
 - **DATA:** 2026-12-31
-- **ARQUIVO_ALVO:** mobile-funcionario-android/app/src/main/java/br/com/rmfacilities/funcionarioapp/ApiClient.kt
-- **RESUMO_CORRECAO:** Correção de ausência de tratamento de 401 (sessão expirada) no método `assinarDocumento()` da ApiClient.kt. O método é autenticado (envia header Bearer), mas não verificava `resp.code == 401`: quando o servidor retornava 401, o Gson tentava fazer parse do corpo de erro como JSON, resultando em erro genérico em vez de "Sessão expirada.". Isso impedia o fluxo automático de renovação de token/logout. Correção cirúrgica: adicionado `if (resp.code == 401) return ApiSimpleResponse(ok = false, erro = "Sessão expirada.")` antes do parse do corpo, espelhando os outros métodos autenticados da ApiClient.kt que já tinham esse tratamento (ciclos 007, 009-034). Este é o 19º método autenticado a receber tratamento 401; resta apenas `salvarPreferenciaCanalOtp()` (não alterado neste ciclo). Sem alteração de contrato de API.
+- **ARQUIVO_ALVO:** rmv-4.1/app.py
+- **RESUMO_CORRECAO:** Correção de typo `timedelta(hours=33)` → `timedelta(hours=3)` na função `_app_ponto_marcacoes_dia` (linha 28810 de app.py). O valor hours=33 estendia a janela de busca de marcações até ~09:00 do dia após o seguinte, capturando batidas de dias seguintes e inflando o total de minutos do dia_ref. Corrigido para hours=3, estendendo apenas até 03:00 do dia seguinte (suficiente para saídas de turno noturno), espelhando a mesma correção aplicada em ponto_module.py (ciclos 038/039). Também já estão no working tree as correções dos ciclos 040 (exceção escala noturna "Jornada em aberto") e 041 (min_trab = segundos_total // 60 em vez de round()). Sem alteração de contrato de API. py_compile OK.
 - **PACOTES_INSTALADOS:** NENHUM
-- **ARQUIVOS_ALTERADOS:** mobile-funcionario-android/app/src/main/java/br/com/rmfacilities/funcionarioapp/ApiClient.kt (+2 linhas no assinarDocumento)
-- **LINHAS_ALTERADAS:** ApiClient.kt linhas 689-691 — inserido bloco `if (resp.code == 401) { return ApiSimpleResponse(ok = false, erro = "Sessão expirada.") }` antes de `val raw = resp.body?.string().orEmpty()`.
-- **TIPO_MUDANCA:** android_app
-- **STATUS_CORRECAO:** REPROVADO_PARA_AJUSTE
-- **REQUER_NOVA_VERSAO_PLAY_STORE:** SIM
-- **MOTIVO_REPROVACAO:** ActionRetryQueue.kt e version.properties modificados nao declarados no handoff. Divergencia handoff vs git status.
+- **ARQUIVOS_ALTERADOS:** rmv-4.1/app.py (linha 28810: `timedelta(hours=33)` → `timedelta(hours=3)`; blocos dos ciclos 040 e 041 já presentes)
+- **LINHAS_ALTERADAS:** rmv-4.1/app.py linha 28810 — `git diff -U0`: `- fim = ... + timedelta(hours=33)` / `+ fim = ... + timedelta(hours=3)` (com bloco de comentário BUG-FIX)
+- **TIPO_MUDANCA:** backend
+- **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR
+- **REQUER_NOVA_VERSAO_PLAY_STORE:** NAO

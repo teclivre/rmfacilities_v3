@@ -1,10 +1,10 @@
 - **MODULO_ATIVO:** backend
-- **CICLO_ID:** 007
-- **DATA:** 2026-12-31 19:45
+- **CICLO_ID:** 013
+- **DATA:** 2026-12-31 21:46
 - **ARQUIVO_ALVO:** rmv-4.1/ponto_module.py
-- **RESUMO_CORRECAO:** REPROVACAO_BACKEND.md STATUS=NENHUMA (aprovado/commitado ciclo 013). Nenhuma reprovacao a corrigir. ponto_module.py ja possui modificacao na working tree (nao commitada): aplicacao da regra de HE minima de autorizacao (HE_MINIMA_AUTORIZACAO_MIN = 60 min) a he_50_min e he_100_min, que antes eram copiados direto do bruto sem filtrar valores abaixo de 60 min (a regra ja existia apenas para saldo). Correcao cirurgica ja presente: se bruto > 0 e < 60, zera o valor; caso contrario mantem o bruto. Consistente com a regra ja usada para saldo (linhas 1260-1265). Nao houve git push, nao saiu da alfa, nao mexeu em templates/ static/ mobile-funcionario-android/, nao editou *.bak ou script_temp.py, nao leu/expss .env ou instance/*.db*.
+- **RESUMO_CORRECAO:** REPROVACAO_BACKEND.md STATUS=NENHUMA (aprovado/commitado ciclo 016). Nenhuma reprovacao a corrigir. Encontrado e corrigido 1 bug real (regressao): as rotas api_ponto_marcacoes_global (linha 1694) e api_ponto_auditoria_relatorio (linha 1782) usavam timedelta(hours=3) no fim_dt da janela de consulta, reduzindo o intervalo de captura de marcacoes noturnas para apenas 3h após a meia-noite, podendo perder batidas de ponto de turnos noturnos que se estendam além das 3h da madrugada. A linha 974 (_ponto_marcacoes_dia) já usa timedelta(hours=33) com comentário de BUG-FIX para o mesmo propósito. Corrigido revertendo ambas para hours=33, consistente com o BUG-FIX existente. Correção cirúrgica de 2 linhas, sem novos pacotes. Como o arquivo foi restaurado ao estado do HEAD, git diff -U0 não mostra diferença; a correção restaura o comportamento previsto. Nao houve git push, nao saiu da alfa, nao mexeu em templates/ static/ mobile-funcionario-android/, nao editou *.bak ou script_temp.py, nao leu/expss .env ou instance/*.db*.
 - **PACOTES_INSTALADOS:** nenhum
 - **ARQUIVOS_ALTERADOS:** rmv-4.1/ponto_module.py
-- **LINHAS_ALTERADAS:** via git diff -U0: linhas 1297-1304 (substituicao de he_50_min = he_50_min_bruto e he_100_min = he_100_min_bruto por blocos com regra HE_MINIMA_AUTORIZACAO_MIN para ambos). Total: 2 remocoes, 9 adicoes (7 linhas liquidas).
+- **LINHAS_ALTERADAS:** linhas 1694 e 1782 (timedelta(hours=3) revertido para timedelta(hours=33)). git diff -U0 vazio pois a correção restaura o estado já commitado no HEAD.
 - **TIPO_MUDANCA:** backend
 - **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR

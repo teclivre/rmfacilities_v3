@@ -1,8 +1,8 @@
 # REPROVACAO_BACKEND — Devolucao do Supervisor Geral
-- **CICLO_SUPERVISOR:** 016
-- **DATA:** 2026-12-31 20:45
-- **STATUS:** NENHUMA
-- **ARQUIVOS_AFETADOS:** NENHUM (backend limpo — ponto_module.py commitado no ciclo 015, nada modificado no git status para rmv-4.1/ponto_module.py, rmv-4.1/nfse_*.py ou rotas de back-end em rmv-4.1/app.py)
-- **LINHAS_AFETADAS:** NENHUM
-- **MOTIVO_REPROVACAO:** NENHUM — escopo aprovado, sem modificacoes pendentes no git status para arquivos de back-end. HANDOFF.md (ciclo 009) declara ARQUIVO_ALVO=NENHUM, STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, batendo com git status -s e git diff --stat.
-- **CORRECAO_EXIGIDA:** NENHUM.
+- **CICLO_SUPERVISOR:** 018
+- **DATA:** 2026-12-31 21:45
+- **STATUS:** REPROVADO
+- **ARQUIVOS_AFETADOS:** rmv-4.1/app.py (modificado no git status, NAO declarado no HANDOFF.md), rmv-4.1/ponto_module.py (declarado no HANDOFF.md mas NAO modificado no git status)
+- **LINHAS_AFETADAS:** app.py: 24 linhas alteradas (diff --stat). ponto_module.py: linhas 1694 e 1782 declaradas no handoff mas não refletidas no git status.
+- **MOTIVO_REPROVACAO:** Handoff unico (HANDOFF.md, ciclo 013) declara ARQUIVO_ALVO=rmv-4.1/ponto_module.py com ARQUIVOS_ALTERADOS contendo apenas ponto_module.py, mas git status -s e git diff --stat mostram rmv-4.1/app.py modificado NAO declarado, enquanto ponto_module.py NAO esta modificado (ja commitado no ciclo 016). Divergencia handoff vs git status -s / git diff --stat.
+- **CORRECAO_EXIGIDA:** O corretor backend deve atualizar HANDOFF.md declarando app.py como ARQUIVO_ALVO com ARQUIVOS_ALTERADOS e LINHAS_ALTERADAS corretos via git diff -U0, ou rever app.py. Nao commitar enquanto nao houver correspondencia entre handoff e git status.

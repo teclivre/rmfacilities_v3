@@ -9,13 +9,13 @@
 - [x] rmv-4.1/templates/beneficios_relatorio_preview.html
 - [x] rmv-4.1/templates/cadastro_candidato.html
 - [x] rmv-4.1/templates/codigo_conduta.html
-- [ ] rmv-4.1/templates/coletivo_ponto.html
-- [ ] rmv-4.1/templates/doc_assinatura.html
-- [ ] rmv-4.1/templates/doc_validacao.html
-- [ ] rmv-4.1/templates/envelope_assinar.html
-- [ ] rmv-4.1/templates/envelope_validar.html
-- [ ] rmv-4.1/templates/folha_pagamento_historico.html
-- [ ] rmv-4.1/templates/folha_pagamento_preview.html
+- [x] rmv-4.1/templates/coletivo_ponto.html
+- [x] rmv-4.1/templates/doc_assinatura.html
+- [x] rmv-4.1/templates/doc_validacao.html
+- [x] rmv-4.1/templates/envelope_assinar.html
+- [x] rmv-4.1/templates/envelope_validar.html
+- [x] rmv-4.1/templates/folha_pagamento_historico.html
+- [x] rmv-4.1/templates/folha_pagamento_preview.html
 - [ ] rmv-4.1/templates/funcionario_app.html
 - [ ] rmv-4.1/templates/gestor.html
 - [ ] rmv-4.1/templates/gestor_login.html
