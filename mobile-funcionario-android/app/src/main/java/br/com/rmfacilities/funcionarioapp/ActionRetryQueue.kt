@@ -418,20 +418,29 @@ class ActionRetryQueue(context: Context) {
                         if (path.isBlank() || docId == null) {
                             false
                         } else {
-                            val bytes = api.downloadFile(path)
-                            val item = DocumentoItem(
-                                id = docId,
-                                nome_arquivo = action.payload["nome"],
-                                categoria = action.payload["categoria"],
-                                categoria_label = action.payload["categoria"],
-                                ano = action.payload["ano"],
-                                competencia = action.payload["competencia"],
-                                criado_fmt = action.payload["criado_fmt"],
-                                app_download_url = path,
-                                can_assinar = false
-                            )
-                            offlineStore.saveDownloaded(item, bytes)
-                            true
+                            try {
+                                val bytes = api.downloadFile(path)
+                                val item = DocumentoItem(
+                                    id = docId,
+                                    nome_arquivo = action.payload["nome"],
+                                    categoria = action.payload["categoria"],
+                                    categoria_label = action.payload["categoria"],
+                                    ano = action.payload["ano"],
+                                    competencia = action.payload["competencia"],
+                                    criado_fmt = action.payload["criado_fmt"],
+                                    app_download_url = path,
+                                    can_assinar = false
+                                )
+                                offlineStore.saveDownloaded(item, bytes)
+                                true
+                            } catch (e: IllegalStateException) {
+                                if (e.message?.contains("Sessão expirada") == true) {
+                                    // Sessão expirou: descarta o item para não travar a fila em retry infinito.
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
                         }
                     }
                     else -> false

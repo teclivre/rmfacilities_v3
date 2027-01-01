@@ -287,7 +287,7 @@ class SolicitacaoCorrecaoPontoActivity : BaseActivity() {
             Toast.makeText(this, "Selecione a marcação a corrigir", Toast.LENGTH_SHORT).show()
             return
         }
-        if (horarioCorreto.isBlank() && tipoMarcacao != "marcacao_extra" && acaoMarcacao != "remover") {
+        if (horarioCorreto.isBlank() && tipoMarcacao != "marcacao_extra" && tipoMarcacao != "marcacao_faltando" && acaoMarcacao != "remover") {
             Toast.makeText(this, "Informe o horário correto", Toast.LENGTH_SHORT).show()
             return
         }

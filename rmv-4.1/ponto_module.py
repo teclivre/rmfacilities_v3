@@ -246,6 +246,8 @@ def register_ponto_routes(
 
     def _ponto_escala_info_data(funcionario, data_ref):
         """Retorna informações do dia da escala para um funcionário em data_ref."""
+        if not funcionario:
+            return None
         try:
             data_str = data_ref.strftime("%Y-%m-%d") if hasattr(data_ref, "strftime") else str(data_ref)
             data_obj = data_ref if hasattr(data_ref, "weekday") else datetime.strptime(data_str, "%Y-%m-%d").date()
@@ -961,7 +963,7 @@ def register_ponto_routes(
                             corte_min = max(corte_min, 360)
                     if (dt.hour * 60 + dt.minute) <= corte_min:
                         return data_prev
-            if (dt.hour * 60 + dt.minute) <= 6 * 60 and _ponto_jornada_avulsa_aberta(funcionario.id, data_prev):
+            if funcionario and (dt.hour * 60 + dt.minute) <= 6 * 60 and _ponto_jornada_avulsa_aberta(funcionario.id, data_prev):
                 return data_prev
             return data_base
 
@@ -1010,7 +1012,7 @@ def register_ponto_routes(
                         corte_min = max(corte_min, 360)
                 if (data_hora.hour * 60 + data_hora.minute) <= corte_min:
                     return data_prev
-        if (data_hora.hour * 60 + data_hora.minute) <= 6 * 60 and _ponto_jornada_avulsa_aberta(funcionario.id, data_prev):
+        if funcionario and (data_hora.hour * 60 + data_hora.minute) <= 6 * 60 and _ponto_jornada_avulsa_aberta(funcionario.id, data_prev):
             return data_prev
         return data_base
 
@@ -1162,6 +1164,8 @@ def register_ponto_routes(
             return None
 
     def _ponto_resumo_func_dia(funcionario, data_ref, _marcacoes=None, _feriados=None):
+        if not funcionario:
+            return None
         marcacoes = (
             _marcacoes
             if _marcacoes is not None
@@ -2006,7 +2010,10 @@ def register_ponto_routes(
         """
         dados = request.json or {}
         mode = (dados.get("mode") or "funcionario").strip().lower()
-        dias = int(dados.get("dias") or 14)
+        try:
+            dias = int(dados.get("dias") or 14)
+        except (TypeError, ValueError):
+            dias = 14
         if dias < 1:
             dias = 1
         if dias > 120:
@@ -2119,7 +2126,10 @@ def register_ponto_routes(
                 ids = [to_num(x) for x in re.split(r"[;,\n\s]+", csv) if x.strip()]
             except Exception:
                 ids = []
-        ids = [int(x) for x in ids if x]
+        try:
+            ids = [int(x) for x in ids if x]
+        except (TypeError, ValueError):
+            ids = []
         if not ids:
             return jsonify({"erro": "Nenhum funcionário válido fornecido."}), 400
 
@@ -2219,7 +2229,7 @@ def register_ponto_routes(
                 # janela e o _ponto_resumo_func_dia recebe lista vazia para esses
                 # funcionários (porque _marcacoes=[] não é None, não faz fallback).
                 inicio_dia = datetime.combine(data_ref, datetime.min.time()) - timedelta(hours=3)
-                fim_dia = datetime.combine(data_ref, datetime.min.time()) + timedelta(hours=27)
+                fim_dia = datetime.combine(data_ref, datetime.min.time()) + timedelta(hours=3)
                 todas_marc_dia = (
                     PontoMarcacao.query.filter(
                         PontoMarcacao.funcionario_id.in_(ids_funcionarios),

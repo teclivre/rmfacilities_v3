@@ -617,6 +617,9 @@ class ApiClient(private val session: SessionManager) {
             .build()
 
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return DocsResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, DocsResponse::class.java)
@@ -634,6 +637,9 @@ class ApiClient(private val session: SessionManager) {
             .build()
 
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return DocsResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, DocsResponse::class.java)
@@ -651,6 +657,10 @@ class ApiClient(private val session: SessionManager) {
             .build()
 
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                handleUnauthorized(session.accessToken.trim())
+                throw IllegalStateException("Sessão expirada.")
+            }
             if (!resp.isSuccessful) {
                 throw IllegalStateException("Falha no download: HTTP ${resp.code}")
             }
@@ -676,6 +686,9 @@ class ApiClient(private val session: SessionManager) {
             .build()
 
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return ApiSimpleResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, ApiSimpleResponse::class.java)
@@ -694,6 +707,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Content-Type", "application/json")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return ApiSimpleResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, ApiSimpleResponse::class.java)
@@ -948,6 +964,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return ApiSimpleResponse(ok = false, erro = "Sessão expirada.")
+            }
             val raw = resp.body?.string().orEmpty()
             return try {
                 gson.fromJson(raw, ApiSimpleResponse::class.java)
@@ -961,8 +980,12 @@ class ApiClient(private val session: SessionManager) {
         val req = Request.Builder()
             .url(url("/api/app/versao"))
             .get()
+            .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return VersaoAppResponse()
+            }
             val raw = resp.body?.string().orEmpty()
             if (!resp.isSuccessful) {
                 throw IOException("Falha ao consultar versão do app: HTTP ${resp.code}")
@@ -1067,6 +1090,9 @@ class ApiClient(private val session: SessionManager) {
             .addHeader("Authorization", "Bearer ${session.accessToken}")
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 401) {
+                return Pair(null, "Sessão expirada.")
+            }
             val raw = resp.body?.bytes() ?: return Pair(null, "Resposta vazia do servidor.")
             if (!resp.isSuccessful) {
                 val msg = try { gson.fromJson(String(raw), Map::class.java)["erro"] as? String } catch (_: Exception) { null }

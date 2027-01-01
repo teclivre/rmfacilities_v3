@@ -119,7 +119,7 @@ class FcmService : FirebaseMessagingService() {
                 // Comunicado com link: validar host antes de abrir no WebView.
                 // URL cujo host seja diferente do servidor configurado é descartada
                 // para evitar phishing via push malicioso.
-                val rawPushUrl = data["url"]!!
+                val rawPushUrl = (data["url"] ?: "")
                 val allowedHost = android.net.Uri.parse(session.apiBaseUrl).host
                 val pushHost = android.net.Uri.parse(rawPushUrl).host
                 if (allowedHost.isNullOrBlank() || pushHost != allowedHost) {
