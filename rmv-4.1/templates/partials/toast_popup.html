@@ -14,6 +14,34 @@
    - Responsivo em mobile (largura total abaixo do header)
    ======================================================================== #}
 
+<style>
+/* Toast / Popup — tema RM (#0B1120 / #0F172A / #3B82F6 / Inter) */
+#rm-toast-container,#rm-popup-container{position:fixed;z-index:var(--rm-toast-z,700);pointer-events:none}
+#rm-toast-container{top:var(--rm-toast-top,60px);right:12px;left:12px;width:var(--rm-toast-width,420px);max-width:calc(100vw-24px);display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+#rm-popup-container{position:fixed;inset:0;z-index:var(--rm-toast-z,700);pointer-events:none;display:flex;align-items:center;justify-content:center;padding:12px}
+.rm-toast,.rm-popup{background:#0F172A;border:1px solid #1e293b;border-left:4px solid #3B82F6;border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,0.35);color:#e2e8f0;font-family:'Inter',system-ui,sans-serif;pointer-events:auto}
+.rm-toast-close{background:transparent;border:none;color:#94a3b8;font-size:22px;line-height:1;padding:0 6px;border-radius:8px;cursor:pointer}
+.rm-toast-close:hover{color:#e2e8f0;background:rgba(255,255,255,0.06)}
+.rm-toast-icon{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-size:16px;line-height:1;background:rgba(59,130,246,0.14);color:#3B82F6;box-shadow:0 4px 10px rgba(0,0,0,0.35)}
+.rm-toast-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.rm-toast-title{font-size:12.5px;font-weight:800;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif;letter-spacing:0.2px}
+.rm-toast-message{font-size:12px;color:#c9d6e2;line-height:1.45;word-break:break-word}
+.rm-toast-message p{margin:0 0 6px 0}
+.rm-toast-message p:last-child{margin-bottom:0}
+.rm-toast-cta{font-size:12px;font-weight:800;color:#3B82F6;text-decoration:none;border:1px solid #3B82F6;border-radius:10px;padding:4px 10px;background:transparent;cursor:pointer;white-space:nowrap}
+.rm-toast-cta:hover{background:rgba(59,130,246,0.12)}
+.rm-popup-close{background:transparent;border:none;color:#94a3b8;font-size:22px;line-height:1;padding:0 6px;border-radius:8px;cursor:pointer}
+.rm-popup-close:hover{color:#e2e8f0;background:rgba(255,255,255,0.06)}
+.rm-popup-icon{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-size:16px;line-height:1;background:rgba(59,130,246,0.14);color:#3B82F6;box-shadow:0 4px 10px rgba(0,0,0,0.35)}
+.rm-popup-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.rm-popup-title{font-size:13px;font-weight:800;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif}
+.rm-popup-message{font-size:12.5px;color:#c9d6e2;line-height:1.45;word-break:break-word}
+.rm-popup-cta{font-size:12px;font-weight:800;color:#3B82F6;text-decoration:none;border:1px solid #3B82F6;border-radius:10px;padding:4px 10px;background:transparent;cursor:pointer;white-space:nowrap}
+.rm-popup-cta:hover{background:rgba(59,130,246,0.12)}
+html[data-theme='dark'] .rm-toast{background:#0F172A;border-color:#1e293b}
+html[data-theme='dark'] .rm-popup{background:#0F172A;border-color:#1e293b}
+</style>
+
 <!-- Toasts flutuantes no canto superior direito, abaixo do header -->
 <div id="rm-toast-container"
      class="rm-toast-container"

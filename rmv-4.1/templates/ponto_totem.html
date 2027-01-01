@@ -7,24 +7,24 @@
 <title>Ponto · Totem QR</title>
 <style>
   :root{
-    --bg:#0a1624;
-    --bg-grad:#10243a;
-    --fg:#e6f1ff;
-    --muted:#7ea7d6;
-    --accent:#67b7ff;
-    --accent-2:#ff5fa2;
-    --card:#0f2237;
-    --ring:rgba(103,183,255,.35);
+    --bg:#0B1120;
+    --bg-grad:#0F172A;
+    --fg:#e2e8f0;
+    --muted:#94a3b8;
+    --accent:#3B82F6;
+    --accent-2:#FB923C;
+    --card:#0F172A;
+    --ring:rgba(59,130,246,.35);
   }
   *{box-sizing:border-box}
-  html,body{margin:0;padding:0;height:100%;background:radial-gradient(ellipse at top,var(--bg-grad),var(--bg) 70%);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+  html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--fg);font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
   .wrap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 16px;text-align:center}
   .topbar{position:fixed;top:14px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;letter-spacing:.05em;text-transform:uppercase}
   .topbar .brand{font-weight:700;color:var(--accent)}
   .data{font-size:clamp(14px,1.6vw,20px);color:var(--muted);letter-spacing:.04em;margin-bottom:-4px;text-transform:capitalize}
-  .clock{font-variant-numeric:tabular-nums;font-weight:800;font-size:clamp(46px,7vw,86px);line-height:1;letter-spacing:-.02em;background:linear-gradient(180deg,#fff 0%,var(--accent) 60%,#3a86c4 100%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 50px rgba(103,183,255,.18)}
+  .clock{font-variant-numeric:tabular-nums;font-weight:800;font-size:clamp(46px,7vw,86px);line-height:1;letter-spacing:-.02em;color:#fff}
   .seconds{font-size:.4em;color:var(--accent);margin-left:.05em;font-weight:600}
-  .qr-card{background:#fff;border-radius:20px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.4),0 0 0 5px var(--ring);position:relative}
+  .qr-card{background:#0F172A;border:1px solid #1e293b;border-radius:20px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.35),0 0 0 5px var(--ring);position:relative}
   .qr-card svg{display:block;width:clamp(200px,40vh,300px);height:clamp(200px,40vh,300px)}
   .qr-card.expiring svg{opacity:.55;transition:opacity .15s}
   .pulse{position:absolute;inset:-8px;border-radius:24px;border:2px solid var(--accent);opacity:0;animation:pulse 1s linear infinite}
@@ -33,9 +33,9 @@
   .ttl-bar > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));width:100%;transform-origin:left center;transition:transform 1s linear}
   .hint{font-size:clamp(12px,1.1vw,15px);color:var(--muted);max-width:560px;line-height:1.4;margin-top:4px}
   .hint b{color:#fff;font-weight:600}
-  .err{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#7a1a2e;color:#fff;padding:6px 14px;border-radius:99px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none}
+  .err{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#F87171;color:#0B1120;padding:6px 14px;border-radius:99px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none}
   .err.show{opacity:1}
-  .footer{position:fixed;bottom:12px;right:18px;color:#3a567a;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+  .footer{position:fixed;bottom:12px;right:18px;color:#94a3b8;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
   @media (max-width:720px){
     .clock{font-size:clamp(44px,12vw,80px)}
     .qr-card svg{width:70vw;height:70vw;max-width:280px;max-height:280px}

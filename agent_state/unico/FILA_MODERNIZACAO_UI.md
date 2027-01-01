@@ -26,8 +26,8 @@
 - [x] rmv-4.1/templates/partials/rh_ponto_auditoria_section.html
 - [x] rmv-4.1/templates/partials/rh_ponto_section.html
 - [x] rmv-4.1/templates/partials/toast_popup.html
-- [ ] rmv-4.1/templates/ponto_kiosk.html
-- [ ] rmv-4.1/templates/ponto_totem.html
-- [ ] rmv-4.1/templates/privacidade_publica.html
-- [ ] rmv-4.1/templates/supervisor.html
+- [x] rmv-4.1/templates/ponto_kiosk.html
+- [x] rmv-4.1/templates/ponto_totem.html
+- [x] rmv-4.1/templates/privacidade_publica.html
+- [x] rmv-4.1/templates/supervisor.html
 - [ ] rmv-4.1/templates/supervisor_login.html
