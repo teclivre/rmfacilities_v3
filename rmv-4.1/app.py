@@ -28802,7 +28802,7 @@ def _app_ponto_marcacoes_dia(funcionario_id, data_ref):
                         corte_min = max(corte_min, 360)
                 if (dt.hour * 60 + dt.minute) <= corte_min:
                     return data_prev
-        if (dt.hour * 60 + dt.minute) <= 6 * 60 and _app_ponto_jornada_avulsa_aberta(funcionario.id, data_prev):
+        if funcionario and (dt.hour * 60 + dt.minute) <= 6 * 60 and _app_ponto_jornada_avulsa_aberta(funcionario.id, data_prev):
             return data_prev
         return data_base
 
@@ -28847,7 +28847,7 @@ def _app_ponto_data_ref_efetiva(funcionario, data_hora):
                     corte_min = max(corte_min, 360)
             if (data_hora.hour * 60 + data_hora.minute) <= corte_min:
                 return data_prev
-    if (data_hora.hour * 60 + data_hora.minute) <= 6 * 60 and _app_ponto_jornada_avulsa_aberta(funcionario.id, data_prev):
+    if funcionario and (data_hora.hour * 60 + data_hora.minute) <= 6 * 60 and _app_ponto_jornada_avulsa_aberta(funcionario.id, data_prev):
         return data_prev
     return data_base
 
