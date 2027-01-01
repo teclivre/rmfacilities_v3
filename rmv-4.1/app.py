@@ -24320,8 +24320,14 @@ def api_lista_propostas_comerciais():
     """Lista propostas comerciais com filtros opcionais."""
     q = request.args.get("q", "").strip()
     status_f = request.args.get("status", "").strip()
-    page = int(request.args.get("page", 1))
-    per_page = min(int(request.args.get("per_page", 50)), 200)
+    try:
+        page = int(request.args.get("page", 1))
+    except (TypeError, ValueError):
+        page = 1
+    try:
+        per_page = min(int(request.args.get("per_page", 50)), 200)
+    except (TypeError, ValueError):
+        per_page = 50
 
     query = PropostaComercial.query.order_by(PropostaComercial.id.desc())
     if q:
@@ -24875,7 +24881,10 @@ def api_ps_listar_contratos():
     q = request.args.get("q", "").strip()
     tipo = request.args.get("tipo", "").strip()
     status = request.args.get("status", "").strip()
-    page = max(1, int(request.args.get("page", 1)))
+    try:
+        page = max(1, int(request.args.get("page", 1)))
+    except (TypeError, ValueError):
+        page = 1
     per = 20
     qr = ContratoServico.query
     if q:
@@ -26016,7 +26025,10 @@ def api_admin_logs_app():
             return jsonify({"erro": "Nao foi possivel limpar os logs do app."}), 500
 
     nivel = (request.args.get("nivel") or "").upper()
-    limit = min(int(request.args.get("limit") or 200), 500)
+    try:
+        limit = min(int(request.args.get("limit") or 200), 500)
+    except (TypeError, ValueError):
+        limit = 200
     q = AppLog.query
     if nivel:
         q = q.filter_by(nivel=nivel)
@@ -42917,8 +42929,14 @@ def api_dashboard_ponto_dia():
     fim_dia = datetime.combine(hoje, __import__("datetime").time.max)
 
     # Paginação: limite padrão de 200, configurável via query param ?limit= e ?offset=
-    limit = min(max(int(request.args.get("limit") or 200), 1), 1000)
-    offset = max(int(request.args.get("offset") or 0), 0)
+    try:
+        limit = min(max(int(request.args.get("limit") or 200), 1), 1000)
+    except (TypeError, ValueError):
+        limit = 200
+    try:
+        offset = max(int(request.args.get("offset") or 0), 0)
+    except (TypeError, ValueError):
+        offset = 0
 
     # Funcionários ativos — com limite para não carregar tudo na memória
     funcs_ativos = (
@@ -46963,8 +46981,14 @@ def api_cobrancas_processar():
 @app.route("/api/cobrancas/logs")
 @lr
 def api_cobrancas_logs():
-    page = max(1, int(request.args.get("page", 1)))
-    per = min(100, int(request.args.get("per_page", 50)))
+    try:
+        page = max(1, int(request.args.get("page", 1)))
+    except (TypeError, ValueError):
+        page = 1
+    try:
+        per = min(100, int(request.args.get("per_page", 50)))
+    except (TypeError, ValueError):
+        per = 50
     qr = CobrangaLog.query.order_by(CobrangaLog.enviado_em.desc())
     total = qr.count()
     items = [l.to_dict() for l in qr.offset((page - 1) * per).limit(per).all()]
@@ -47092,8 +47116,14 @@ def api_conciliacao_lotes():
 def api_conciliacao_transacoes():
     lote_id = to_num(request.args.get("lote_id"))
     status = request.args.get("status", "")  # pendente|conciliado
-    page = max(1, int(request.args.get("page", 1)))
-    per = min(200, int(request.args.get("per_page", 50)))
+    try:
+        page = max(1, int(request.args.get("page", 1)))
+    except (TypeError, ValueError):
+        page = 1
+    try:
+        per = min(200, int(request.args.get("per_page", 50)))
+    except (TypeError, ValueError):
+        per = 50
     qr = ConciliacaoTransacao.query
     if lote_id:
         qr = qr.filter_by(lote_id=lote_id)
