@@ -13,6 +13,25 @@
    - Sem backdrop pesado no modo centro (apenas superfície leve)
    ======================================================================== #}
 
+<style>
+/* Popup — tema RM (#0B1120 / #0F172A / #3B82F6 / Inter) */
+#rm-popup-root,#rm-popup-corner{position:fixed;z-index:var(--rm-popup-z,1050)}
+.rm-popup{
+  background:#0F172A;border:1px solid #1e293b;border-radius:14px;
+  box-shadow:0 20px 50px rgba(0,0,0,0.35);color:#e2e8f0;font-family:'Inter',system-ui,sans-serif
+}
+.rm-popup-title{color:#e2e8f0;font-family:'Inter',system-ui,sans-serif}
+.rm-popup-content{color:#c9d6e2}
+.rm-popup-backdrop{background:rgba(2,6,23,0.45)}
+html[data-theme='dark'] .rm-popup-backdrop{background:rgba(2,6,23,0.45)}
+.rm-popup-close{color:#94a3b8}
+.rm-popup-close:hover{color:#e2e8f0;background:rgba(255,255,255,0.06)}
+.rm-popup-cta{color:#3B82F6;border-color:#3B82F6}
+.rm-popup-cta:hover{background:rgba(59,130,246,0.12)}
+html[data-theme='dark'] .rm-popup-icon{box-shadow:0 4px 10px rgba(0,0,0,0.35)}
+html[data-theme='dark'] .rm-popup-close:hover{background:rgba(255,255,255,0.06)}
+</style>
+
 <div id="rm-popup-root" class="rm-popup-root" aria-hidden="true"></div>
 
 <div id="rm-popup-corner" class="rm-popup-corner"

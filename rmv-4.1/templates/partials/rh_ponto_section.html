@@ -1,4 +1,41 @@
 <div class="card">
+<style>
+/* Rh Ponto Section — tema RM (#0B1120 / #0F172A / #3B82F6 / Inter) */
+.rh-ponto-section{font-family:'Inter',system-ui,sans-serif;color:#e2e8f0}
+.rh-ponto-section .card{background:#0F172A;border:1px solid #1e293b;border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,0.35)}
+.rh-ponto-section .card-header{border-bottom:1px solid #1e293b}
+.rh-ponto-section .card-title{color:#3B82F6;font-family:'Inter',system-ui,sans-serif}
+.rh-ponto-section .f label{color:#94a3b8;font-family:'Inter',system-ui,sans-serif}
+.rh-ponto-section .f input,.rh-ponto-section .f select{background:#0B1120;border:1.5px solid #1e293b;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif}
+.rh-ponto-section .f input:focus,.rh-ponto-section .f select:focus{border-color:#3B82F6;box-shadow:0 0 0 3px rgba(59,130,246,0.18)}
+.rh-ponto-section .btn{font-family:'Inter',system-ui,sans-serif}
+.rh-ponto-section .btn.b-az{background:#3B82F6;color:#fff}
+.rh-ponto-section .btn.b-az:hover{background:#60a5fa}
+.rh-ponto-section .btn.b-gh{background:#1e293b;border-color:#1e293b;color:#e2e8f0}
+.rh-ponto-section .btn.b-gh:hover{background:#334155}
+.rh-ponto-section .btn.b-ghv{background:#1e293b;border-color:#1e293b;color:#94a3b8}
+.rh-ponto-section .btn.b-ghv:hover{background:#334155;color:#e2e8f0}
+.rh-ponto-section .btn.b-ci{background:#1e293b;color:#e2e8f0}
+.rh-ponto-section .btn.b-ci:hover{background:#334155}
+.rh-ponto-section .btn.b-sm{padding:5px 11px;font-size:12px}
+.rh-ponto-section .st{background:#1e293b;border:1px solid #1e293b;color:#e2e8f0}
+.rh-ponto-section .ponto-side{border:1px solid #1e293b;background:#0B1120;border-radius:12px}
+.rh-ponto-section .ponto-side-head{color:#94a3b8}
+.rh-ponto-section .ponto-main{border:1px solid #1e293b;background:#0B1120;border-radius:12px}
+.rh-ponto-section .ponto-main-sub{color:#94a3b8}
+.rh-ponto-section .ponto-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rh-ponto-section .ponto-kpi{border:1px solid #1e293b;background:#0B1120;border-radius:10px;padding:8px 10px}
+.rh-ponto-section .ponto-kpi .l{font-size:11px;color:#94a3b8}
+.rh-ponto-section .ponto-kpi .v{font-size:13px;color:#e2e8f0}
+.rh-ponto-section .ponto-acoes{display:flex;gap:8px;flex-wrap:wrap}
+.rh-ponto-section .tbl-wrap{overflow-x:auto}
+.rh-ponto-section .tbl th{background:#1e293b;color:#e2e8f0;border:1px solid #1e293b}
+.rh-ponto-section .tbl td{border:1px solid #1e293b;color:#e2e8f0;background:#0B1120}
+.rh-ponto-section .tbl tbody tr:hover td{background:#1e293b}
+.rh-ponto-section .pill{font-family:'Inter',system-ui,sans-serif}
+.rh-ponto-section .pill.p-vd{background:#34d399;color:#0B1120}
+</style>
+<div class="card rh-ponto-section">
   <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
     <span class="card-title">Gestão de Ponto por Funcionário</span>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">

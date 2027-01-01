@@ -6,18 +6,24 @@
   <title>Prévia de Relatório de Benefícios</title>
   <link rel="stylesheet" href="/static/css/main.css">
   <style>
-    body { margin: 0; background: var(--bg); color: var(--preto); }
+    body { margin: 0; background: #0B1120; color: #e2e8f0; font-family: 'Inter', system-ui, sans-serif; }
     .wrap { max-width: 1240px; margin: 0 auto; padding: 18px; }
     .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
-    .title { margin: 0; font-size: 24px; color: var(--azul); }
-    .sub { color: #4a5d72; margin-top: 6px; font-size: 14px; }
+    .title { margin: 0; font-size: 24px; color: #fff; }
+    .sub { color: #94a3b8; margin-top: 6px; font-size: 14px; }
     .btns { display: flex; gap: 8px; flex-wrap: wrap; }
-    .summary { margin-top: 12px; padding: 10px 12px; background: #fff; border: 1px solid var(--borda); border-radius: var(--r); }
+    .summary { margin-top: 12px; padding: 10px 12px; background: #0F172A; border: 1px solid #1e293b; border-radius: 8px; color: #e2e8f0; }
     .tbl-wrap { margin-top: 8px; }
-    .tbl th, .tbl td { font-size: 13px; }
+    .tbl { width: 100%; border-collapse: collapse; background: #0F172A; border: 1px solid #1e293b; border-radius: 8px; overflow: hidden; }
+    .tbl th, .tbl td { font-size: 13px; padding: 8px 10px; border-bottom: 1px solid #1e293b; color: #e2e8f0; }
+    .tbl th { background: #0B1120; color: #94a3b8; font-size: 12px; text-align: left; }
+    .tbl tr:last-child td { border-bottom: 0; }
     td.num { text-align: right; }
-    .empty { margin-top: 16px; padding: 14px; background: #fff8e8; border: 1px solid #f2dfb3; border-radius: var(--r); }
-    .foot { margin-top: 10px; font-size: 12px; color: #5c6f84; }
+    .empty { margin-top: 16px; padding: 14px; background: #0F172A; border: 1px solid #1e293b; border-radius: 8px; color: #94a3b8; }
+    .card { background: #0F172A; border: 1px solid #1e293b; border-radius: 8px; margin-top: 14px; overflow: hidden; }
+    .card-header { background: #0B1120; padding: 10px 14px; border-bottom: 1px solid #1e293b; }
+    .card-title { color: #fff; font-weight: 700; font-size: 14px; font-family: 'Inter', system-ui, sans-serif; }
+    .foot { margin-top: 10px; font-size: 12px; color: #94a3b8; }
     @media (max-width: 768px) {
       .title { font-size: 20px; }
       th, td { font-size: 12px; padding: 6px; }

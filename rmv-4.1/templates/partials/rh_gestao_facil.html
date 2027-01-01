@@ -1,5 +1,67 @@
 <!-- ══ GESTÃO FÁCIL ══ -->
-<div class="card">
+<style>
+/* Rh Gestao Facil — tema RM (#0B1120 / #0F172A / #3B82F6 / Inter) */
+.rh-gestao-facil{font-family:'Inter',system-ui,sans-serif;color:#e2e8f0}
+.rh-gestao-facil .card{background:#0F172A;border:1px solid #1e293b;border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,0.35)}
+.rh-gestao-facil .card-header{border-bottom:1px solid #1e293b}
+.rh-gestao-facil .card-title{color:#3B82F6;font-family:'Inter',system-ui,sans-serif}
+.rh-gestao-facil .f label{color:#94a3b8;font-family:'Inter',system-ui,sans-serif}
+.rh-gestao-facil .f input{background:#0B1120;border:1.5px solid #1e293b;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif}
+.rh-gestao-facil .f input:focus{border-color:#3B82F6;box-shadow:0 0 0 3px rgba(59,130,246,0.18)}
+.rh-gestao-facil .btn{font-family:'Inter',system-ui,sans-serif}
+.rh-gestao-facil .btn.b-az{background:#3B82F6;color:#fff}
+.rh-gestao-facil .btn.b-az:hover{background:#60a5fa}
+.rh-gestao-facil .btn.b-gh{background:#1e293b;border-color:#1e293b;color:#e2e8f0}
+.rh-gestao-facil .btn.b-gh:hover{background:#334155}
+.rh-gestao-facil .btn.b-ghv{background:#1e293b;border-color:#1e293b;color:#94a3b8}
+.rh-gestao-facil .btn.b-ghv:hover{background:#334155;color:#e2e8f0}
+.rh-gestao-facil .btn.b-vd{background:#34d399;color:#0B1120}
+.rh-gestao-facil .btn.b-vd:hover{background:#86efac}
+.rh-gestao-facil .btn.b-sm{padding:5px 11px;font-size:12px}
+.rh-gestao-facil .ponto-side{border:1px solid #1e293b;background:#0B1120;border-radius:12px}
+.rh-gestao-facil .ponto-side-head{color:#94a3b8}
+.rh-gestao-facil .ponto-item{border:1px solid #1e293b;background:#0B1120;color:#e2e8f0;border-radius:10px}
+.rh-gestao-facil .ponto-item:hover{border-color:#3B82F6}
+.rh-gestao-facil .ponto-item.on{border-color:#3B82F6;background:rgba(59,130,246,0.12)}
+.rh-gestao-facil .ponto-item-meta{color:#94a3b8}
+.rh-gestao-facil .ponto-main{border:1px solid #1e293b;background:#0B1120;border-radius:12px}
+.rh-gestao-facil .ponto-main-sub{color:#94a3b8}
+.rh-gestao-facil .gf-dia-header{color:#94a3b8}
+.rh-gestao-facil .gf-dia{border:1px solid #1e293b;background:#0B1120;color:#e2e8f0}
+.rh-gestao-facil .gf-dia:hover{border-color:#3B82F6;background:#1e293b}
+.rh-gestao-facil .gf-dia .gf-dn{color:#e2e8f0}
+.rh-gestao-facil .gf-dia .gf-ds{color:#94a3b8}
+.rh-gestao-facil .gf-t{color:#94a3b8}
+.rh-gestao-facil .gf-t.gf-t-e{color:#34d399}
+.rh-gestao-facil .gf-t.gf-t-si{color:#fbbf24}
+.rh-gestao-facil .gf-t.gf-t-ri{color:#60a5fa}
+.rh-gestao-facil .gf-t.gf-t-s{color:#f87171}
+.rh-gestao-facil .gf-dia.ok{background:rgba(52,211,153,0.15);border-color:#34d399}
+.rh-gestao-facil .gf-dia.ok .gf-dn{color:#34d399}
+.rh-gestao-facil .gf-dia.pendente{background:rgba(251,191,36,0.15);border-color:#fbbf24}
+.rh-gestao-facil .gf-dia.pendente .gf-dn{color:#fbbf24}
+.rh-gestao-facil .gf-dia.falta{background:rgba(248,113,113,0.15);border-color:#f87171}
+.rh-gestao-facil .gf-dia.falta .gf-dn{color:#f87171}
+.rh-gestao-facil .gf-dia.folga{background:rgba(59,130,246,0.12);border-color:#60a5fa}
+.rh-gestao-facil .gf-dia.folga .gf-dn{color:#60a5fa}
+.rh-gestao-facil .gf-dia.afastamento{background:rgba(96,165,250,0.12);border-color:#60a5fa}
+.rh-gestao-facil .gf-dia.afastamento .gf-dn{color:#60a5fa}
+.rh-gestao-facil .gf-dia.ferias{background:rgba(168,85,247,0.12);border-color:#a855f7}
+.rh-gestao-facil .gf-dia.ferias .gf-dn{color:#a855f7}
+.rh-gestao-facil .gf-dia.hoje{outline:2px solid #3B82F6}
+.rh-gestao-facil .tbl-wrap{overflow-x:auto}
+.rh-gestao-facil .tbl th{background:#1e293b;color:#e2e8f0;border:1px solid #1e293b}
+.rh-gestao-facil .tbl td{border:1px solid #1e293b;color:#e2e8f0;background:#0B1120}
+.rh-gestao-facil .tbl tbody tr:hover td{background:#1e293b}
+.rh-gestao-facil .pill{font-family:'Inter',system-ui,sans-serif}
+.rh-gestao-facil .pill.p-vd{background:#34d399;color:#0B1120}
+.rh-gestao-facil .st{background:#1e293b;border:1px solid #1e293b;color:#e2e8f0}
+.rh-gestao-facil #gf-he-aviso{background:rgba(251,191,36,0.15);border:1px solid #fbbf24;color:#fcd34d;border-radius:6px}
+.rh-gestao-facil #gf-live-badge{color:#34d399}
+.rh-gestao-facil #gf-live-badge span{background:#34d399}
+.rh-gestao-facil #gf-func-nome{color:#e2e8f0}
+</style>
+<div class="card rh-gestao-facil">
   <div class="card-header">
     <span class="card-title">⚡ Gestão Fácil</span>
     <div style="display:flex;align-items:center;gap:10px">
@@ -48,7 +110,7 @@
       </div>
 
       <div id="gf-st" class="st" style="margin:8px 0"></div>
-      <div id="gf-he-aviso" style="display:none;background:#fff3cd;border:1px solid #ffc107;border-radius:6px;padding:8px 12px;margin-bottom:8px;font-size:13px;color:#856404">
+      <div id="gf-he-aviso" style="display:none;padding:8px 12px;margin-bottom:8px;font-size:13px;border-radius:6px">
         ⚠ <strong>Hora extra não autorizada</strong> neste posto. As horas extras registradas neste mês precisam de justificativa.
       </div>
 

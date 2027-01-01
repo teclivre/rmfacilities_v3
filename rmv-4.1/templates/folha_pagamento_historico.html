@@ -6,42 +6,42 @@
   <title>Historico de Folhas de Pagamento</title>
   <style>
     :root{
-      --bg:#f4f8fc;
-      --card:#ffffff;
-      --line:#d7e3ef;
-      --ink:#1c2a36;
-      --muted:#5d6e80;
-      --brand:#205d8a;
-      --ok:#198754;
-      --warn:#cc4f1a;
+      --bg:#0B1120;
+      --card:#0F172A;
+      --line:#1e293b;
+      --ink:#e2e8f0;
+      --muted:#94a3b8;
+      --brand:#3B82F6;
+      --ok:#34d399;
+      --warn:#f87171;
     }
     *{box-sizing:border-box}
-    body{margin:0;background:linear-gradient(180deg,#eaf2f9,#f8fbff);font:14px/1.45 "Segoe UI",Tahoma,sans-serif;color:var(--ink)}
+    body{margin:0;background:#0B1120;font:14px/1.45 'Inter',system-ui,sans-serif;color:var(--ink)}
     .wrap{max-width:1240px;margin:20px auto;padding:0 14px}
-    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 8px 28px rgba(28,61,92,.08)}
-    h1{margin:0 0 8px 0;font-size:22px;color:var(--brand)}
-    .muted{color:var(--muted)}
+    .card{background:#0F172A;border:1px solid #1e293b;border-radius:14px;padding:14px;box-shadow:0 8px 28px rgba(0,0,0,0.35)}
+    h1{margin:0 0 8px 0;font-size:22px;color:#3B82F6}
+    .muted{color:#94a3b8}
     .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:10px}
     .f{display:flex;flex-direction:column;gap:4px}
-    .f label{font-size:12px;color:var(--muted)}
-    .f input,.f select{height:36px;padding:0 10px;border:1px solid #c8d8ea;border-radius:10px;min-width:170px}
-    .btn{height:36px;padding:0 14px;border:1px solid #bcd1e7;border-radius:10px;background:#eef5fd;color:#205d8a;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
-    .btn:hover{filter:brightness(.98)}
-    .btn-main{background:#205d8a;color:#fff;border-color:#205d8a}
-    .tbl-wrap{margin-top:12px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+    .f label{font-size:12px;color:#94a3b8}
+    .f input,.f select{height:36px;padding:0 10px;border:1px solid #334155;border-radius:10px;min-width:170px;background:#0B1120;color:#e2e8f0}
+    .btn{height:36px;padding:0 14px;border:1px solid #334155;border-radius:10px;background:#1e293b;color:#e2e8f0;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+    .btn:hover{filter:brightness(1.1)}
+    .btn-main{background:#3B82F6;color:#fff;border-color:#3B82F6}
+    .tbl-wrap{margin-top:12px;overflow:auto;border:1px solid #1e293b;border-radius:12px}
     table{width:100%;border-collapse:collapse;min-width:980px}
-    th,td{padding:9px 10px;border-bottom:1px solid #edf2f7;vertical-align:top}
-    th{background:#edf5ff;color:#294f6c;font-size:12px;text-transform:uppercase;letter-spacing:.02em}
-    td small{color:var(--muted)}
+    th,td{padding:9px 10px;border-bottom:1px solid #1e293b;vertical-align:top}
+    th{background:#0B1120;color:#94a3b8;font-size:12px;text-transform:uppercase;letter-spacing:.02em}
+    td small{color:#94a3b8}
     tr:last-child td{border-bottom:none}
     .chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700}
-    .chip-open{background:#e8f4ff;color:#1e5d90;border:1px solid #c8e0f8}
-    .chip-close{background:#ecfff2;color:#166b3d;border:1px solid #c9f0d8}
+    .chip-open{background:rgba(59,130,246,.1);color:#3B82F6;border:1px solid rgba(59,130,246,.3)}
+    .chip-close{background:rgba(52,211,153,.1);color:#34d399;border:1px solid rgba(52,211,153,.3)}
     .vlist{display:flex;flex-direction:column;gap:7px}
-    .vitem{padding:8px;border:1px dashed #d7e2ee;border-radius:10px;background:#fbfdff}
+    .vitem{padding:8px;border:1px dashed #334155;border-radius:10px;background:#0B1120}
     .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
     .btn-sm{height:30px;padding:0 10px;font-size:12px}
-    .empty{padding:24px;text-align:center;color:#6f8193}
+    .empty{padding:24px;text-align:center;color:#94a3b8}
     @media (max-width:760px){
       .toolbar{flex-direction:column;align-items:stretch}
       .f input,.f select,.btn{width:100%}

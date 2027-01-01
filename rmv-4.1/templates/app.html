@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RM Facilities — Sistema</title>
-<meta name="theme-color" content="#0d2e58">
+<meta name="theme-color" content="#0B1120">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="/static/manifest.webmanifest">
@@ -7486,8 +7486,18 @@ async function openModal(modo,id){
   ['mn','mc','mr','mt','me','mcep','mend','mnum-end','mcompl','mbairro','mcidade','mestado','mob'].forEach(k=>document.getElementById(k).value='');
   document.getElementById('mst').value='Ativo';
   document.getElementById('memp').value='';
+  if(!Array.isArray(todos)){
+    const r=await api('/api/clientes');
+    if(!Array.isArray(r)){ showSt('st-cli',r?.erro||'Erro ao carregar clientes.',true); return; }
+    todos=r;
+  }
   if(modo==='editar'&&id){
-    const c=todos.find(x=>x.id===id); if(!c)return;
+    let c=todos.find(x=>x.id===id);
+    if(!c){
+      const r=await api('/api/clientes/'+id);
+      if(r?.erro||!r){ showSt('st-cli','Cliente não encontrado.'); return; }
+      c=r;
+    }
     document.getElementById('mod-cli-tit').textContent='Editar cliente';
     document.getElementById('mid').value=c.id;
     document.getElementById('mn').value=c.nome||'';
@@ -7567,6 +7577,16 @@ function calcVencimentoContrato(){
 async function salvarCliente(){
   const nome=document.getElementById('mn').value.trim();
   if(!nome){alert('Informe o nome.');return;}
+  const cnpj=document.getElementById('mc').value.replace(/\D/g,'');
+  if(cnpj && cnpj.length!==14){alert('Informe um CNPJ válido (14 dígitos).');return;}
+  const email=document.getElementById('me').value.trim();
+  if(email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert('Informe um e-mail válido.');return;}
+  const cep=document.getElementById('mcep').value.replace(/\D/g,'');
+  if(cep && cep.length!==8){alert('Informe um CEP válido (8 dígitos).');return;}
+  const telefone=document.getElementById('mt').value.replace(/\D/g,'');
+  if(telefone && telefone.length!==10 && telefone.length!==11){alert('Informe um telefone válido (10 ou 11 dígitos).');return;}
+  const empresaId=parseInt(document.getElementById('memp').value||'0',10);
+  if(empresaId && empresaId<=0){alert('Informe uma empresa responsável válida.');return;}
   const id=document.getElementById('mid').value;
   const d={
     nome,
@@ -7581,7 +7601,7 @@ async function salvarCliente(){
     bairro:document.getElementById('mbairro').value,
     cidade:document.getElementById('mcidade').value,
     estado:document.getElementById('mestado').value,
-    empresa_id:parseInt(document.getElementById('memp').value)||null,
+    empresa_id:empresaId||null,
     status:document.getElementById('mst').value,
     obs:document.getElementById('mob').value
   };
@@ -7721,15 +7741,6 @@ function syncContratoServicosLegacy() {
   const legacy = { limpeza: 0, jardinagem: 0, portaria: 0, materiais_equip_locacao: 0 };
   const fiscalMap = new Map();
   
-  // Reset existing fiscal checkboxes if possible
-  if (_mcFiscalCampos) {
-    _mcFiscalCampos.forEach(inp => {
-      inp.disabled = true;
-      const check = inp.parentElement.previousElementSibling?.querySelector('input[type="checkbox"]');
-      if (check) check.checked = false;
-    });
-  }
-
   servicos.forEach(s => {
     if (legacy.hasOwnProperty(s.tipo)) {
       legacy[s.tipo] += s.valor;
@@ -7746,18 +7757,17 @@ function syncContratoServicosLegacy() {
   document.getElementById('mp').value = legacy.portaria.toFixed(2);
   document.getElementById('mmel').value = legacy.materiais_equip_locacao.toFixed(2);
   
+  // Sincroniza apenas os valores dos inputs fiscais, sem alterar o estado de selecao (checked) dos checkboxes,
+  // para que a escolha do usuario nao seja apagada se o servidor retornar erro ao salvar o contrato.
   const fiscalIds = [];
   const fiscalValores = [];
   fiscalMap.forEach((valor, id) => {
     fiscalIds.push(id);
     fiscalValores.push({ id: id, valor: valor.toFixed(2) });
-    // Sync to existing hidden inputs
     const inp = _mcFiscalCampos?.get(id);
     if (inp) {
       inp.value = valor.toFixed(2);
       inp.disabled = false;
-      const check = inp.parentElement.previousElementSibling?.querySelector('input[type="checkbox"]');
-      if (check) check.checked = true;
     }
   });
 
@@ -7802,12 +7812,14 @@ async function openModalContrato(clienteId, contratoId){
   if(clienteId) sel.value=String(clienteId);
   if(contratoId){
     // load existing contract
+    const token=++_mcFiscalToken;
     api('/api/contratos/'+contratoId).then(async ct=>{
       if(token!==_mcFiscalToken)return;
       if(!ct||ct.erro||!Array.isArray(ct.servicos_fiscais_ids)){
         const erro=ct?.erro||'Não foi possível carregar os serviços vinculados ao contrato.';
         document.getElementById('mc-servicos-fiscais-status').textContent=erro;
         rmMostrarAviso(erro);
+        document.getElementById('btn-salvar-contrato').disabled=false;
         return;
       }
       document.getElementById('mcontrato-id').value=ct.id;
@@ -7874,15 +7886,15 @@ function contratoServicosSelecionados(){
 function contratoServicosValores(){
   return contratoServicosSelecionados().map(id=>({id,valor:_mcFiscalCampos.get(id).value.trim()}));
 }
-function contratoClienteAlterado(){
+async function contratoClienteAlterado(){
   document.getElementById('mcid').value=document.getElementById('mc-cli-sel').value;
-  contratoCarregarServicos(document.getElementById('mcid').value,[],null);
+  await contratoCarregarServicos(document.getElementById('mcid').value,[],null);
 }
-function contratoRecarregarServicos(){
+async function contratoRecarregarServicos(){
   if(!_mcContratoCarregado){rmMostrarAviso('O contrato não foi carregado. Feche e abra novamente.');return;}
   const cid=document.getElementById('mc-cli-sel').value;
   const contratoId=document.getElementById('mcontrato-id').value;
-  contratoCarregarServicos(cid,_mcFiscalPronto?contratoServicosSelecionados():_mcFiscalSelecionados,contratoId,
+  await contratoCarregarServicos(cid,_mcFiscalPronto?contratoServicosSelecionados():_mcFiscalSelecionados,contratoId,
     _mcFiscalPronto?contratoServicosValores():_mcFiscalValoresPendentes);
 }
 async function contratoCarregarServicos(clienteId,selecionados,contratoId,valores=[]){
@@ -7938,17 +7950,34 @@ async function salvarContratoCliente(){
     alert('Selecione o cliente antes de salvar.');
     return;
   }
+  const numero=(document.getElementById('mcontrato').value||'').trim();
+  if(!numero){
+    showSt('st-cli','Informe o número do contrato.',true);
+    alert('Informe o número do contrato antes de salvar.');
+    return;
+  }
+  const dtIni=(document.getElementById('mdt-contrato-ini').value||'').trim();
+  const dtVen=(document.getElementById('mdt-contrato-venc').value||'').trim();
+  if(dtIni && dtVen && dtVen<dtIni){
+    showSt('st-cli','A data de vencimento não pode ser anterior à data de início.',true);
+    alert('A data de vencimento não pode ser anterior à data de início.');
+    return;
+  }
+  const reajPct=numBR(document.getElementById('mreajuste-pct').value);
+  if(reajPct<=-100){alert('O percentual de reajuste deve ser maior que -100%.');return;}
   if(!_mcFiscalPronto){rmMostrarAviso('Aguarde ou recarregue os serviços fiscais antes de salvar o contrato.');return;}
   const fiscaisIds = contratoServicosSelecionados();
   const fiscaisValores = contratoServicosValores();
   const sync = syncContratoServicosLegacy();
+  const rawEmails=(document.getElementById('mct-emails-fat').value||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
+  for(const em of rawEmails){if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){alert('E-mail inválido: '+em);return;}}
   const contratoId=parseInt(document.getElementById('mcontrato-id').value||'0',10);
   const d={
     numero:(document.getElementById('mcontrato').value||'').trim(),
     dt_inicio:(document.getElementById('mdt-contrato-ini').value||'').trim()||null,
     dt_vencimento:(document.getElementById('mdt-contrato-venc').value||'').trim()||null,
     status:document.getElementById('mct-status').value||'Ativo',
-    reajuste_percentual:numBR(document.getElementById('mreajuste-pct').value),
+    reajuste_percentual:reajPct,
     reajuste_data_base:(document.getElementById('mreajuste-base').value||'').trim()||null,
     qtd_funcionarios_posto:Math.max(0,parseInt(document.getElementById('mqtd-posto').value||'0',10)||0),
     limpeza:numBR(document.getElementById('ml').value),
@@ -7956,11 +7985,11 @@ async function salvarContratoCliente(){
     portaria:numBR(document.getElementById('mp').value),
     materiais_equip_locacao:numBR(document.getElementById('mmel').value),
     servicos_json:JSON.stringify(sync.servicos),
-    dia_faturamento:parseInt(document.getElementById('mdia-fat').value)||1,
-    dias_faturamento:parseInt(document.getElementById('mdias-fat').value)||30,
+    dia_faturamento:Math.min(31,Math.max(1,parseInt(document.getElementById('mdia-fat').value)||1)),
+    dias_faturamento:Math.max(0,parseInt(document.getElementById('mdias-fat').value)||30),
     tipo_vencimento:document.getElementById('mtipo-venc').value,
     dia_vencimento:Math.min(31,Math.max(1,parseInt(document.getElementById('mdia-venc').value)||1)),
-    emails_faturamento:(document.getElementById('mct-emails-fat').value||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).join('; '),
+    emails_faturamento:rawEmails.join('; '),
     whatsapp_faturamento:document.getElementById('mct-whatsapp-fat').checked,
     servicos_fiscais_ids: fiscaisIds,
     servicos_fiscais_valores: fiscaisValores,

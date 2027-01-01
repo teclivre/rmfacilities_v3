@@ -22,10 +22,10 @@
 - [x] rmv-4.1/templates/login.html
 - [x] rmv-4.1/templates/partials/ponto_edit_modal.html
 - [x] rmv-4.1/templates/partials/popup.html
-- [ ] rmv-4.1/templates/partials/rh_gestao_facil.html
-- [ ] rmv-4.1/templates/partials/rh_ponto_auditoria_section.html
-- [ ] rmv-4.1/templates/partials/rh_ponto_section.html
-- [ ] rmv-4.1/templates/partials/toast_popup.html
+- [x] rmv-4.1/templates/partials/rh_gestao_facil.html
+- [x] rmv-4.1/templates/partials/rh_ponto_auditoria_section.html
+- [x] rmv-4.1/templates/partials/rh_ponto_section.html
+- [x] rmv-4.1/templates/partials/toast_popup.html
 - [ ] rmv-4.1/templates/ponto_kiosk.html
 - [ ] rmv-4.1/templates/ponto_totem.html
 - [ ] rmv-4.1/templates/privacidade_publica.html

@@ -1,4 +1,44 @@
 <!-- MODAL EDICAO DE PONTO -->
+<style>
+/* Modal edicao de ponto — tema RM (#0B1120 / #0F172A / #3B82F6 / Inter) */
+#mod-ponto-edit,#mod-ponto-edit-dia{
+  position:fixed;inset:0;background:rgba(2,6,23,0.6);z-index:1000;overflow-y:auto;padding:20px 12px;align-items:flex-start;justify-content:center;display:none
+}
+#mod-ponto-edit.on,#mod-ponto-edit-dia.on{display:flex}
+#mod-ponto-edit .md,#mod-ponto-edit-dia .md{
+  background:#0F172A;border:1px solid #1e293b;border-radius:16px;padding:24px;width:100%;max-width:620px;box-shadow:0 20px 50px rgba(0,0,0,0.35);color:#e2e8f0;font-family:'Inter',system-ui,sans-serif
+}
+#mod-ponto-edit .mh,#mod-ponto-edit-dia .mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+#mod-ponto-edit .mt,#mod-ponto-edit-dia .mt{font-size:15px;font-weight:700;color:#3B82F6}
+#mod-ponto-edit .mb-body,#mod-ponto-edit-dia .mb-body{display:flex;flex-direction:column;gap:14px}
+#mod-ponto-edit .f label,#mod-ponto-edit-dia .f label{
+  font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;display:block
+}
+#mod-ponto-edit .f input,#mod-ponto-edit-dia .f input,
+#mod-ponto-edit .f select,#mod-ponto-edit-dia .f select,
+#mod-ponto-edit .f textarea,#mod-ponto-edit-dia .f textarea{
+  width:100%;padding:9px 11px;border:1.5px solid #1e293b;border-radius:10px;background:#0B1120;color:#e2e8f0;font-size:13px;font-family:'Inter',system-ui,sans-serif;transition:border-color .2s,box-shadow .2s
+}
+#mod-ponto-edit .f input:focus,#mod-ponto-edit-dia .f input:focus,
+#mod-ponto-edit .f select:focus,#mod-ponto-edit-dia .f select:focus,
+#mod-ponto-edit .f textarea:focus,#mod-ponto-edit-dia .f textarea:focus{
+  outline:none;border-color:#3B82F6;box-shadow:0 0 0 3px rgba(59,130,246,0.18)
+}
+#mod-ponto-edit .f input[readonly],#mod-ponto-edit-dia .f input[readonly]{
+  background:#0B1120;color:#94a3b8;cursor:not-allowed
+}
+#mod-ponto-edit .g2,#mod-ponto-edit-dia .g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#mod-ponto-edit .st,#mod-ponto-edit-dia .st{font-size:12px;min-height:18px;color:#94a3b8}
+#mod-ponto-edit .brow,#mod-ponto-edit-dia .brow{display:flex;gap:10px;margin-top:12px;justify-content:flex-end}
+#mod-ponto-edit .btn,#mod-ponto-edit-dia .btn{
+  border:none;border-radius:10px;padding:9px 16px;font-size:13px;font-weight:800;font-family:'Inter',system-ui,sans-serif;cursor:pointer;transition:all .2s ease;display:inline-flex;align-items:center;gap:6px;white-space:nowrap
+}
+#mod-ponto-edit .btn.b-ci,#mod-ponto-edit-dia .btn.b-ci{background:#1e293b;color:#e2e8f0}
+#mod-ponto-edit .btn.b-ci:hover,#mod-ponto-edit-dia .btn.b-ci:hover{background:#334155}
+#mod-ponto-edit .btn.b-az,#mod-ponto-edit-dia .btn.b-az{background:#3B82F6;color:#fff;box-shadow:0 6px 20px rgba(59,130,246,0.35)}
+#mod-ponto-edit .btn.b-az:hover,#mod-ponto-edit-dia .btn.b-az:hover{background:#60a5fa}
+#mod-ponto-edit .btn.b-sm,#mod-ponto-edit-dia .btn.b-sm{padding:5px 11px;font-size:12px}
+</style>
 <div id="mod-ponto-edit" class="mb" onclick="if(event.target===this)closeModal('ponto-edit')">
   <div class="md" style="max-width:620px">
     <div class="mh"><span class="mt">Editar marcação de ponto</span><button class="btn b-ci b-sm" onclick="closeModal('ponto-edit')">Fechar ×</button></div>

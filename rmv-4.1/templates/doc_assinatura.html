@@ -8,7 +8,7 @@
 <style>
   *,*::before,*::after{box-sizing:border-box}
   html,body{height:100%;margin:0;padding:0}
-  body.public-page{display:flex;flex-direction:column;min-height:100vh}
+  body.public-page{display:flex;flex-direction:column;min-height:100vh;background:#0B1120;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif}
   .public-topbar{flex-shrink:0}
   .public-main{flex:1 1 auto;padding:0;overflow:hidden;min-height:0}
   .public-container{max-width:100%;height:100%;min-height:0}
@@ -18,26 +18,26 @@
   .doc-form-col{
     width:320px;min-width:260px;max-width:360px;
     flex-shrink:0;overflow-y:auto;
-    background:#f4f7fb;border-right:1px solid #d7e1f0;
+    background:#0B1120;border-right:1px solid #1e293b;
     padding:16px 14px;display:flex;flex-direction:column;gap:10px
   }
-  .doc-form-panel{background:#fff;border:1px solid #d8e2ef;border-radius:12px;padding:14px;box-shadow:0 4px 14px rgba(35,66,120,.09)}
-  .doc-form-title{font-size:15px;font-weight:800;color:#1e365f;margin:0 0 6px}
+  .doc-form-panel{background:#0F172A;border:1px solid #1e293b;border-radius:12px;padding:14px;box-shadow:0 8px 24px rgba(0,0,0,0.35)}
+  .doc-form-title{font-size:15px;font-weight:800;color:#fff;margin:0 0 6px}
   .doc-actions-sticky{
     position:sticky;bottom:0;z-index:5;
-    background:linear-gradient(180deg,rgba(244,247,251,.2),#f4f7fb 24%);
+    background:linear-gradient(180deg,rgba(15,23,42,.6),#0B1120 24%);
     padding-top:10px;
   }
   /* direita: PDF */
-  .doc-pdf-col{flex:1 1 auto;display:flex;flex-direction:column;overflow:hidden;background:#1a2235;min-height:0}
+  .doc-pdf-col{flex:1 1 auto;display:flex;flex-direction:column;overflow:hidden;background:#0F172A;min-height:0}
   .doc-pdf-wrap{flex:1 1 auto;display:flex;flex-direction:column;padding:10px;gap:6px;min-height:0}
   .doc-pdf-toolbar{display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
   .doc-pdf-frame{flex:1 1 auto;border:none;border-radius:8px;background:#fff;min-height:0}
-  .doc-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;background:#1a2235;padding:10px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+  .doc-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;background:#0F172A;padding:10px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
   .pdf-pages{display:flex;flex-direction:column;gap:10px;align-items:center;width:100%}
-  .pdf-page{background:#fff;border:1px solid #334155;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.35);max-width:100%}
-  .viewer-loading{font-size:13px;color:#9bb;padding:24px;text-align:center}
-  .pdf-fallback-frame{width:100%;min-height:72vh;border:none;border-radius:8px;display:block;background:#fff}
+  .pdf-page{background:#0F172A;border:1px solid #1e293b;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.35);max-width:100%}
+  .viewer-loading{font-size:13px;color:#94a3b8;padding:24px;text-align:center}
+  .pdf-fallback-frame{width:100%;min-height:72vh;border:none;border-radius:8px;display:block;background:#0F172A}
   @media(max-width:800px){
     .public-main{overflow:auto}
     .public-container{height:auto}
@@ -69,50 +69,50 @@
           <div class="doc-form-panel">
             <h2 class="doc-form-title">Assinatura eletrônica</h2>
 
-            <div style="font-size:12px;color:#445;margin-bottom:10px;line-height:1.6">
+            <div style="font-size:12px;color:#94a3b8;margin-bottom:10px;line-height:1.6">
               <strong>Documento:</strong> {{ arquivo.nome_arquivo }}<br>
               {% if arquivo.categoria %}<strong>Categoria:</strong> {{ arquivo.categoria }}<br>{% endif %}
               {% if arquivo.competencia %}<strong>Competência:</strong> {{ arquivo.competencia }}<br>{% endif %}
               {% if funcionario %}<strong>Funcionário:</strong> {{ funcionario.nome }}{% endif %}
             </div>
 
-            <span class="public-tag">AGUARDANDO ASSINATURA</span>
+            <span class="public-tag" style="display:inline-block;padding:4px 10px;border:1px solid #1e293b;border-radius:999px;font-size:11px;color:#34d399;background:rgba(52,211,153,.08);margin-bottom:10px">AGUARDANDO ASSINATURA</span>
 
             {% if arquivo.ass_expira_em %}
-            <div style="margin:8px 0 4px;padding:6px 10px;font-size:12px;background:#fff8e1;border-left:3px solid #f9a825;border-radius:4px;color:#6d4c00">
+            <div style="margin:8px 0 4px;padding:6px 10px;font-size:12px;background:#1e293b;border-left:3px solid #3B82F6;border-radius:4px;color:#e2e8f0">
               &#9888; Link expira em {{ arquivo.ass_expira_em.strftime('%d/%m/%Y \u00e0s %H:%M') }} UTC
             </div>
             {% endif %}
 
             <div class="public-form" style="margin-top:10px">
               <div class="public-form-group">
-                <label>Nome completo *</label>
-                <input id="nome" type="text" placeholder="Seu nome completo" autocomplete="name">
+                <label style="color:#94a3b8;font-size:12px">Nome completo *</label>
+                <input id="nome" type="text" placeholder="Seu nome completo" autocomplete="name" style="background:#0F172A;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:8px 10px;width:100%">
               </div>
               <div class="public-form-group">
-                <label>CPF *</label>
-                <input id="cpf" type="text" placeholder="000.000.000-00" maxlength="14" oninput="fmtCPF(this)" inputmode="numeric">
+                <label style="color:#94a3b8;font-size:12px">CPF *</label>
+                <input id="cpf" type="text" placeholder="000.000.000-00" maxlength="14" oninput="fmtCPF(this)" inputmode="numeric" style="background:#0F172A;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:8px 10px;width:100%">
               </div>
               <div class="public-form-group">
-                <label>Cargo (opcional)</label>
-                <input id="cargo" type="text" placeholder="Ex: Auxiliar de limpeza">
+                <label style="color:#94a3b8;font-size:12px">Cargo (opcional)</label>
+                <input id="cargo" type="text" placeholder="Ex: Auxiliar de limpeza" style="background:#0F172A;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:8px 10px;width:100%">
               </div>
             </div>
 
             <div class="doc-actions-sticky">
               <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-                <label class="public-check">
-                  <input type="checkbox" id="aceite">
+                <label class="public-check" style="color:#e2e8f0;font-size:13px">
+                  <input type="checkbox" id="aceite" style="accent-color:#3B82F6">
                   Declaro que li e aceito as informações do documento apresentado, confirmando minha assinatura eletrônica.
                 </label>
-                <button class="public-btn public-btn-primary" id="btn-confirmar" type="button" onclick="confirmar('{{ arquivo.ass_token }}')">Assinar documento</button>
+                <button class="public-btn public-btn-primary" id="btn-confirmar" type="button" onclick="confirmar('{{ arquivo.ass_token }}')" style="background:#3B82F6;border:none;color:#fff;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;width:100%">Assinar documento</button>
               </div>
             </div>
 
             <div id="msg" class="public-msg" style="margin-top:8px"></div>
           </div>
 
-          <div style="font-size:11px;color:#999;text-align:center;margin-top:auto;padding-top:12px">
+          <div style="font-size:11px;color:#94a3b8;text-align:center;margin-top:auto;padding-top:12px">
             Assinatura Eletrônica — {{ empresa.nome if empresa else 'RM Facilities' }}<br>Validade jurídica conforme Lei nº 14.063/2020
           </div>
         </aside>
@@ -121,8 +121,8 @@
         <section class="doc-pdf-col">
           <div class="doc-pdf-wrap">
             <div class="doc-pdf-toolbar">
-              <span style="font-size:12px;color:#9ec5f7;font-weight:600">{{ arquivo.nome_arquivo }}</span>
-              <a class="public-btn public-btn-secondary" style="font-size:11px;padding:4px 10px" href="/doc/assinar/{{ arquivo.ass_token }}/arquivo?src={{ request.args.get('src','link')|urlencode }}" target="_blank" rel="noopener">Abrir em nova guia</a>
+              <span style="font-size:12px;color:#3B82F6;font-weight:600">{{ arquivo.nome_arquivo }}</span>
+              <a class="public-btn public-btn-secondary" style="font-size:11px;padding:4px 10px;background:#1e293b;border:1px solid #334155;border-radius:8px;color:#e2e8f0;text-decoration:none" href="/doc/assinar/{{ arquivo.ass_token }}/arquivo?src={{ request.args.get('src','link')|urlencode }}" target="_blank" rel="noopener">Abrir em nova guia</a>
             </div>
             <div id="doc-viewer-scroll" class="doc-scroll">
               <div id="doc-viewer-pages" class="pdf-pages"></div>
@@ -132,15 +132,15 @@
 
       </div>
       {% else %}
-      <div class="public-card" style="max-width:500px;margin:40px auto">
-        <h1>Assinatura eletrônica</h1>
-        <div class="public-alert err">
-          <strong>Link indisponível</strong>
-          <p>{{ mensagem or 'Este link não está disponível.' }}</p>
+      <div class="public-card" style="max-width:500px;margin:40px auto;background:#0F172A;border:1px solid #1e293b;border-radius:12px;padding:24px">
+        <h1 style="color:#fff">Assinatura eletrônica</h1>
+        <div class="public-alert err" style="background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px;color:#e2e8f0;margin-bottom:14px">
+          <strong style="color:#fca5a5">Link indisponível</strong>
+          <p style="color:#e2e8f0">{{ mensagem or 'Este link não está disponível.' }}</p>
         </div>
         {% if comprovante_url %}
         <div style="margin-top:16px;text-align:center">
-          <a class="public-btn public-btn-primary" href="{{ comprovante_url }}">&#128196; Ver comprovante de assinatura</a>
+          <a class="public-btn public-btn-primary" href="{{ comprovante_url }}" style="background:#3B82F6;border:none;color:#fff;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;text-decoration:none">&#128196; Ver comprovante de assinatura</a>
         </div>
         {% endif %}
       </div>
