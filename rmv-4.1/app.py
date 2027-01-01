@@ -19818,8 +19818,14 @@ def api_deletar_funcionario(id):
 def api_funcionario_historico(id):
     """Retorna o histórico de alterações de um funcionário."""
     db.get_or_404(Funcionario, id)
-    page = max(1, int(request.args.get("page", 1) or 1))
-    per_page = min(50, max(1, int(request.args.get("per_page", 20) or 20)))
+    try:
+        page = max(1, int(request.args.get("page", 1) or 1))
+    except (TypeError, ValueError):
+        page = 1
+    try:
+        per_page = min(50, max(1, int(request.args.get("per_page", 20) or 20)))
+    except (TypeError, ValueError):
+        per_page = 20
     query = FuncionarioHistorico.query.filter_by(funcionario_id=id).order_by(FuncionarioHistorico.criado_em.desc())
     total = query.count()
     items = query.offset((page - 1) * per_page).limit(per_page).all()
@@ -29775,7 +29781,10 @@ def api_app_ponto_marcar_qr_me():
     payload = ponto_qr_parse(qr_token)
     if not payload:
         return jsonify({"erro": "QR Code expirado ou inválido. Solicite o totem para gerar novo código."}), 401
-    cli_id_token = int(payload.get("cid") or 0)
+    try:
+        cli_id_token = int(payload.get("cid") or 0)
+    except (TypeError, ValueError):
+        cli_id_token = 0
     # Quando o token vincula a um cliente específico, exigimos que o funcionário pertença ao posto.
     if cli_id_token and f.posto_cliente_id and int(f.posto_cliente_id) != cli_id_token:
         return jsonify({"erro": "QR Code não pertence ao seu posto."}), 403
