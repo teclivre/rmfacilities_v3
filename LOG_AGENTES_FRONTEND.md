@@ -179,3 +179,12 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** SIM
 - **OBSERVACAO:** Commit local na branch alfa (PROIBIDO git push). CACADOR verificou bug e aplicou correcao CSS. Proximo alvo: tabela #tb-benef-pp (Premio Produtividade) — ciclo 026 ja definido em CACADOR_FILA.md. Push pendente para o inspetor da madrugada.
+
+- **DATA:** 2027-01-02 16:30
+- **AGENTE:** FRONT-END UI
+- **HASH_COMMIT:** 8c5dbb08
+- **ARQUIVOS:** rmv-4.1/static/js/rm-nav-inventory.js (novo), rmv-4.1/templates/app.html, rmv-4.1/static/js/rm-mobile.js, rmv-4.1/static/css/main.css, rmv-4.1/static/css/rm-mobile.css
+- **RESUMO_ALTERACAO:** Implementa inventario unico de navegacao (menu desktop, drawer mobile e bottom nav) a partir de rm-nav-inventory.js; padroniza nomes (Clientes, Financeiro, Pessoas e RH, Administracao); adiciona aria-expanded/aria-current/aria-label; filtra por USER_AREAS antes de renderizar; fecha submenus com Escape e clique fora; aplica tema Dark Operations Center (#0B1120, #0F172A, #3B82F6, fonte Inter) e Accessible First (alvos toque >=44px, foco visivel).
+- **RISCO:** MEDIO
+- **PENDENTE_PUSH:** NAO
+- **OBSERVACAO:** Commit ja efetuado na branch alfa. Proximo alvo: verificacao de qualidade (Agente Verificador) — checar sintaxe, conflito tela/rota e regressao visual.
