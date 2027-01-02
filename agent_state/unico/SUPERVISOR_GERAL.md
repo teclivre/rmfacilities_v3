@@ -1,12 +1,12 @@
 # SUPERVISOR_GERAL — Auditoria e Commit Local (branch alfa)
-- **CICLO_ID:** 050
-- **DATA:** 2027-01-01 23:35
+- **CICLO_ID:** 051
+- **DATA:** 2027-01-02 00:35
 - **BRANCH_ESPERADA:** alfa
 - **LOCK_OU_CONFLITO:** NAO
 - **ESCOPOS_AVALIADOS:** backend, frontend, colaborador_be, comercial_crud
-- **VEREDITO:** APROVADO
-- **MOTIVO:** backend=APROVADO (sem mudança): HANDOFF.md (ciclo 067, mobile_backend) declara STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, ARQUIVO_ALVO=ponto_module.py + ApiClient.kt + FcmService.kt + ActionRetryQueue.kt + SolicitacaoCorrecaoPontoActivity.kt + version.properties, mas nenhum arquivo modificado no git status (commitados no ciclo 038). py_compile OK. REQUER_NOVA_VERSAO_PLAY_STORE=SIM mantido. REPROVACAO_BACKEND.md STATUS=NENHUMA. frontend=APROVADO (sem mudança): HANDOFF_UI.md (ciclo 048, colaborador_ui) declara STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, ARQUIVO_ALVO=colors.xml + themes.xml + bg_header_gradient.xml, nenhum arquivo modificado no git status. REQUER_NOVA_VERSAO_PLAY_STORE=SIM mantido. REPROVACAO_FRONTEND.md STATUS=NENHUMA. colaborador_be=APROVADO: HANDOFF_COLABORADOR.md (ciclo 089) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, apenas documentacao. REPROVACAO_COLABORADOR.md STATUS=NENHUMA. comercial_crud=APROVADO (sem mudança): HANDOFF_COMERCIAL.md (ciclo 127) declara app.html, nao modificado no git status. REPROVACAO_COMERCIAL.md STATUS=NENHUMA. py_compile OK em app.py e ponto_module.py. Sem segredos, sem node_modules, sem app.html.bak, sem app_3.html.
+- **VEREDITO:** PARCIAL — backend=APROVADO, comercial=APROVADO, colaborador_be=APROVADO, frontend=REPROVADO
+- **MOTIVO:** backend=APROVADO: HANDOFF.md (ciclo 074, mobile_backend) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, ARQUIVO_ALVO=rm-mobile.js + rm-mobile.css + funcionario_app.html + ponto_module.py + Android .kt, bate com git status -s (arquivos modificados declarados). py_compile OK. REPROVACAO_BACKEND.md STATUS=NENHUMA. comercial=APROVADO: HANDOFF_COMERCIAL.md (ciclo 128) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, ARQUIVO_ALVO=app.html, modificado no git status (bate). openModal/salvarCliente/openModalContrato/salvarContratoCliente preservados. REPROVACAO_COMERCIAL.md STATUS=NENHUMA. colaborador_be=APROVADO: HANDOFF_COLABORADOR.md (ciclo 091) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, apenas documentacao. REPROVACAO_COLABORADOR.md STATUS=NENHUMA. frontend=REPROVADO: HANDOFF_UI.md (ciclo 048) STATUS_CORRECAO=REPROVADO_PARA_AJUSTE — declaracao so Android XML (nao modificados) nao bate com git status (main.css + 22 templates nao declarados). REPROVACAO_FRONTEND.md STATUS=REPROVADO. FILA_MODERNIZACAO_UI.md todos [x] revertidos para [ ]. py_compile OK em app.py e ponto_module.py. Sem segredos, sem node_modules, sem app.html.bak, sem app_3.html.
 - **PENDENTE_PUSH:** SIM
 - **ALERTA_PLAY_STORE:** SIM
 - **MOTIVO_PLAY_STORE:** Arquivos Android do colaborador ja commitados no ciclo 038 exigem nova versao na Google Play: FcmService.kt (null safety linha 122), ApiClient.kt (tratamento 401), ActionRetryQueue.kt (retry IllegalStateException), SolicitacaoCorrecaoPontoActivity.kt (validacao marcacao_faltando), version.properties (VERSION_CODE 848->849, VERSION_PATCH 47->48), colors.xml, themes.xml, bg_header_gradient.xml (tema RM escuro). ALERTA mantido ate o usuario confirmar build e subida da nova versao.
-- **HASH_COMMIT:** 9710c83e (alfa(supervisor): ciclo 049, commit mais recente de codigo)
+- **HASH_COMMIT:** 22d5c20a (alfa(supervisor): ciclo 050, commit mais recente antes deste ciclo)

@@ -1,8 +1,8 @@
 # REPROVACAO_FRONTEND — Devolucao do Supervisor Geral
-- **CICLO_SUPERVISOR:** 050
-- **DATA:** 2027-01-01 23:35
-- **STATUS:** NENHUMA
-- **ARQUIVOS_AFETADOS:** NENHUM (colors.xml + themes.xml + bg_header_gradient.xml ja commitados no ciclo 038)
-- **LINHAS_AFETADAS:** NENHUM
-- **MOTIVO_REPROVACAO:** NENHUM — escopo aprovado. HANDOFF_UI.md (ciclo 048, colaborador_ui) declara STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, ARQUIVO_ALVO=bate com git status -s (nenhum arquivo frontend modificado neste ciclo). Nenhum contrato de API alterado. Tema RM preservado.
-- **CORRECAO_EXIGIDA:** NENHUM.
+- **CICLO_SUPERVISOR:** 051
+- **DATA:** 2027-01-02 00:35
+- **STATUS:** REPROVADO
+- **ARQUIVOS_AFETADOS:** rmv-4.1/static/css/main.css, rmv-4.1/templates/assinatura.html, rmv-4.1/templates/assinatura_validacao.html, rmv-4.1/templates/auditoria_admin.html, rmv-4.1/templates/beneficios_relatorio_preview.html, rmv-4.1/templates/cadastro_candidato.html, rmv-4.1/templates/codigo_conduta.html, rmv-4.1/templates/coletivo_ponto.html, rmv-4.1/templates/doc_assinatura.html, rmv-4.1/templates/doc_validacao.html, rmv-4.1/templates/envelope_assinar.html, rmv-4.1/templates/envelope_validar.html, rmv-4.1/templates/folha_pagamento_historico.html, rmv-4.1/templates/folha_pagamento_preview.html, rmv-4.1/templates/gestor.html, rmv-4.1/templates/gestor_login.html, rmv-4.1/templates/login.html, rmv-4.1/templates/ponto_kiosk.html, rmv-4.1/templates/ponto_totem.html, rmv-4.1/templates/privacidade_publica.html, rmv-4.1/templates/supervisor.html, rmv-4.1/templates/supervisor_login.html
+- **LINHAS_AFETADAS:** via git diff -U0: main.css (2 linhas), rmv-4.1/templates/*.html (total 729 insercoes, 288 delecoes em 29 arquivos) — mudancas de botoes type="button", tema, layout, sem declaracao em HANDOFF_UI.md
+- **MOTIVO_REPROVACAO:** DIVERGENCIA DE DIFF / VAZAMENTO DE ESCOPO: HANDOFF_UI.md (ciclo 048, colaborador_ui) declara ARQUIVO_ALVO apenas colors.xml + themes.xml + bg_header_gradient.xml (Android, nao modificados), mas git status -s mostra rmv-4.1/static/css/main.css + 22 templates rmv-4.1/templates/*.html modificados (dominio frontend) nao declarados. Nenhum desses arquivos consta em ARQUIVOS_ALTERADOS/LINHAS_ALTERADAS do HANDOFF_UI.md. Nao ha segredos expostos (apenas labels de formulario HTML). check_ui_diff.sh nao existe.
+- **CORRECAO_EXIGIDA:** Atualizar HANDOFF_UI.md com ARQUIVOS_ALTERADOS e LINHAS_ALTERADAS dos arquivos frontend realmente modificados (main.css + templates) ou reverter alteracoes nao declaradas. Alinhar FILA_MODERNIZACAO_UI.md (reverter [x] para [ ] nos itens nao auditados).
