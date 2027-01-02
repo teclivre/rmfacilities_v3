@@ -146,21 +146,33 @@
   }
 
   function gerarBottomNav (itens) {
-    return itens.filter(function (i) { return i.bottomNav && itemTemAcesso(i); })
-      .map(function (i) {
-        return '<a class="rm-bn-item" href="#" ' +
-               'data-nav="' + i.id + '" ' +
-               'onclick="rmMobileBottomNavClick(this, event)" ' +
-               'aria-label="' + i.label + '">' +
-           '<svg viewBox="0 0 24 24" aria-hidden="true">' + (i.icon === '🏠' ? '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>' :
-                                                                 i.icon === '⏱️' ? '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>' :
-                                                                 i.icon === '👥' ? '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>' :
-                                                                 i.icon === '💰' ? '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>' :
-                                                                 i.icon === '✍️' ? '<path d="M1 12s4-8 11-8 11 8-11 8-11-8z"/><polyline points="12 2 12 8"/>' : '') +
-           '</svg>' +
-           '<span>' + i.label + '</span>' +
-           '</a>';
-      }).join('');
+    var bnItens = itens.filter(function (i) { return i.bottomNav && itemTemAcesso(i); });
+    var html = bnItens.map(function (i) {
+      return '<a class="rm-bn-item" href="#" ' +
+             'data-nav="' + i.id + '" ' +
+             'onclick="rmMobileBottomNavClick(this, event)" ' +
+             'aria-label="' + i.label + '">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true">' + (i.icon === '🏠' ? '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>' :
+                                                                                 i.icon === '⏱️' ? '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>' :
+                                                                                 i.icon === '👥' ? '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>' :
+                                                                                 i.icon === '💰' ? '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>' :
+                                                                                 i.icon === '✍️' ? '<path d="M1 12s4-8 11-8 11 8-11 8-11-8z"/><polyline points="12 2 12 8"/>' : '') +
+          '</svg>' +
+          '<span>' + i.label + '</span>' +
+          '</a>';
+    }).join('');
+
+    // Botao "Mais" quando existem itens fora da barra inferior (designer.md, secao 8)
+    var temItensFora = itens.some(function (i) { return itemTemAcesso(i) && !i.bottomNav; });
+    if (temItensFora) {
+      html += '<a class="rm-bn-item" href="#" onclick="toggleMobileMenu(); return false;" ' +
+              'aria-label="Mais opcoes" title="Mais opcoes">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>' +
+          '<span>Mais</span>' +
+          '</a>';
+    }
+
+    return html;
   }
 
   // ── Renderização ──────────────────────────────────────────────────────

@@ -34,7 +34,8 @@
       // O container já pode ter sido preenchido por renderMenu(); usa o que estiver lá.
       var existing = id('rm-bottom-nav');
       if (existing && existing.innerHTML.trim()) return;
-      html = NAV_INVENTORY.filter(function (i) { return i.bottomNav; }).map(function (i) {
+      var bnItens = NAV_INVENTORY.filter(function (i) { return i.bottomNav; });
+      html = bnItens.map(function (i) {
         var svg = '';
         if (i.icon === '🏠') svg = '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>';
         if (i.icon === '⏱️') svg = '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>';
@@ -44,6 +45,16 @@
         return '<a class="rm-bn-item" href="#" data-nav="' + i.id + '" onclick="rmMobileBottomNavClick(this, event)" aria-label="' + i.label + '">' +
           '<svg viewBox="0 0 24 24" aria-hidden="true">' + svg + '</svg><span>' + i.label + '</span></a>';
       }).join('');
+
+      // Botao "Mais" quando existem itens fora da barra inferior (designer.md, secao 8)
+      var temItensFora = NAV_INVENTORY.some(function (i) { return !i.bottomNav; });
+      if (temItensFora) {
+        html += '<a class="rm-bn-item" href="#" onclick="toggleMobileMenu(); return false;" ' +
+                'aria-label="Mais opcoes" title="Mais opcoes">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>' +
+          '<span>Mais</span>' +
+          '</a>';
+      }
     } else {
       html =
         '<a class="rm-bn-item on" href="#" data-nav="dashboard" onclick="rmMobileBottomNavClick(this, event)" aria-label="Dashboard, atual"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg><span>Dashboard</span></a>' +
