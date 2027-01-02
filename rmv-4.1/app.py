@@ -2862,7 +2862,9 @@ def _extrair_nf_metadata(path, nome_arquivo=""):
                 app.logger.warning("Não foi possível ler o layout da nota fiscal: %s", ex)
     except Exception as ex:
         app.logger.warning("Não foi possível ler os dados da nota fiscal: %s", ex)
-        return {}
+        nome_base = os.path.splitext(os.path.basename(nome_arquivo or path))[0]
+        candidata = re.search(r"(?<![0-9A-Z])[0-9A-Z]{44,60}(?![0-9A-Z])", nome_base, re.I)
+        return {"nf_chave": candidata.group(0).upper()} if candidata else {}
     resultado = {}
     if ext == ".xml":
         try:
@@ -2891,30 +2893,68 @@ def _extrair_nf_metadata(path, nome_arquivo=""):
             return resultado
         except Exception:
             pass
-    chave = re.search(r"\b(?:\d{50}|\d{44})\b", texto)
+    texto_linear = re.sub(r"\s+", " ", texto)
+    rotulo_nfs = r"nfs\s*[-–]?\s*e"
+    chave = None
     if not chave:
         linhas = texto.splitlines()
         for indice, linha in enumerate(linhas):
-            if re.search(r"chave\s+de\s+acesso.*nfs-?e", linha, re.I):
+            if re.search(r"chave\s+de\s+acesso.*" + rotulo_nfs, linha, re.I):
                 bloco = " ".join(linhas[indice : indice + 3])
                 candidata = re.search(r"\b[0-9A-Z]{44,60}\b", bloco, re.I)
                 if candidata:
                     chave = candidata
                     break
+    if not chave:
+        rotulo = re.search(r"chave\s+de\s+acesso.*?" + rotulo_nfs, texto_linear, re.I)
+        if rotulo:
+            trecho = texto_linear[rotulo.end() : rotulo.end() + 180]
+            candidata = re.search(r"(?<![0-9A-Z])[0-9A-Z]{44,60}(?![0-9A-Z])", trecho, re.I)
+            if candidata:
+                chave = candidata
+    if not chave:
+        chave = re.search(r"\b(?:\d{50}|\d{44})\b", texto)
+    if not chave:
+        nome_base = os.path.splitext(os.path.basename(nome_arquivo or path))[0]
+        candidata = re.search(r"(?<![0-9A-Z])[0-9A-Z]{44,60}(?![0-9A-Z])", nome_base, re.I)
+        if candidata:
+            chave = candidata
     numero = re.search(
-        r"(?:n[úu]mero\s+da\s+nfs-?e|n[úu]mero\s+da\s+nota|n[ºo]\s+da\s+nfs-?e|"
-        r"n[úu]mero|n[ºo]|NF-e)\s*[:#-]?\s*(\d{1,12})",
-        texto,
+        r"(?:n[úu]mero\s+da\s+" + rotulo_nfs + r"|n[úu]mero\s+da\s+nota|n[ºo]\s+da\s+" + rotulo_nfs + r")"
+        r"\s*[:#-]?\s*(\d{1,12})",
+        texto_linear,
         re.I,
     )
-    serie = re.search(r"s[ée]rie(?:\s+da\s+nfs-?e)?\s*[:#-]?\s*(\d{1,6})", texto, re.I)
+    serie = re.search(
+        r"s[ée]rie\s+da\s+" + rotulo_nfs + r"\s*[:#-]?\s*(\d{1,6})",
+        texto_linear,
+        re.I,
+    )
+    tem_numero_rotulado = re.search(r"n[úu]mero\s+da\s+" + rotulo_nfs, texto_linear, re.I)
+    tem_serie_rotulada = re.search(r"s[ée]rie\s+da\s+" + rotulo_nfs, texto_linear, re.I)
+    if not numero and not tem_numero_rotulado:
+        numero = re.search(r"(?:n[úu]mero|n[ºo]|NF-e)\s*[:#-]?\s*(\d{1,12})", texto_linear, re.I)
+    if not serie and not tem_serie_rotulada:
+        serie = re.search(r"s[ée]rie\s*[:#-]?\s*(\d{1,6})", texto_linear, re.I)
     if not numero or not serie:
         linhas = texto.splitlines()
+        numero_rotulo = re.compile(r"n[úu]mero\s+da\s+" + rotulo_nfs, re.I)
+        serie_rotulo = re.compile(r"s[ée]rie\s+da\s+" + rotulo_nfs, re.I)
         for indice, linha in enumerate(linhas):
-            if not numero and re.search(r"n[úu]mero\s+da\s+nfs-?e", linha, re.I):
+            numero_na_linha = numero_rotulo.search(linha)
+            serie_na_linha = serie_rotulo.search(linha)
+            if numero_na_linha and serie_na_linha:
+                seguinte = " ".join(linhas[indice + 1 : indice + 3])
+                valores = re.findall(r"\b\d{1,12}(?:/\d{1,6})?\b", seguinte)
+                if valores:
+                    numero = re.match(r"(\d{1,12})", valores[0])
+                if len(valores) > 1:
+                    serie = re.match(r"(\d{1,6})", valores[1])
+                continue
+            if not numero and numero_na_linha:
                 seguinte = " ".join(linhas[indice + 1 : indice + 3])
                 numero = re.search(r"\b(\d{1,12})\b", seguinte)
-            if not serie and re.search(r"s[ée]rie\s+da\s+nfs-?e", linha, re.I):
+            if not serie and serie_na_linha:
                 seguinte = " ".join(linhas[indice + 1 : indice + 3])
                 serie = re.search(r"\b(\d{1,6})\b", seguinte)
     data = re.search(r"(?:data\s*de\s*emiss[aã]o|emiss[aã]o)\s*[:#-]?\s*(\d{2}/\d{2}/\d{4}|\d{4}-\d{2}-\d{2})", texto, re.I)

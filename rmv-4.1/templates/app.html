@@ -2219,7 +2219,7 @@ document.addEventListener('DOMContentLoaded',()=>{
           <input id="fat-det-nf" type="file" accept=".pdf,.xml,application/pdf,text/xml" onchange="if(this.files.length)fatDetalheAnexarNF()">
           <div id="fat-det-nf-info" style="font-size:12px;color:var(--text-muted);margin-top:6px">Nenhuma NF anexada.</div>
           <div class="f" style="margin-top:8px"><label>Valor líquido da nota fiscal (R$)</label><input id="fat-det-nf-valor" type="number" min="0" step="0.01" placeholder="Confira o valor da nota"></div>
-          <div class="f" style="margin-top:8px"><label>Chave de acesso da nota fiscal</label><input id="fat-det-nf-chave" inputmode="numeric" placeholder="Confira a chave da nota"></div>
+          <div class="f" style="margin-top:8px"><label>Chave de acesso da nota fiscal</label><input id="fat-det-nf-chave" inputmode="text" autocomplete="off" placeholder="Confira a chave da nota"></div>
           <div class="hint">Confira o valor extraído; se não for identificado, informe o valor líquido da nota.</div>
           <a id="fat-det-nf-baixar" class="btn b-gh b-sm" style="display:none;margin-top:8px" target="_blank">Baixar nota fiscal</a>
         </div>
