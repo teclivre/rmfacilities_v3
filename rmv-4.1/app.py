@@ -4079,7 +4079,15 @@ def api_faturamento_nfse_homologar(id):
                 lote = db.session.get(NfseHomologacaoLote, id)
             if not lote.assinatura_contexto or contexto != lote.assinatura_contexto:
                 return jsonify({"erro": "Os dados do faturamento ou da configuração fiscal mudaram após a preparação. As DPS restantes não serão enviadas; solicite conferência."}), 409
-        _nfse_homologacao_processar(nota_id)
+        try:
+            _nfse_homologacao_processar(nota_id)
+        except Exception as ex:
+            db.session.query(NfseHomologacao).filter(
+                NfseHomologacao.id == nota_id, NfseHomologacao.estado.in_(("enviando", "indeterminada"))
+            ).update({"estado": "indeterminada", "retorno": str(ex)[:4000]}, synchronize_session=False)
+            db.session.commit()
+            db.session.expire_all()
+            break
         db.session.expire_all()
         if db.session.get(NfseHomologacao, nota_id).estado != "gerada":
             break
