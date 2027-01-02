@@ -540,6 +540,19 @@ class BillingDeliveryTests(unittest.TestCase):
         self.assertEqual(config["cert_senha"], "decrypted-encrypted-password")
         self.assertEqual(config["conta"], "123456")
 
+    def test_inter_credentials_decrypt_with_persisted_secret_after_app_secret_rotation(self):
+        old_secret = "old-secret-key-" + ("x" * 32)
+        new_secret = "new-secret-key-" + ("y" * 32)
+        encrypted = app_module._cert_fernet_for_secret(old_secret).encrypt(
+            b"client-secret"
+        ).decode()
+        with tempfile.TemporaryDirectory() as root, patch.dict(
+            os.environ, {"DATA_DIR": root}, clear=False
+        ), patch.object(app_module.app, "config", {"SECRET_KEY": new_secret}):
+            with open(os.path.join(root, ".secret_key"), "w") as file:
+                file.write(old_secret)
+            self.assertEqual(app_module._cert_decrypt_senha(encrypted), "client-secret")
+
     def test_inter_global_config_is_not_used_for_new_company_charges(self):
         empresa = app_module.Empresa(id=7, nome="Empresa")
         global_values = {
@@ -1183,6 +1196,26 @@ class BillingDeliveryTests(unittest.TestCase):
             response = app_module.api_cobranca_faturamento_detalhe.__wrapped__(1)
         self.assertIn("certificado apresentado", response.get_json()["item"]["inter_erro"])
         self.assertIn("TLSV1_ALERT_UNKNOWN_CA", item.inter_erro)
+
+    def test_opening_billing_does_not_recalculate_saved_dates(self):
+        item = app_module.FaturamentoEnvio(
+            id=1,
+            status="pendente",
+            competencia="2027-01",
+            data_prevista="2027-01-01",
+            data_vencimento="2027-01-20",
+        )
+        with (
+            app_module.app.test_request_context(),
+            patch.object(app_module.db, "get_or_404", return_value=item),
+            patch.object(app_module, "_faturamento_recuperar_valor_nf", return_value=False),
+            patch.object(app_module.db.session, "commit") as commit,
+        ):
+            response = app_module.api_cobranca_faturamento_detalhe.__wrapped__(1)
+        payload = response.get_json()["item"]
+        self.assertEqual(payload["data_prevista"], "2027-01-01")
+        self.assertEqual(payload["data_vencimento"], "2027-01-20")
+        commit.assert_not_called()
 
     def test_company_inter_rejects_mismatched_key_without_changing_configuration(self):
         cert, _ = self.inter_pem_pair()

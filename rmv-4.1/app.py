@@ -162,6 +162,22 @@ def _load_app_secret_key():
     return secrets.token_urlsafe(48)
 
 
+def _app_secret_key_file():
+    data_dir = (os.environ.get("DATA_DIR") or "").strip()
+    if data_dir:
+        return os.path.join(data_dir, ".secret_key")
+    return os.path.join(BASE_DIR, "instance", ".secret_key")
+
+
+def _read_persisted_app_secret_key():
+    try:
+        with open(_app_secret_key_file(), "r") as file:
+            key = file.read().strip()
+        return key if len(key) >= 32 else ""
+    except OSError:
+        return ""
+
+
 # ── Observabilidade: Sentry + structlog ──────────────────────────────────────
 # Inicializados ANTES do Flask para capturar erros de bootstrap.
 try:
@@ -3634,16 +3650,8 @@ def api_cobranca_faturamento_enviar(id):
 @lr
 def api_cobranca_faturamento_detalhe(id):
     item = db.get_or_404(FaturamentoEnvio, id)
-    if not item.vencimento_manual and item.status == "pendente":
-        contrato = db.session.get(Contrato, item.contrato_id) if item.contrato_id else None
-        cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
-        if contrato or cliente:
-            nova_prevista = _faturamento_previsao(cliente, contrato, item.competencia)
-            novo_vencimento = _faturamento_vencimento(nova_prevista, contrato)
-            if nova_prevista != item.data_prevista or novo_vencimento != item.data_vencimento:
-                item.data_prevista = nova_prevista
-                item.data_vencimento = novo_vencimento
-                db.session.commit()
+    # Abrir o faturamento é uma operação de leitura. Datas já salvas nunca
+    # devem ser recalculadas com base nas regras atuais do contrato.
     if _faturamento_recuperar_valor_nf(item):
         db.session.commit()
     payload = item.to_dict()
@@ -6976,11 +6984,15 @@ def _cert_rel_to_abs(rel_path):
     return ""
 
 
-def _cert_fernet():
-    """Deriva uma chave Fernet a partir da SECRET_KEY da aplicação."""
-    raw = (app.config.get("SECRET_KEY") or "").encode()
+def _cert_fernet_for_secret(secret):
+    raw = (secret or "").encode()
     key = base64.urlsafe_b64encode(hashlib.sha256(raw).digest())
     return Fernet(key)
+
+
+def _cert_fernet():
+    """Deriva uma chave Fernet a partir da SECRET_KEY da aplicação."""
+    return _cert_fernet_for_secret(app.config.get("SECRET_KEY"))
 
 
 def _cert_encrypt_senha(senha: str) -> str:
@@ -6994,11 +7006,23 @@ def _cert_decrypt_senha(stored: str) -> str:
     """Decifra a senha do certificado lida do banco."""
     if not stored:
         return stored
-    try:
-        return _cert_fernet().decrypt(stored.encode()).decode()
-    except Exception:
-        # Fallback para senhas em texto puro gravadas antes da migração
-        return stored
+    secrets_to_try = [app.config.get("SECRET_KEY")]
+    persisted = _read_persisted_app_secret_key()
+    if persisted and persisted not in secrets_to_try:
+        secrets_to_try.append(persisted)
+    for secret in secrets_to_try:
+        try:
+            value = _cert_fernet_for_secret(secret).decrypt(stored.encode()).decode()
+            if secret != app.config.get("SECRET_KEY"):
+                app.logger.warning(
+                    "Credencial cifrada recuperada com a SECRET_KEY persistida; "
+                    "configure a SECRET_KEY original para evitar nova interrupção."
+                )
+            return value
+        except Exception:
+            continue
+    # Fallback para senhas em texto puro gravadas antes da migração.
+    return stored
 
 
 def _cert_store_file(fs, scope, obj_id):
