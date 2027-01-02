@@ -27,12 +27,32 @@
     nav.id = 'rm-bottom-nav';
     nav.className = 'rm-bottom-nav';
     nav.setAttribute('aria-label', 'Navegação rápida');
-    nav.innerHTML =
-      '<a class="rm-bn-item on" href="#" data-nav="dashboard" onclick="rmMobileBottomNavClick(this, event)" aria-label="Dashboard, atual"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg><span>Dashboard</span></a>' +
-      '<a class="rm-bn-item" href="#" data-nav="rh" onclick="rmMobileBottomNavClick(this, event)" aria-label="RH"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg><span>RH</span></a>' +
-      '<a class="rm-bn-item" href="#" data-nav="controle-ponto" onclick="rmMobileBottomNavClick(this, event)" aria-label="Controle de Ponto"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg><span>Ponto</span></a>' +
-      '<a class="rm-bn-item" href="#" data-nav="financeiro" onclick="rmMobileBottomNavClick(this, event)" aria-label="Faturamento"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Financeiro</span></a>' +
-      '<a class="rm-bn-item" href="#" data-nav="assinaturas" onclick="rmMobileBottomNavClick(this, event)" aria-label="Assinaturas"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8-11 8-11-8z"/><polyline points="12 2 12 8"/></svg><span>Assinaturas</span></a>';
+
+    // Gera a partir do inventário único, se disponível; senão usa itens fixos.
+    var html = '';
+    if (typeof window.NAV_INVENTORY !== 'undefined' && typeof window.renderMenu === 'function') {
+      // O container já pode ter sido preenchido por renderMenu(); usa o que estiver lá.
+      var existing = id('rm-bottom-nav');
+      if (existing && existing.innerHTML.trim()) return;
+      html = NAV_INVENTORY.filter(function (i) { return i.bottomNav; }).map(function (i) {
+        var svg = '';
+        if (i.icon === '🏠') svg = '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>';
+        if (i.icon === '⏱️') svg = '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>';
+        if (i.icon === '👥') svg = '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>';
+        if (i.icon === '💰') svg = '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>';
+        if (i.icon === '✍️') svg = '<path d="M1 12s4-8 11-8 11 8-11 8-11-8z"/><polyline points="12 2 12 8"/>';
+        return '<a class="rm-bn-item" href="#" data-nav="' + i.id + '" onclick="rmMobileBottomNavClick(this, event)" aria-label="' + i.label + '">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true">' + svg + '</svg><span>' + i.label + '</span></a>';
+      }).join('');
+    } else {
+      html =
+        '<a class="rm-bn-item on" href="#" data-nav="dashboard" onclick="rmMobileBottomNavClick(this, event)" aria-label="Dashboard, atual"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg><span>Dashboard</span></a>' +
+        '<a class="rm-bn-item" href="#" data-nav="rh" onclick="rmMobileBottomNavClick(this, event)" aria-label="RH"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg><span>RH</span></a>' +
+        '<a class="rm-bn-item" href="#" data-nav="controle-ponto" onclick="rmMobileBottomNavClick(this, event)" aria-label="Controle de Ponto"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg><span>Ponto</span></a>' +
+        '<a class="rm-bn-item" href="#" data-nav="financeiro" onclick="rmMobileBottomNavClick(this, event)" aria-label="Faturamento"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Financeiro</span></a>' +
+        '<a class="rm-bn-item" href="#" data-nav="assinaturas" onclick="rmMobileBottomNavClick(this, event)" aria-label="Assinaturas"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8-11 8-11-8z"/><polyline points="12 2 12 8"/></svg><span>Assinaturas</span></a>';
+    }
+    nav.innerHTML = html;
     document.body.appendChild(nav);
   }
 

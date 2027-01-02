@@ -18,6 +18,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.2/dist/htmx.min.js"></script>
+<script src="/static/js/rm-nav-inventory.js?v=nav-1"></script>
 </head>
 <body>
 {% include 'partials/popup.html' %}
@@ -36,21 +37,7 @@
       </button>
     </div>
     <div class="mobile-nav-scroller" id="mobile-nav-scroller">
-      <button type="button" class="mobile-nav-btn on" data-nav="dashboard" onclick="navFromMobile('dashboard')">Dashboard</button>
-      <button type="button" class="mobile-nav-btn" data-nav="clientes" onclick="navFromMobile('clientes')">Clientes</button>
-      <button type="button" class="mobile-nav-btn" data-nav="rh" onclick="navFromMobile('rh')">RH</button>
-      <button type="button" class="mobile-nav-btn" data-nav="controle-ponto" onclick="navFromMobile('controle-ponto')">Controle de Ponto</button>
-      <button type="button" class="mobile-nav-btn" data-nav="rh-digital" onclick="navFromMobile('rh-digital')">Comunicação</button>
-      <button type="button" class="mobile-nav-btn" data-nav="assinaturas" onclick="navFromMobile('assinaturas')">Assinaturas</button>
-      <button type="button" class="mobile-nav-btn" data-nav="documentos" onclick="navFromMobile('documentos')">Documentos</button>
-      <button type="button" class="mobile-nav-btn" data-nav="operacional" onclick="navFromMobile('operacional')">Operacional</button>
-      <button type="button" class="mobile-nav-btn" data-nav="compras" onclick="navFromMobile('compras')">Compras</button>
-      <button type="button" class="mobile-nav-btn" data-nav="beneficios" onclick="navFromMobile('beneficios')">Benefícios</button>
-      <button type="button" class="mobile-nav-btn" data-nav="pagamento-salario" onclick="navFromMobile('pagamento-salario')">Salarios</button>
-      <button type="button" class="mobile-nav-btn" data-nav="sst" onclick="navFromMobile('sst')">SST</button>
-      <button type="button" class="mobile-nav-btn" data-nav="empresas" onclick="navFromMobile('empresas')">Empresas</button>
-      <button type="button" class="mobile-nav-btn" data-nav="usuarios" onclick="navFromMobile('usuarios')">Usuários</button>
-      <button type="button" class="mobile-nav-btn" data-nav="config" onclick="navFromMobile('config')">Configurações</button>
+      <!-- Itens gerados por rm-nav-inventory.js a partir do inventário único -->
     </div>
   </div>
 </div>
@@ -94,48 +81,7 @@
 
     <!-- LINHA 2 — Barra de navegação horizontal (módulos), nowrap + scroll suave -->
     <div class="header-nav">
-      <div class="nav-module">
-        <button class="nav-item module-toggle" type="button" onclick="nav('dashboard',this)" title="Dashboard">🏠 DASHBOARD</button>
-      </div>
-      <div class="nav-module">
-        <button class="nav-item module-toggle" type="button" onclick="nav('clientes',this)" title="Comercial">🧾 COMERCIAL</button>
-      </div>
-      <div class="nav-module" onclick="toggleSidebarModule('mod-rh', event)">
-        <button class="nav-item module-toggle nav-expand" type="button" title="RH">👥 RH <span style="font-size:8px">▾</span></button>
-        <div class="module-panel" id="mod-rh">
-          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('rh',this)">Cadastros</a>
-          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('rh',this)">Benefícios</a>
-          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('rh',this)">Folha / Salários</a>
-          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('rh',this)">Férias</a>
-          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('rh',this)">ASO</a>
-        </div>
-      </div>
-      <div class="nav-module" onclick="toggleSidebarModule('mod-financeiro', event)">
-        <button class="nav-item module-toggle nav-expand" type="button" title="Financeiro">💰 FINANCEIRO <span style="font-size:8px">▾</span></button>
-        <div class="module-panel" id="mod-financeiro">
-          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('financeiro',this)">Faturas</a>
-          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('financeiro',this)">Inadimplência</a>
-          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('financeiro',this)">Repasses</a>
-        </div>
-      </div>
-      <div class="nav-module">
-        <button class="nav-item module-toggle" type="button" onclick="nav('controle-ponto',this)" title="Controle de Ponto">⏱️ CONTROLE DE PONTO</button>
-      </div>
-      <div class="nav-module">
-        <button class="nav-item module-toggle" type="button" onclick="nav('documentos',this)" title="Documentos">📄 DOCUMENTOS</button>
-      </div>
-      <div class="nav-module">
-        <button class="nav-item module-toggle" type="button" onclick="nav('rh-digital',this)" title="Comunicação">💬 COMUNICAÇÃO</button>
-      </div>
-      <div class="nav-module">
-        <button class="nav-item module-toggle" type="button" onclick="nav('assinaturas',this)" title="Assinaturas">✍️ ASSINATURAS</button>
-      </div>
-      <div class="nav-module">
-        <button class="nav-item module-toggle" type="button" onclick="nav('operacional',this)" title="Operacional">🏭 OPERACIONAL</button>
-      </div>
-      <div class="nav-module">
-        <button class="nav-item module-toggle" type="button" onclick="nav('empresas',this)" title="Administração">⚙️ ADMINISTRAÇÃO</button>
-      </div>
+      <!-- Itens gerados por rm-nav-inventory.js a partir do inventário único -->
     </div>
   </nav>
 
