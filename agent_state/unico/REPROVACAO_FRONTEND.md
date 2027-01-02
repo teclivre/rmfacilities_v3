@@ -1,8 +1,8 @@
 # REPROVACAO_FRONTEND — Devolucao do Supervisor Geral
-- **CICLO_SUPERVISOR:** 058
-- **DATA:** 2027-01-02 08:30
+- **CICLO_SUPERVISOR:** 059
+- **DATA:** 2027-01-02 09:30
 - **STATUS:** NENHUMA
-- **ARQUIVOS_AFETADOS:** rmv-4.1/templates/app.html (funcoes api() linha 5162 e apiForm() linha 5178)
-- **LINHAS_AFETADAS:** 2 linhas alteradas (4 insercoes, 2 remocoes), mesma contagem de linhas
-- **MOTIVO_REPROVACAO:** NENHUM — escopo aprovado. HANDOFF_UI.md (ciclo 056, colaborador_ui / escopo fiscal_nfse) declara STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, ARQUIVO_ALVO=rmv-4.1/templates/app.html, ARQUIVOS_ALTERADOS=rmv-4.1/templates/app.html. O git diff confere com o handoff: api() e apiForm() agora sempre incluem o codigo de status HTTP no erro quando a resposta nao e OK (se d.erro existir vira 'HTTP <status>: <mensagem>'; senao {erro:'Erro HTTP <status>'}). Nenhum contrato de API alterado (mesmo tipo de retorno). Padrao visual RM preservado. Modernizacao gradual do app.html sem quebrar contratos de API. Botoes/CTAs mantidos (type="button", sem onclick morto).
+- **ARQUIVOS_AFETADOS:** NENHUM (todos os arquivos frontend ja commitados no ciclo 052 e 058: main.css, app-ponto.js, 13 templates, app.html api()/apiForm())
+- **LINHAS_AFETADAS:** NENHUM
+- **MOTIVO_REPROVACAO:** NENHUM — escopo aprovado. HANDOFF_UI.md (ciclo 056, colaborador_ui/fiscal_nfse) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, nenhum arquivo frontend modificado neste ciclo (HANDOFF_UI.md nao esta no git status). Nenhum contrato de API alterado. Padrao visual RM preservado (#0B1120, #0F172A, #3B82F6, Inter).
 - **CORRECAO_EXIGIDA:** NENHUM.
