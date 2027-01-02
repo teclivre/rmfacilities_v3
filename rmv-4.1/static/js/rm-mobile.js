@@ -15,7 +15,7 @@
   'use strict';
 
   var MQ = window.matchMedia('(max-width: 768px)');
-  if (!MQ.matches) return; // desktop: não faz nada
+  var initialized = false;
 
   /* ---------- utilitários ---------- */
   function id(v) { return document.getElementById(v); }
@@ -111,7 +111,7 @@
         }
         if (opts && opts.mode === 'anchor') {
           // nunca excede o espaço entre header e bottom nav
-          el.style.maxHeight = 'calc(100dvh - 56px - 56px - 16px)';
+          el.style.maxHeight = 'calc(100dvh - 92px - 56px - 16px)';
           el.style.overflowY = 'auto';
         }
         return key;
@@ -135,11 +135,28 @@
 
   /* ---------- init ───────────────────────────────────────────────────── */
   function init() {
+    if (initialized) return;
+    initialized = true;
     ensureBottomNav();
     syncBottomNavActive();
     initDrawerA11y();
     initMobilePopups();
     initKeyboard();
+  }
+
+  function onViewportChange(e) {
+    if (e.matches) {
+      init();
+    } else if (typeof window.toggleMobileMenu === 'function') {
+      // Ao sair do mobile, garante que o drawer não fique aberto no desktop
+      window.toggleMobileMenu(false);
+    }
+  }
+
+  if (typeof MQ.addEventListener === 'function') {
+    MQ.addEventListener('change', onViewportChange);
+  } else if (typeof MQ.addListener === 'function') {
+    MQ.addListener(onViewportChange);
   }
 
   // Sincroniza o bottom nav sempre que a página muda (nav do shell altera .pg.on)
@@ -154,8 +171,10 @@
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
+    document.addEventListener('DOMContentLoaded', function () {
+      if (MQ.matches) init();
+    });
+  } else if (MQ.matches) {
     init();
   }
 })();

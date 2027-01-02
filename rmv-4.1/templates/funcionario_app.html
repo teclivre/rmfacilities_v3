@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="RM Facilities">
@@ -29,14 +29,14 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
 .screen.on{display:flex}
 
 /* LOGIN */
-#scr-login{background:#0B1120;align-items:center;justify-content:center;padding:20px}
-.login-box{width:100%;max-width:360px}
+#scr-login{background:#0B1120;align-items:center;justify-content:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--safe-top) + 20px) 20px calc(var(--safe-bot) + 20px)}
+.login-box{width:100%;max-width:360px;margin:auto 0}
 .login-logo{text-align:center;margin-bottom:28px}
 .login-logo .logo-img{height:60px;max-width:220px;object-fit:contain;margin:0 auto 12px;display:block}
 .login-logo .sub{font-size:13px;color:var(--text2)}
 .lf{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
 .lf label{font-size:13px;color:var(--text2);font-weight:500}
-.lf input,.lf select,.lf textarea{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.15);border-radius:10px;color:var(--text);font-size:15px;padding:12px 14px;outline:none;width:100%;-webkit-appearance:none}
+.lf input,.lf select,.lf textarea{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.15);border-radius:10px;color:var(--text);font-size:16px;padding:12px 14px;outline:none;width:100%;-webkit-appearance:none}
 .lf input:focus,.lf select:focus,.lf textarea:focus{border-color:var(--blue)}
 .lf select option{background:#1a2540}
 .lf textarea{resize:vertical;min-height:80px}
@@ -45,7 +45,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
 .login-err{color:#f97316;font-size:13px;text-align:center;min-height:18px;margin-top:8px}
 .otp-hint{font-size:12px;color:var(--text2);text-align:center;margin-top:10px;line-height:1.5}
 .otp-hint strong{color:var(--text)}
-.btn-back{background:transparent;border:none;color:var(--text2);font-size:13px;cursor:pointer;display:block;margin:10px auto 0;text-decoration:underline}
+.btn-back{background:transparent;border:none;color:var(--text2);font-size:13px;cursor:pointer;display:block;min-height:44px;padding:10px 14px;margin:8px auto 0;text-decoration:underline}
 
 /* APP SHELL */
 #scr-app{background:var(--bg)}
@@ -64,7 +64,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
 /* Pages */
 .page{display:none}.page.on{display:block}
 .subtabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
-.stab{font-size:12px;font-weight:600;padding:6px 12px;border-radius:20px;border:none;cursor:pointer;background:var(--bg3);color:var(--text2)}
+.stab{font-size:12px;font-weight:600;min-height:44px;padding:10px 14px;border-radius:20px;border:none;cursor:pointer;background:var(--bg3);color:var(--text2)}
 .stab.on{background:var(--blue);color:#fff}
 
 /* Cards */
@@ -139,7 +139,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
 .doc-name{font-size:13px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .doc-meta{font-size:11px;color:var(--text2);margin-top:2px}
 .doc-actions{display:flex;gap:6px;flex-shrink:0}
-.btn-sm{font-size:12px;font-weight:600;padding:6px 10px;border-radius:8px;border:none;cursor:pointer;text-decoration:none;display:inline-block}
+.btn-sm{font-size:12px;font-weight:600;min-height:44px;padding:8px 12px;border-radius:8px;border:none;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .btn-sm:active{opacity:.8}
 .btn-dl{background:var(--blue-cl);color:var(--blue)}
 .btn-sign{background:var(--green-cl);color:var(--green)}
@@ -183,11 +183,11 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
 .msg-time{font-size:10px;margin-top:3px;opacity:.6}
 .rh-label{font-size:10px;color:var(--text2);margin-bottom:2px;padding-left:2px}
 .chat-bar{display:flex;gap:8px;padding:8px 0 0;border-top:1px solid var(--border);margin-top:6px}
-.chat-bar input{flex:1;background:var(--bg3);border:1.5px solid var(--border);border-radius:22px;color:var(--text);font-size:15px;padding:10px 14px;outline:none;-webkit-appearance:none}
+.chat-bar input{flex:1;background:var(--bg3);border:1.5px solid var(--border);border-radius:22px;color:var(--text);font-size:16px;padding:10px 14px;outline:none;-webkit-appearance:none}
 .chat-bar input:focus{border-color:var(--blue)}
-.chat-attach{background:var(--blue-cl);border:1px solid rgba(59,130,246,.28);border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;color:var(--blue)}
+.chat-attach{background:var(--blue-cl);border:1px solid rgba(59,130,246,.28);border-radius:50%;width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;color:var(--blue)}
 .chat-attach svg{width:18px;height:18px;fill:currentColor}
-.chat-send{background:var(--blue);border:none;border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+.chat-send{background:var(--blue);border:none;border-radius:50%;width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
 .chat-send svg{width:18px;height:18px;fill:#fff}
 .chat-send:active{opacity:.8}
 .attach-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
@@ -227,12 +227,12 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
 .corr-status.rejeitada{color:var(--red)}
 
 /* Modal */
-.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:500;align-items:flex-end;justify-content:center}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:2000;align-items:flex-end;justify-content:center}
 .modal-overlay.on{display:flex}
-.modal-sheet{background:var(--bg2);border-radius:24px 24px 0 0;padding:20px 20px calc(var(--safe-bot)+20px);width:100%;max-height:92dvh;overflow-y:auto}
+.modal-sheet{background:var(--bg2);border-radius:24px 24px 0 0;padding:20px 20px calc(var(--safe-bot)+20px);width:100%;max-height:92vh;max-height:92dvh;overflow-y:auto}
 .modal-handle{width:40px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 16px}
 .modal-title{font-size:17px;font-weight:700;margin-bottom:16px}
-.btn-full{display:block;width:100%;background:var(--blue);color:#fff;font-size:15px;font-weight:600;border:none;border-radius:12px;padding:14px;cursor:pointer;text-align:center;margin-top:8px}
+.btn-full{display:block;width:100%;min-height:48px;background:var(--blue);color:#fff;font-size:15px;font-weight:600;border:none;border-radius:12px;padding:14px;cursor:pointer;text-align:center;margin-top:8px}
 .btn-full:active{opacity:.85}
 .btn-full.green{background:var(--green)}
 .btn-full.gray{background:var(--bg3);color:var(--text2)}
@@ -251,7 +251,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
       <div class="lf"><label>CPF</label>
         <input id="l-cpf" type="tel" inputmode="numeric" placeholder="000.000.000-00" autocomplete="username" maxlength="14">
       </div>
-      <button class="btn-login" id="btn-enviar-otp" onclick="enviarOtp()">Enviar código via WhatsApp</button>
+      <button type="button" class="btn-login" id="btn-enviar-otp" onclick="enviarOtp()">Enviar código via WhatsApp</button>
       <div class="login-err" id="l-err"></div>
     </div>
     <div id="step-otp" style="display:none">
@@ -259,9 +259,9 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
       <div class="lf" style="margin-top:14px"><label style="text-align:center">Código de 6 dígitos</label>
         <input id="l-otp" type="tel" inputmode="numeric" placeholder="000000" maxlength="6" style="text-align:center;font-size:24px;font-weight:700;letter-spacing:6px">
       </div>
-      <button class="btn-login" id="btn-confirmar-otp" onclick="confirmarOtp()">Confirmar</button>
+      <button type="button" class="btn-login" id="btn-confirmar-otp" onclick="confirmarOtp()">Confirmar</button>
       <div class="login-err" id="l-err2"></div>
-      <button class="btn-back" onclick="voltarCpf()">← Voltar</button>
+      <button type="button" class="btn-back" onclick="voltarCpf()">← Voltar</button>
     </div>
   </div>
 </div>
@@ -280,15 +280,15 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
     <!-- PONTO -->
     <div id="pg-ponto" class="page on">
       <div class="subtabs">
-        <button class="stab on" onclick="pontoSub('hoje',this)">Hoje</button>
-        <button class="stab" onclick="pontoSub('hist',this)">Histórico</button>
-        <button class="stab" onclick="pontoSub('corr',this)">Correções</button>
+        <button type="button" class="stab on" onclick="pontoSub('hoje',this)">Hoje</button>
+        <button type="button" class="stab" onclick="pontoSub('hist',this)">Histórico</button>
+        <button type="button" class="stab" onclick="pontoSub('corr',this)">Correções</button>
       </div>
       <div id="ps-hoje">
         <div class="card">
           <div id="clock-big" class="clock-big">--:--</div>
           <div id="date-sub" class="date-sub">—</div>
-          <button class="btn-ponto entrada" id="btn-ponto" onclick="marcarPonto()">Carregando…</button>
+          <button type="button" class="btn-ponto entrada" id="btn-ponto" onclick="marcarPonto()">Carregando…</button>
           <div class="ponto-sub" id="ponto-sub"></div>
         </div>
         <div class="card">
@@ -303,7 +303,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
       </div>
       <div id="ps-hist" style="display:none"><div id="hist-list"><div class="spin-center"><span class="spinner"></span></div></div></div>
       <div id="ps-corr" style="display:none">
-        <button class="btn-full" style="margin-bottom:12px" onclick="abrirModalCorrecao()">+ Solicitar Correção de Ponto</button>
+        <button type="button" class="btn-full" style="margin-bottom:12px" onclick="abrirModalCorrecao()">+ Solicitar Correção de Ponto</button>
         <div id="corr-list"><div class="spin-center"><span class="spinner"></span></div></div>
       </div>
     </div>
@@ -311,10 +311,10 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
     <!-- DOCUMENTOS -->
     <div id="pg-docs" class="page">
       <div class="subtabs">
-        <button class="stab on" onclick="docsSub('pend',this)">Pendentes<span id="badge-pend-inline" style="display:none;background:var(--red);color:#fff;border-radius:8px;padding:1px 5px;font-size:9px;margin-left:4px">0</span></button>
-        <button class="stab" onclick="docsSub('todos',this)">Todos</button>
-        <button class="stab" onclick="docsSub('assin',this)">Assinados</button>
-        <button class="stab" onclick="docsSub('espelho',this)">Espelho</button>
+        <button type="button" class="stab on" onclick="docsSub('pend',this)">Pendentes<span id="badge-pend-inline" style="display:none;background:var(--red);color:#fff;border-radius:8px;padding:1px 5px;font-size:9px;margin-left:4px">0</span></button>
+        <button type="button" class="stab" onclick="docsSub('todos',this)">Todos</button>
+        <button type="button" class="stab" onclick="docsSub('assin',this)">Assinados</button>
+        <button type="button" class="stab" onclick="docsSub('espelho',this)">Espelho</button>
       </div>
       <div id="ds-pend"><div class="spin-center"><span class="spinner"></span></div></div>
       <div id="ds-todos" style="display:none"><div class="spin-center"><span class="spinner"></span></div></div>
@@ -325,9 +325,9 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
     <!-- FINANCEIRO -->
     <div id="pg-fin" class="page">
       <div class="subtabs">
-        <button class="stab on" onclick="finSub('pagto',this)">Salário</button>
-        <button class="stab" onclick="finSub('benef',this)">Benefícios</button>
-        <button class="stab" onclick="finSub('ferias',this)">Férias</button>
+        <button type="button" class="stab on" onclick="finSub('pagto',this)">Salário</button>
+        <button type="button" class="stab" onclick="finSub('benef',this)">Benefícios</button>
+        <button type="button" class="stab" onclick="finSub('ferias',this)">Férias</button>
       </div>
       <div id="fs-pagto"><div class="spin-center"><span class="spinner"></span></div></div>
       <div id="fs-benef" style="display:none"><div class="spin-center"><span class="spinner"></span></div></div>
@@ -337,8 +337,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
     <!-- MENSAGENS -->
     <div id="pg-msgs" class="page">
       <div class="subtabs">
-        <button class="stab on" onclick="msgsSub('chat',this)">Chat RH</button>
-        <button class="stab" onclick="msgsSub('comun',this)">Comunicados<span id="badge-comun-inline" style="display:none;background:var(--red);color:#fff;border-radius:8px;padding:1px 5px;font-size:9px;margin-left:4px">0</span></button>
+        <button type="button" class="stab on" onclick="msgsSub('chat',this)">Chat RH</button>
+        <button type="button" class="stab" onclick="msgsSub('comun',this)">Comunicados<span id="badge-comun-inline" style="display:none;background:var(--red);color:#fff;border-radius:8px;padding:1px 5px;font-size:9px;margin-left:4px">0</span></button>
       </div>
       <div id="ms-chat">
         <div class="chat-wrap">
@@ -346,7 +346,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
           <div class="chat-bar">
             <button class="chat-attach" type="button" onclick="abrirModalAnexoChat()" title="Enviar anexo"><svg viewBox="0 0 24 24"><path d="M16.5 6.5v8.75a4.25 4.25 0 1 1-8.5 0V5.75a2.75 2.75 0 1 1 5.5 0v8.5a1.25 1.25 0 1 1-2.5 0V7.5h1.5v6.75a.25.25 0 0 0 .5 0v-8.5a1.25 1.25 0 1 0-2.5 0v9.5a2.75 2.75 0 1 0 5.5 0V6.5z"/></svg></button>
             <input id="chat-inp" type="text" placeholder="Mensagem para o RH…" maxlength="2000" onkeydown="if(event.key==='Enter')enviarMsg()">
-            <button class="chat-send" onclick="enviarMsg()"><svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button>
+            <button type="button" class="chat-send" onclick="enviarMsg()"><svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button>
           </div>
         </div>
       </div>
@@ -394,21 +394,21 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
 </div>
 
 <nav class="app-nav" id="app-nav">
-  <button class="nav-btn on" id="nav-ponto" onclick="showPage('ponto')">
+  <button type="button" class="nav-btn on" id="nav-ponto" onclick="showPage('ponto')">
     <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2zm.5 11H11V7h1.5v4.26l2.62 1.51-.75 1.3L12.5 13z"/></svg>Ponto
   </button>
-  <button class="nav-btn" id="nav-docs" onclick="showPage('docs')">
+  <button type="button" class="nav-btn" id="nav-docs" onclick="showPage('docs')">
     <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>Docs
     <span class="nav-badge" id="badge-docs">0</span>
   </button>
-  <button class="nav-btn" id="nav-fin" onclick="showPage('fin')">
+  <button type="button" class="nav-btn" id="nav-fin" onclick="showPage('fin')">
     <svg viewBox="0 0 24 24"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>Financeiro
   </button>
-  <button class="nav-btn" id="nav-msgs" onclick="showPage('msgs')">
+  <button type="button" class="nav-btn" id="nav-msgs" onclick="showPage('msgs')">
     <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>Chat
     <span class="nav-badge" id="badge-msgs">0</span>
   </button>
-  <button class="nav-btn" id="nav-perfil" onclick="showPage('perfil')">
+  <button type="button" class="nav-btn" id="nav-perfil" onclick="showPage('perfil')">
     <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>Perfil
   </button>
 </nav>
@@ -421,8 +421,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
     <div id="sign-doc-name" style="font-size:13px;color:var(--text2);margin-bottom:14px;word-break:break-word"></div>
     <div id="sign-step1">
       <p style="font-size:14px;color:var(--text2);margin-bottom:16px;line-height:1.5">Confirme para assinar este documento pela sua sessão do aplicativo.</p>
-      <button class="btn-full green" id="btn-sign-confirmar" onclick="signConfirmar()">Assinar Documento</button>
-      <button class="btn-full gray" onclick="fecharModal('modal-sign')">Cancelar</button>
+      <button type="button" class="btn-full green" id="btn-sign-confirmar" onclick="signConfirmar()">Assinar Documento</button>
+      <button type="button" class="btn-full gray" onclick="fecharModal('modal-sign')">Cancelar</button>
       <div class="login-err" id="sign-err" style="margin-top:8px"></div>
     </div>
   </div>
@@ -441,8 +441,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
       </select>
     </div>
     <div class="lf"><label>Observação</label><textarea id="corr-obs" placeholder="Descreva o problema…"></textarea></div>
-    <button class="btn-full" onclick="enviarCorrecao()">Enviar Solicitação</button>
-    <button class="btn-full gray" onclick="fecharModal('modal-correcao')">Cancelar</button>
+    <button type="button" class="btn-full" onclick="enviarCorrecao()">Enviar Solicitação</button>
+    <button type="button" class="btn-full gray" onclick="fecharModal('modal-correcao')">Cancelar</button>
     <div class="login-err" id="corr-err" style="margin-top:8px"></div>
   </div>
 </div>
@@ -466,8 +466,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
     </div>
     <div class="lf"><label>Chave PIX</label><input id="sa-pix" placeholder="CPF, e-mail ou chave"></div>
     <div class="lf"><label>Observação</label><textarea id="sa-obs" placeholder="Motivo ou detalhes da solicitação…"></textarea></div>
-    <button class="btn-full" onclick="enviarSolAlt()">Enviar Solicitação</button>
-    <button class="btn-full gray" onclick="fecharModal('modal-sol-alt')">Cancelar</button>
+    <button type="button" class="btn-full" onclick="enviarSolAlt()">Enviar Solicitação</button>
+    <button type="button" class="btn-full gray" onclick="fecharModal('modal-sol-alt')">Cancelar</button>
     <div class="login-err" id="sa-err" style="margin-top:8px"></div>
   </div>
 </div>
@@ -479,8 +479,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
     <div class="lf"><label>Senha atual</label><input id="pw-atual" type="password" placeholder="Senha atual" autocomplete="current-password"></div>
     <div class="lf"><label>Nova senha</label><input id="pw-nova" type="password" placeholder="Mínimo 6 caracteres" autocomplete="new-password"></div>
     <div class="lf"><label>Confirmar nova senha</label><input id="pw-conf" type="password" placeholder="Repita a nova senha" autocomplete="new-password"></div>
-    <button class="btn-full" onclick="alterarSenha()">Salvar Nova Senha</button>
-    <button class="btn-full gray" onclick="fecharModal('modal-senha')">Cancelar</button>
+    <button type="button" class="btn-full" onclick="alterarSenha()">Salvar Nova Senha</button>
+    <button type="button" class="btn-full gray" onclick="fecharModal('modal-senha')">Cancelar</button>
     <div class="login-err" id="pw-err" style="margin-top:8px"></div>
   </div>
 </div>
@@ -507,7 +507,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font:14px/1.4 'Inte
       <button class="attach-opt" type="button" onclick="abrirSeletorAnexoChat('arquivo')"><span class="ico">📎</span><span class="ttl">Arquivo / galeria</span><span class="sub">PDF, foto ou outro anexo permitido</span></button>
     </div>
     <div class="login-err" id="chat-anexo-err" style="margin-top:10px"></div>
-    <button class="btn-full gray" onclick="fecharModal('modal-chat-anexo')">Fechar</button>
+    <button type="button" class="btn-full gray" onclick="fecharModal('modal-chat-anexo')">Fechar</button>
   </div>
 </div>
 
@@ -882,17 +882,17 @@ function renderArquivoAcao(arquivoId,nome,status){
   var acoes='';
   var url=arquivoId?'/api/app/funcionario/arquivos/'+arquivoId+'/download':'';
   if(url){
-    acoes+='<button class="btn-sm btn-dl" data-url="'+esc(url)+'" data-name="'+esc(nome||'documento')+'" onclick="downloadAuth(this)">↓ Baixar</button>';
+    acoes+='<button type="button" class="btn-sm btn-dl" data-url="'+esc(url)+'" data-name="'+esc(nome||'documento')+'" onclick="downloadAuth(this)">↓ Baixar</button>';
   }
   if(arquivoId&&docPendenteAssinatura(status)){
-    acoes+='<button class="btn-sm btn-sign" onclick="abrirModalSign('+arquivoId+',\''+jsq(nome||'Documento')+'\')">Assinar</button>';
+    acoes+='<button type="button" class="btn-sm btn-sign" onclick="abrirModalSign('+arquivoId+',\''+jsq(nome||'Documento')+'\')">Assinar</button>';
   }
   return acoes||'<span style="font-size:12px;color:var(--text2)">—</span>';
 }
 
 function renderCompetenciaDocsCard(c){
   var espelhoBtn=c.pode_baixar
-    ? '<button class="btn-sm btn-dl" data-url="/api/app/funcionario/me/ponto/espelho/pdf?competencia='+encodeURIComponent(c.competencia)+'" data-name="espelho-'+esc(c.competencia)+'.pdf" onclick="downloadAuth(this)">↓ Espelho PDF</button>'
+    ? '<button type="button" class="btn-sm btn-dl" data-url="/api/app/funcionario/me/ponto/espelho/pdf?competencia='+encodeURIComponent(c.competencia)+'" data-name="espelho-'+esc(c.competencia)+'.pdf" onclick="downloadAuth(this)">↓ Espelho PDF</button>'
     : '';
   return '<div class="quick-link-card">'
     +'<div class="quick-link-head"><div><div class="quick-link-title">'+esc(c.label||c.competencia||'Competência')+'</div>'
@@ -1141,7 +1141,7 @@ function loadDocsAssin(){
         +' · Assinado '+esc(a.ass_em_fmt||'')+'</div>'
         +(a.ass_codigo?'<div class="doc-meta" style="font-size:10px">Cód: '+esc(a.ass_codigo)+'</div>':'')
         +'</div><div class="doc-actions">'
-        +'<button class="btn-sm btn-dl" data-url="'+esc(a.app_download_url||'')+'" data-name="'+esc(a.nome_arquivo||'documento')+'" onclick="downloadAuth(this)">↓</button>'
+        +'<button type="button" class="btn-sm btn-dl" data-url="'+esc(a.app_download_url||'')+'" data-name="'+esc(a.nome_arquivo||'documento')+'" onclick="downloadAuth(this)">↓</button>'
         +validarBtn
         +'</div></div>';
     }).join('');
@@ -1156,8 +1156,8 @@ function renderDocItem(a,showSign){
     +'<div class="doc-info"><div class="doc-name">'+esc(nome)+'</div>'
     +'<div class="doc-meta">'+esc(meta)+(a.ass_status?' · '+esc(a.ass_status):'')+'</div></div>'
     +'<div class="doc-actions">'
-    +'<button class="btn-sm btn-dl" data-url="'+esc(a.app_download_url||'/api/app/funcionario/arquivos/'+(a.id||'')+'/download')+'" data-name="'+esc(nome)+'" onclick="downloadAuth(this)">↓</button>'
-    +(showSign&&!assinado?'<button class="btn-sm btn-sign" onclick="abrirModalSign('+a.id+',\''+esc(nome).replace(/'/g,"\\'")+'\')" >Assinar</button>':'')
+    +'<button type="button" class="btn-sm btn-dl" data-url="'+esc(a.app_download_url||'/api/app/funcionario/arquivos/'+(a.id||'')+'/download')+'" data-name="'+esc(nome)+'" onclick="downloadAuth(this)">↓</button>'
+    +(showSign&&!assinado?'<button type="button" class="btn-sm btn-sign" onclick="abrirModalSign('+a.id+',\''+esc(nome).replace(/'/g,"\\'")+'\')" >Assinar</button>':'')
     +(assinado?'<span class="btn-sm btn-signed">✓</span>':'')
     +'</div></div>';
 }
@@ -1427,7 +1427,7 @@ function loadChat(){
       var arqHtml=(m.tipo==='arquivo'&&arqUrl)
         ? '<div class="msg-attach" style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.12);font-size:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
           +'<span>📎 <strong>'+esc(m.arquivo_nome||'Arquivo')+'</strong></span>'
-          +'<button class="btn-sm btn-dl" data-url="'+esc(arqUrl)+'" data-name="'+esc(m.arquivo_nome||'arquivo')+'" onclick="downloadAuth(this)">Abrir anexo</button>'
+          +'<button type="button" class="btn-sm btn-dl" data-url="'+esc(arqUrl)+'" data-name="'+esc(m.arquivo_nome||'arquivo')+'" onclick="downloadAuth(this)">Abrir anexo</button>'
           +'</div>'
         : '';
       return '<div class="msg-item '+(m.de_rh?'de-rh':'de-func')+'">'
