@@ -10,11 +10,11 @@
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/static/img/pwa-icon.svg">
 <link rel="apple-touch-icon" href="/static/img/pwa-icon.svg">
-<link rel="stylesheet" href="/static/css/main.css?v=folha-ux-2">
+<link rel="stylesheet" href="/static/css/main.css?v=folha-ux-5">
 <link rel="stylesheet" href="/static/css/rm-express-theme.css?v=toast-2">
 <link rel="stylesheet" href="/static/css/rm-base.css?v=base-2">
 <link rel="stylesheet" href="/static/css/rm-popup.css?v=popup-1">
-<link rel="stylesheet" href="/static/css/rm-mobile.css?v=mobile-2">
+<link rel="stylesheet" href="/static/css/rm-mobile.css?v=mobile-3">
 <script src="/static/vendor/pdfjs/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
@@ -180,18 +180,18 @@
       <div class="nav-module">
         <button class="nav-item module-toggle" type="button" data-nav="clientes" onclick="nav('clientes',this)" title="Comercial">🧾 COMERCIAL</button>
       </div>
-      <div class="nav-module" onclick="if(!event.target.closest('.module-panel'))toggleSidebarModule('mod-rh', event)">
-        <button class="nav-item module-toggle nav-expand" type="button" title="RH">👥 RH <span style="font-size:8px">▾</span></button>
+      <div class="nav-module">
+        <button class="nav-item module-toggle nav-expand" type="button" title="RH" aria-controls="mod-rh" aria-expanded="false" onclick="toggleSidebarModule('mod-rh')">👥 RH <span style="font-size:8px">▾</span></button>
         <div class="module-panel" id="mod-rh">
           <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('rh',this)">Cadastros</a>
           <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('rh',this)">Benefícios</a>
           <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('rh',this)">Folha / Salários</a>
-          <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('rh',this)">Férias</a>
+          <a class="nav-item lv2" href="javascript:void(0)" onclick="if(nav('rh',this))rhSetSubAba('ferias-gestao')">Férias</a>
           <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('rh',this)">ASO</a>
         </div>
       </div>
-      <div class="nav-module" onclick="if(!event.target.closest('.module-panel'))toggleSidebarModule('mod-financeiro', event)">
-        <button class="nav-item module-toggle nav-expand" type="button" title="Financeiro">💰 FINANCEIRO <span style="font-size:8px">▾</span></button>
+      <div class="nav-module">
+        <button class="nav-item module-toggle nav-expand" type="button" title="Financeiro" aria-controls="mod-financeiro" aria-expanded="false" onclick="toggleSidebarModule('mod-financeiro')">💰 FINANCEIRO <span style="font-size:8px">▾</span></button>
         <div class="module-panel" id="mod-financeiro">
           <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('financeiro',this)">Faturas</a>
           <a class="nav-item lv2" href="javascript:void(0)" onclick="nav('financeiro',this)">Inadimplência</a>
@@ -215,6 +215,9 @@
       </div>
       <div class="nav-module">
         <button class="nav-item module-toggle" type="button" data-nav="empresas" onclick="nav('empresas',this)" title="Administração">⚙️ ADMINISTRAÇÃO</button>
+      </div>
+      <div class="nav-module mega-trigger">
+        <button class="nav-item module-toggle" type="button" id="mega-menu-toggle" aria-controls="mega-menu" aria-expanded="false">☰ TODOS OS MÓDULOS</button>
       </div>
     </div>
   </nav>
@@ -3905,7 +3908,7 @@
         #pg-assinaturas.on{
           display:block!important;
           position:fixed!important;
-          top:96px!important;
+          top:var(--shell-top, 104px)!important;
           left:0!important;
           right:0!important;
           bottom:0!important;
@@ -3916,7 +3919,13 @@
           animation:none!important;
           z-index:100;
         }
-        @media(max-width:768px){ #pg-assinaturas.on{padding:12px} }
+        @media(max-width:768px){
+          #pg-assinaturas.on{position:static!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;padding:12px;overflow:visible}
+          #pg-assinaturas #asi-novo-modal{z-index:3000!important}
+          #pg-assinaturas #asi-picker-modal{z-index:3001!important}
+          #pg-assinaturas .asi-main{width:100%}
+          #stamp-preview-col,#stamp-controls-col{min-width:0!important}
+        }
         #pg-assinaturas .asi-shell{display:flex;flex-direction:row;align-items:flex-start;gap:16px;width:100%;margin:0}
         #pg-assinaturas .asi-side{flex:0 0 250px;min-width:0}
         #pg-assinaturas .asi-main{flex:1 1 auto;min-width:0}
@@ -4753,6 +4762,7 @@
         <label>📍 Última localização do app</label>
         <div id="f-localizacao-info" style="font-size:13px;color:var(--text-muted)"></div>
       </div>
+      </div> <!-- func-pane-dados -->
       <!-- Abas do modal de funcionário -->
       <div style="display:flex;gap:4px;border-bottom:1px solid var(--borda);margin-bottom:12px;padding-bottom:4px">
         <button type="button" class="btn b-az b-sm" id="func-tab-dados" onclick="switchFuncTab('dados')" style="background:var(--azul);color:#fff">📋 Dados</button>
@@ -5596,11 +5606,11 @@ function initDarkTheme(){
 }
 
 function toggleSidebarModule(moduleId,forceOpen){
-  const mod=document.getElementById(moduleId);
+  const panel=document.getElementById(moduleId);
+  const mod=panel?.closest('.nav-module');
   if(!mod) return;
   const toggle=mod.querySelector('.module-toggle');
   const isMobile=window.matchMedia('(max-width: 768px)').matches;
-  if(document.body.classList.contains('sidebar-collapsed')&&!isMobile) return;
   const open=typeof forceOpen==='boolean'?forceOpen:!mod.classList.contains('open');
   document.querySelectorAll('.nav-module.open').forEach(item=>{
     item.classList.remove('open');
@@ -5612,11 +5622,10 @@ function toggleSidebarModule(moduleId,forceOpen){
     mod.classList.add('open');
     toggle?.setAttribute('aria-expanded','true');
     // Posiciona o panel fixo abaixo do botão (escapa do overflow-x:auto do header-nav)
-    const panel=mod.querySelector('.module-panel');
-    const rect=toggle.getBoundingClientRect();
-    if(panel){
-      panel.style.top=(rect.bottom+window.scrollY+4)+'px';
-      panel.style.left=(rect.left+window.scrollX)+'px';
+    if(!isMobile && toggle){
+      const rect=toggle.getBoundingClientRect();
+      panel.style.top=(rect.bottom+4)+'px';
+      panel.style.left=rect.left+'px';
       panel.style.minWidth=rect.width+'px';
     }
   } else {
@@ -5708,7 +5717,7 @@ function sidebarSyncActiveContext(activeId){
 document.addEventListener('click', function(e){
   const sidebar=document.querySelector('nav.sidebar');
   if(!sidebar) return;
-  if(e.target.closest('nav.sidebar .nav-item')){
+  if(e.target.closest('nav.sidebar .nav-item:not(.nav-expand)')){
     toggleMobileMenu(false);
     return;
   }
@@ -6133,11 +6142,11 @@ document.addEventListener('keydown',function(e){
   if(e.key === 'Escape'){
     document.querySelectorAll('.nav-module.open, .mega-menu.open').forEach(function(el){
       el.classList.remove('open');
+      el.querySelector('.module-toggle')?.setAttribute('aria-expanded','false');
     });
-    var tg = document.querySelector('.nav-module.open .module-toggle');
-    if(tg) tg.setAttribute('aria-expanded','false');
     var mm = document.getElementById('mega-menu');
     if(mm) mm.classList.remove('open');
+    document.getElementById('mega-menu-toggle')?.setAttribute('aria-expanded','false');
   }
 });
 
@@ -6233,10 +6242,12 @@ async function loadFaturamentoAlert(){
 }
 
 function abrirControlePonto(tab){
-  nav('rh', document.querySelector('.nav-item[data-nav="rh"]') || null);
+  if(!nav('rh', document.querySelector('.nav-item[data-nav="rh"]') || null)) return;
   if(tab==='jornada') tab='escalas';
   if(tab){
-    setTimeout(()=>rhSetSubAba(tab),120);
+    setTimeout(()=>{
+      if(document.getElementById('pg-rh')?.classList.contains('on')) rhSetSubAba(tab);
+    },120);
   }
 }
 
@@ -6328,7 +6339,7 @@ function nav(id,el,force=false){
 
   if(!force && hasUnsavedChanges()){
     const ok=confirm('Existem alterações não salvas. Deseja sair desta página mesmo assim?');
-    if(!ok) return;
+    if(!ok) return false;
     markPageClean();
     MODAL_FORM_IDS.forEach(setModalClean);
   }
@@ -6340,8 +6351,10 @@ function nav(id,el,force=false){
   const acessoCatalogoLinks = id==='catalogo-links' && USER_AREAS.includes('config');
   if(P!=='dono' && USER_AREAS.length && !USER_AREAS.includes(id) && id!=='dashboard' && !(id==='controle-ponto' && USER_AREAS.includes('rh')) && !acessoDocumentosComercial && !acessoLogsApp && !acessoCatalogoLinks){
     alert('Seu usuário não tem acesso a esta área.');
-    return;
+    return false;
   }
+  document.getElementById('mega-menu')?.classList.remove('open');
+  document.getElementById('mega-menu-toggle')?.setAttribute('aria-expanded','false');
   document.querySelectorAll('.pg').forEach(p=>p.classList.remove('on'));
   document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('on'));
   // Fecha submenus/dropdowns abertos ao trocar de módulo/página
@@ -6408,6 +6421,7 @@ function nav(id,el,force=false){
   if(targetId==='assinaturas')initAssinaturas();
   if(targetId==='documentos')docsInit();
   sidebarSyncActiveContext(id);
+  return true;
 }
 
 const _subAbaState={};
@@ -8709,7 +8723,7 @@ function openModalEmp(modo,id){
     document.getElementById('enfse-consulta-numero').value='';
     document.getElementById('enfse-consulta-serie').value='';
   }
-  ['enome','erazao','ecnpj','esite','econtato','econtato-email','econtato-tel','elogo','etel','eemail','ecep','elogr','enum-end','ebairro','ecidade','estado','ecompl','epix','ebanco','eagencia','econta','eboleto'].forEach(k=>document.getElementById(k).value='');
+  ['enome','erazao','ecnpj','esite','econtato','econtato-email','econtato-tel','elogo','etel','eemail','ecep','elogr','enum-end','ebairro','ecidade','eestado','ecompl','epix','ebanco','eagencia','econta','eboleto'].forEach(k=>document.getElementById(k).value='');
   if(document.getElementById('einter-ambiente')){
     document.getElementById('einter-ambiente').value='sandbox';
     ['einter-client-id','einter-conta','einter-secret','einter-cert-file','einter-key-file','einter-cert-pass'].forEach(id=>document.getElementById(id).value='');
@@ -21218,7 +21232,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     }
     var hTop = headerTop ? headerTop.getBoundingClientRect().height : 0;
     var hNav = headerNav ? headerNav.getBoundingClientRect().height : 0;
-    var total = sidebar.getBoundingClientRect().height || (hTop + hNav);
+    var total = Math.max(sidebar.getBoundingClientRect().height, hTop + hNav);
     root.style.setProperty('--header-h', hTop ? hTop + 'px' : '52px');
     root.style.setProperty('--nav-h', hNav ? hNav + 'px' : '44px');
     root.style.setProperty('--shell-top', total ? total + 'px' : '96px');
@@ -21244,7 +21258,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    Mega Menu + Busca rápida (desktop)
    ======================================================================== */
 (function(){
-  var btnToggle = document.querySelectorAll('.nav-module .module-toggle.nav-expand');
+  var btnToggle = document.getElementById('mega-menu-toggle');
   var mega = document.getElementById('mega-menu');
   var busca = document.getElementById('busca-modulo');
   var input = busca ? busca.querySelector('input') : null;
@@ -21252,34 +21266,29 @@ document.addEventListener('DOMContentLoaded',()=>{
 
   function fecharMega(){
     if(mega) mega.classList.remove('open');
-    document.querySelectorAll('.nav-module.open').forEach(function(mod){
-      mod.classList.remove('open');
-      mod.querySelector('.module-toggle')?.setAttribute('aria-expanded','false');
-    });
+    if(btnToggle) btnToggle.setAttribute('aria-expanded','false');
   }
 
-  // Toggle ao clicar em módulo com seta (nav-expand)
-  btnToggle.forEach(function(btn){
-    btn.addEventListener('click',function(e){
+  if(btnToggle && mega){
+    btnToggle.addEventListener('click',function(e){
       e.stopPropagation();
       var aberto = mega.classList.contains('open');
       fecharMega();
       if(!aberto){
+        document.querySelectorAll('.nav-module.open').forEach(function(mod){
+          mod.classList.remove('open');
+          mod.querySelector('.module-toggle')?.setAttribute('aria-expanded','false');
+        });
         mega.classList.add('open');
         if(input) input.focus();
-        btn.setAttribute('aria-expanded','true');
+        btnToggle.setAttribute('aria-expanded','true');
       }
     });
-  });
+  }
 
   // Fecha ao clicar fora
   document.addEventListener('click',function(e){
-    if(!mega.contains(e.target) && !btnToggle.forEach){}
-    if(mega && !mega.contains(e.target)){
-      var clicouBtn = false;
-      btnToggle.forEach(function(b){ if(b.contains(e.target)) clicouBtn = true; });
-      if(!clicouBtn) fecharMega();
-    }
+    if(mega && !mega.contains(e.target) && !btnToggle?.contains(e.target)) fecharMega();
   });
 
   // Busca rápida

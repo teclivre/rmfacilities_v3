@@ -216,6 +216,7 @@ body.sidebar-collapsed .sidebar-bottom .topbar-user,
 body.sidebar-collapsed .sidebar-bottom .btn-top{display:none}
 body.sidebar-collapsed .sidebar-brand img{height:28px}
 body.sidebar-collapsed .module-panel{display:none}
+body.sidebar-collapsed .nav-module.open .module-panel{display:block}
 body.sidebar-collapsed .module-toggle{padding:0 14px}
 body.sidebar-collapsed .nav-item{justify-content:flex-start;padding:9px 12px}
 body.sidebar-collapsed .nav-item svg{margin:0}
@@ -279,7 +280,7 @@ body.sidebar-collapsed .subnav-lv3{display:none!important}
 #pg-usuarios.on,
 #pg-config.on{
 	position:fixed;
-	top:52px;
+	top:var(--shell-top, 104px);
 	left:0;
 	right:0;
 	bottom:0;
@@ -292,7 +293,7 @@ body.sidebar-collapsed .subnav-lv3{display:none!important}
 
 #pg-controle-ponto.on{
 	position:fixed;
-	top:52px;
+	top:var(--shell-top, 104px);
 	left:0;
 	right:0;
 	bottom:0;
@@ -312,7 +313,7 @@ body.sidebar-collapsed .subnav-lv3{display:none!important}
 #pg-logs-app.on,
 #pg-catalogo-links.on{
 	position:fixed;
-	top:52px;
+	top:var(--shell-top, 104px);
 	left:0;
 	right:0;
 	bottom:0;
@@ -362,7 +363,9 @@ body.sidebar-collapsed .subnav-lv3{display:none!important}
 @media(max-width:768px){
 	#pg-empresas.on,
 	#pg-usuarios.on,
-	#pg-config.on{
+	#pg-config.on,
+	#pg-logs-app.on,
+	#pg-catalogo-links.on{
 		position:static;
 		top:auto;
 		left:auto;
@@ -1178,13 +1181,13 @@ html[data-theme='dark'] ::-webkit-scrollbar-thumb:hover{background:rgba(103,184,
 @keyframes gradShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
 
 /* ========================================================================
-   DESKTOP — Barra Superior + Mega Menu (>= 901px)
+   DESKTOP — Barra Superior + Mega Menu (>= 769px)
    ======================================================================== */
-@media (min-width: 901px){
+@media (min-width: 769px){
   /* Mega Menu container — desktop */
   .mega-menu{
     position: fixed;
-    top: var(--header-h, 56px);
+    top: var(--shell-top, 104px);
     left: 0;
     right: 0;
     z-index: var(--rm-z-dropdown, 1100);
@@ -1194,6 +1197,8 @@ html[data-theme='dark'] ::-webkit-scrollbar-thumb:hover{background:rgba(103,184,
     border-bottom: 1px solid var(--rm-border);
     box-shadow: var(--shadow-md);
     box-sizing: border-box;
+    max-height: calc(100dvh - var(--shell-top, 104px));
+    overflow-y: auto;
   }
   .mega-menu.open{
     display: block;
@@ -1277,11 +1282,6 @@ html[data-theme='dark'] ::-webkit-scrollbar-thumb:hover{background:rgba(103,184,
     flex: 0 0 auto;
     white-space: nowrap;
     max-width: none;
-  }
-
-  /* Esconder o antigo module-panel no desktop quando mega menu está ativo */
-  body:not(.mobile-menu-open) .module-panel{
-    display: none !important;
   }
 
   /* Desktop: ocultar busca móvel (não existe) e bottom nav */

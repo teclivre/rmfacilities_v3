@@ -906,6 +906,9 @@
   .mega-menu{
     display: none !important;
   }
+  body.mobile-menu-open nav.sidebar .header-nav .nav-module.mega-trigger{
+    display: none !important;
+  }
 
   /* Drawer mobile (gaveta) — escurece o fundo via ::after e abre o sidebar
      como painel lateral, deixando uma área livre para fechar por toque. */
