@@ -1,7 +1,7 @@
 - **MODULO_ATIVO:** colaborador_ui
-- **CICLO_ID:** 053
-- **DATA:** 2027-01-02 04:08
-- **EVIDENCIA_ACHADO:** Nenhum arquivo frontend pendente. Todo o frontend do app do colaborador ja foi modernizado e aprovado nos ciclos 052 (15 arquivos: main.css, app-ponto.js, 13 templates) e 053 (commit 2e889d79, supervisor geral aprovado todos os 4 escopos). Working tree limpo para rmv-4.1/templates/ e rmv-4.1/static/. Padrao visual RM aplicado (#0B1120 fundo, #0F172A cards, #3B82F6 destaques, fonte Inter). Botoes/CTAs revisados (type="button", sem onclick morto). PWA/SW consistente (manifest #0B1120/#0F172A, sw.js network-first). Nenhum contrato de API alterado.
+- **CICLO_ID:** 054
+- **DATA:** 2027-01-02 05:18
+- **EVIDENCIA_ACHADO:** Nenhum arquivo frontend pendente. Todo o frontend do app do colaborador ja foi modernizado e aprovado nos ciclos 052 (15 arquivos: main.css, app-ponto.js, 13 templates) e 053/054 (supervisor geral aprovado todos os 4 escopos, commit 8f2ac673). Working tree limpo para rmv-4.1/templates/ e rmv-4.1/static/. Padrao visual RM aplicado (#0B1120 fundo, #0F172A cards, #3B82F6 destaques, fonte Inter). Botoes/CTAs revisados (type="button", sem onclick morto). PWA/SW consistente (manifest #0B1120/#0F172A, sw.js network-first). Nenhum contrato de API alterado.
 - **ALVO_COLABORADOR_UI:** Nenhum (sem alteracoes pendentes — working tree limpo).
 - **ARQUIVO_ALVO:** Nenhum (sem alteracoes pendentes).
 - **RESUMO_CORRECAO:** Sem correcao necessaria neste ciclo. Estado anterior (ciclo 052): type="button" adicionado a todos os botoes sem type em 15 arquivos; touch targets min 44px; safe areas em kiosk/totem/coletivo_ponto/login/supervisor; overflow-y auto em modais; z-index 1000->1500 em main.css; viewport meta corrigido; fundo #0B1120, cards #0F172A, destaques #3B82F6, fonte Inter. Arquivos Android (colors.xml, themes.xml, bg_header_gradient.xml) ja commitados no ciclo 048 com tema RM escuro e REQUER_NOVA_VERSAO_PLAY_STORE=SIM.
