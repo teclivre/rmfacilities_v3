@@ -4276,6 +4276,10 @@ def _nfse_emitir_dados_dps(empresa, fiscal_empresa, fatura, servico, opcoes, num
         "serv": {"locPrest": {"cLocPrestacao": municipio}, "cServ": cserv}, "valores": valores,
     }
     cst, classificacao = fiscal.get("ibs_cbs_cst"), fiscal.get("ibs_cbs_classificacao")
+    simples_nacional = fiscal_empresa.get("simples_nacional")
+    # IBS/CBS é obrigatório apenas para empresas NÃO optantes pelo Simples Nacional
+    # (Simples Nacional = "1", "2", "3" são optantes; vazio/"0" = não optante)
+    exige_ibs_cbs = simples_nacional not in ("1", "2", "3")
     if cst or classificacao:
         operacao = opcoes.get("ibs_codigo_operacao", "")
         if not cst or not classificacao or not isinstance(operacao, str) or not re.fullmatch(r"[0-9]{6}", operacao):
@@ -4286,7 +4290,7 @@ def _nfse_emitir_dados_dps(empresa, fiscal_empresa, fatura, servico, opcoes, num
             "finNFSe": opcoes["ibs_finalidade"], "cIndOp": operacao, "indDest": opcoes["ibs_destinatario"],
             "valores": {"trib": {"gIBSCBS": {"CST": cst, "cClassTrib": classificacao}}},
         }
-    else:
+    elif exige_ibs_cbs:
         raise ValueError("Informe CST e classificação IBS/CBS no serviço fiscal antes da emissão.")
     return dados
 
@@ -4477,8 +4481,9 @@ def _nfse_emitir_automatico(item, ambiente="producao"):
             return {"sucesso": False, "notas": [], "erros": [f"Opção de NFS-e obrigatória não preenchida: {campo}"]}
 
     # Verificar se faturamento pode ser processado
-    if item.status not in ("enviado", "pendente", "erro"):
-        return {"sucesso": False, "notas": [], "erros": [f"Faturamento com status '{item.status}' não permite emissão automática."]}
+    # Só permite emissão automática se o faturamento foi enviado com sucesso
+    if item.status != "enviado":
+        return {"sucesso": False, "notas": [], "erros": [f"Faturamento com status '{item.status}' não permite emissão automática. Apenas faturamentos 'enviados'."]}
 
     # Preparar DPS (criar lote e notas)
     try:
@@ -4775,14 +4780,16 @@ def _nfse_cancelar_enviar(nota_id, motivo, codigo_motivo="1"):
             )
             # Se chegou aqui, o cancelamento foi processado
             from nfse_eventos import conferir_evento_cancelamento
-            # Obter certificado público da nota para verificação
-            # Usamos o certificado da empresa emissora
+            # Obter certificado público (apenas certificado X.509, sem chave privada)
+            from cryptography.hazmat.primitives import serialization
+            chave_privada, cert, _ = carregar_certificado(certificado, senha)
+            cert_publico = cert.public_bytes(serialization.Encoding.PEM)
             xml_evento = conferir_evento_cancelamento(
                 resposta=resposta_evento,
                 ambiente=nota.ambiente,
                 chave=nota.chave,
                 pedido_assinado=xml_assinado,
-                certificado_confiavel=certificado,  # certificado é o PEM da chave privada+certificado
+                certificado_confiavel=cert_publico,
             )
             # Se conferir_evento_cancelamento não lançou exceção, cancelamento confirmado
             msg_retorno = "Cancelamento confirmado na SEFIN."
@@ -4865,9 +4872,9 @@ def api_faturamento_nfse_situacao(id):
     if not notas:
         return jsonify({"erro": "Nenhuma nota fiscal encontrada para este faturamento."}), 404
 
-    # Consultar situação de cada nota que não esteja em estado definitivo
+    # Consultar situação de cada nota que não esteja em estado definitivo E tenha chave
     for nota in notas:
-        if nota.estado not in ("gerada", "rejeitada", "cancelada") or not nota.chave:
+        if nota.chave and nota.estado not in ("gerada", "rejeitada", "cancelada"):
             try:
                 _nfse_consultar_situacao(nota.id)
             except Exception as ex:
