@@ -197,3 +197,12 @@ Verificacao de seguranca: checar `.git/index.lock` antes de editar/commitar; pro
 - **RISCO:** BAIXO
 - **PENDENTE_PUSH:** NAO
 - **OBSERVACAO:** Nenhuma alteracao de codigo necessaria — regras ja existentes. Aprovacao supervisor pendente.
+
+- **DATA:** 2027-01-02 17:30
+- **AGENTE:** FRONT-END UI
+- **HASH_COMMIT:** c8e84da9
+- **ARQUIVOS:** rmv-4.1/static/js/rm-nav-inventory.js, rmv-4.1/static/js/rm-mobile.js
+- **RESUMO_ALTERACAO:** Adiciona botao 'Mais' na barra inferior mobile (designer.md, secao 8): quando existem itens fora das 5 posicoes do bottom nav, um botao 'Mais' abre o drawer mobile 'Todos os menus'. Aplicado tanto em rm-nav-inventory.js (gerarBottomNav) quanto em rm-mobile.js (ensureBottomNav).
+- **RISCO:** BAIXO
+- **PENDENTE_PUSH:** NAO
+- **OBSERVACAO:** Commit ja efetuado na branch alfa (c8e84da9). Proximo alvo: verificacao visual em navegador (320-1440 px, temas claro/escuro) quando disponível.
