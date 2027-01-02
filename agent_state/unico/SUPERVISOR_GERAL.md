@@ -1,12 +1,12 @@
 # SUPERVISOR_GERAL — Auditoria e Commit Local (branch alfa)
-- **CICLO_ID:** 063
-- **DATA:** 2027-01-02 14:30
+- **CICLO_ID:** 064
+- **DATA:** 2027-01-02 15:30
 - **BRANCH_ESPERADA:** alfa
 - **LOCK_OU_CONFLITO:** NAO
 - **ESCOPOS_AVALIADOS:** backend, frontend, colaborador_be, comercial_crud
 - **VEREDITO:** APROVADO
-- **MOTIVO:** backend=APROVADO: HANDOFF.md (ciclo 119, fiscal_envio_nfse) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, app.py limpo no git status (divergencia de diff do ciclo 061 resolvida; 835 inscricoes nao declaradas revertidas). py_compile OK. REPROVACAO_BACKEND.md STATUS=NENHUMA. frontend=APROVADO (sem mudanca): HANDOFF_UI.md (ciclo 056) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, nenhum arquivo frontend modificado. REPROVACAO_FRONTEND.md STATUS=NENHUMA. colaborador_be=APROVADO: HANDOFF_COLABORADOR.md (ciclo 105) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, apenas documentacao, REQUER_NOVA_VERSAO_PLAY_STORE=NAO. REPROVACAO_COLABORADOR.md STATUS=NENHUMA. comercial=APROVADO (sem mudanca): HANDOFF_COMERCIAL.md (ciclo 141) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, app.html nao modificado. REPROVACAO_COMERCIAL.md STATUS=NENHUMA. py_compile OK em app.py. Sem segredos, sem node_modules, sem app.html.bak, sem app_3.html.
+- **MOTIVO:** backend=APROVADO: HANDOFF.md (ciclo 119, fiscal_envio_nfse) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, app.py limpo no git status. py_compile OK. REPROVACAO_BACKEND.md STATUS=NENHUMA. frontend=APROVADO (sem mudanca): HANDOFF_UI.md (ciclo 056) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, nenhum arquivo frontend modificado. REPROVACAO_FRONTEND.md STATUS=NENHUMA. colaborador_be=APROVADO: HANDOFF_COLABORADOR.md (ciclo 107) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, apenas documentacao, REQUER_NOVA_VERSAO_PLAY_STORE=NAO. REPROVACAO_COLABORADOR.md STATUS=NENHUMA. comercial=APROVADO (sem mudanca): HANDOFF_COMERCIAL.md (ciclo 142) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, app.html nao modificado. REPROVACAO_COMERCIAL.md STATUS=NENHUMA. py_compile OK em app.py. Sem segredos, sem node_modules, sem app.html.bak, sem app_3.html.
 - **PENDENTE_PUSH:** SIM
 - **ALERTA_PLAY_STORE:** SIM
-- **MOTIVO_PLAY_STORE:** Arquivos Android do colaborador ja commitados no ciclo 038 exigem nova versao na Google Play: FcmService.kt (null safety linha 122), ApiClient.kt (tratamento 401), ActionRetryQueue.kt (retry IllegalStateException), SolicitacaoCorrecaoPontoActivity.kt (validacao marcacao_faltando), version.properties (VERSION_CODE 848->849, VERSION_PATCH 47->48), colors.xml, themes.xml, bg_header_gradient.xml (tema RM escuro). ALERTA mantido ate o usuario confirmar build e subida da nova versao. HANDOFF_COLABORADOR ciclo 105 indica REQUER_NOVA_VERSAO_PLAY_STORE=NAO (sem alteracao Android neste ciclo).
-- **HASH_COMMIT:** 0b3198e2 (alfa(supervisor): ciclo 061, commit mais recente antes deste ciclo)
+- **MOTIVO_PLAY_STORE:** Arquivos Android do colaborador ja commitados no ciclo 038 exigem nova versao na Google Play: FcmService.kt (null safety linha 122), ApiClient.kt (tratamento 401), ActionRetryQueue.kt (retry IllegalStateException), SolicitacaoCorrecaoPontoActivity.kt (validacao marcacao_faltando), version.properties (VERSION_CODE 848->849, VERSION_PATCH 47->48), colors.xml, themes.xml, bg_header_gradient.xml (tema RM escuro). ALERTA mantido ate o usuario confirmar build e subida da nova versao. HANDOFF_COLABORADOR ciclo 107 indica REQUER_NOVA_VERSAO_PLAY_STORE=NAO (sem alteracao Android neste ciclo).
+- **HASH_COMMIT:** 305bece9 (alfa(supervisor): ciclo 063, commit mais recente antes deste ciclo)
