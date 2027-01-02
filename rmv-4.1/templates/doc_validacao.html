@@ -2,28 +2,34 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Comprovante de Assinatura - {{ empresa.nome if empresa else 'RM Facilities' }}</title>
   <link rel="stylesheet" href="/static/css/main.css">
 <style>
   *,*::before,*::after{box-sizing:border-box}
   html,body{height:100%;margin:0;padding:0}
-  body.public-page{display:flex;flex-direction:column;min-height:100vh;background:#0B1120;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif}
-  .public-topbar{flex-shrink:0}
+  body.public-page{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;background:#0B1120;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif}
+  .public-topbar{flex-shrink:0;background:#0B1120;border-bottom:1px solid #1e293b;padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 10px;height:auto;min-height:56px;display:flex;align-items:center;gap:12px}
+  .public-topbar-brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .public-topbar-brand img{height:30px;max-width:120px;width:auto;object-fit:contain;flex-shrink:0}
+  .public-topbar-brand h1{font-family:'Inter',system-ui,sans-serif;font-size:16px;color:#fff;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .public-main{flex:1 1 auto;padding:0;overflow:hidden;min-height:0}
   .public-container{max-width:100%;height:100%;min-height:0}
-  .doc-page-wrap{display:flex;height:calc(100vh - 52px);min-height:0}
+  .doc-page-wrap{display:flex;height:100%;min-height:0}
   .doc-form-col{
     width:320px;min-width:260px;max-width:360px;
     flex-shrink:0;overflow-y:auto;
     background:#0B1120;border-right:1px solid #1e293b;
     padding:16px 14px;display:flex;flex-direction:column;gap:10px
   }
-  .doc-form-panel{background:#0F172A;border:1px solid #1e293b;border-radius:12px;padding:14px;box-shadow:0 8px 24px rgba(0,0,0,0.35)}
+  .doc-form-panel{background:#0F172A;border:1px solid #1e293b;border-radius:12px;padding:14px;box-shadow:0 8px 24px rgba(0,0,0,0.35);overflow-wrap:anywhere;word-break:break-word}
   .doc-form-title{font-size:15px;font-weight:800;color:#fff;margin:0 0 6px}
   .doc-pdf-col{flex:1 1 auto;display:flex;flex-direction:column;overflow:hidden;background:#0F172A;min-height:0}
   .doc-pdf-wrap{flex:1 1 auto;display:flex;flex-direction:column;padding:10px;gap:6px;min-height:0}
-  .doc-pdf-toolbar{display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+  .doc-pdf-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;flex-shrink:0;min-width:0}
+  .doc-pdf-name{font-size:12px;color:#3B82F6;font-weight:600;min-width:0;overflow-wrap:anywhere;line-height:1.3;flex:1 1 160px}
+  .doc-open-link{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:6px 10px;font-size:11px;background:#1e293b;border:1px solid #334155;border-radius:8px;color:#e2e8f0;text-decoration:none;white-space:nowrap;flex-shrink:0}
+  .public-alert p{margin:0}
   .doc-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;background:#0F172A;padding:10px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
   .pdf-pages{display:flex;flex-direction:column;gap:10px;align-items:center;width:100%}
   .pdf-page{background:#0F172A;border:1px solid #1e293b;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.35);max-width:100%}
@@ -31,19 +37,30 @@
   .pdf-fallback-frame{width:100%;min-height:72vh;border:none;border-radius:8px;display:block;background:#0F172A}
   .audit-badge-ok{background:rgba(52,211,153,.1);border:1.5px solid #34d399;border-radius:8px;padding:8px 12px;font-size:13px;font-weight:700;color:#34d399;margin-bottom:10px;display:flex;align-items:center;gap:6px}
   .audit-badge-err{background:rgba(252,113,113,.1);border:1.5px solid #f87171;border-radius:8px;padding:8px 12px;font-size:13px;font-weight:700;color:#f87171;margin-bottom:10px;display:flex;align-items:center;gap:6px}
-  .audit-info{font-size:12px;color:#94a3b8;line-height:1.8}
+  .audit-info{font-size:12px;color:#94a3b8;line-height:1.8;overflow-wrap:anywhere}
   .audit-info strong{color:#e2e8f0;min-width:120px;display:inline-block}
   .audit-code{background:#1e293b;border:1px solid #334155;border-radius:6px;padding:6px 10px;font-size:11px;color:#e2e8f0;font-family:monospace;word-break:break-all;margin-top:6px}
-  .btn-download{display:flex;align-items:center;justify-content:center;gap:6px;background:#3B82F6;color:#fff;border:none;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;width:100%;margin-top:6px}
+  .btn-download{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;background:#3B82F6;color:#fff;border:none;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;width:100%;margin-top:6px;text-align:center}
   .btn-download:hover{background:#2563eb}
   .btn-download-audit{background:#1e293b;color:#e2e8f0}
   .btn-download-audit:hover{background:#334155}
   @media(max-width:800px){
-    .public-main{overflow:auto}
+    html,body{height:auto;min-height:100%}
+    body.public-page{min-height:100vh;min-height:100dvh}
+    .public-topbar{padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px}
+    .public-main{overflow:visible;flex:1 1 auto;padding:12px 10px calc(16px + env(safe-area-inset-bottom,0px))}
     .public-container{height:auto}
     .doc-page-wrap{flex-direction:column;height:auto}
-    .doc-form-col{order:2;width:100%;max-width:100%;border-right:none;border-bottom:none}
-    .doc-pdf-col{order:1;height:58vh;min-height:380px}
+    .doc-form-col{order:2;width:100%;max-width:100%;min-width:0;overflow:visible;border-right:none;border-bottom:none;padding:12px 0 0;gap:12px}
+    .doc-pdf-col{order:1;height:52vh;min-height:300px;max-height:70dvh;border-radius:12px}
+    .doc-pdf-col.doc-pdf-empty{display:none}
+    .doc-pdf-wrap{padding:8px;gap:8px}
+    .doc-pdf-toolbar .doc-open-link{min-height:44px;padding:8px 12px;font-size:12px}
+    .doc-form-panel{padding:14px 12px}
+    .audit-info{font-size:13px;line-height:1.7}
+    .audit-info strong{min-width:0;display:inline;margin-right:4px}
+    .btn-download{min-height:46px;font-size:14px}
+    .pdf-fallback-frame{min-height:56vh}
   }
 </style>
 </head>
@@ -115,12 +132,12 @@
         </aside>
 
         <!-- ═══ COLUNA DIREITA: PDF Assinado ═══ -->
-        <section class="doc-pdf-col">
+        <section class="doc-pdf-col{% if not ok or not arquivo.ass_codigo %} doc-pdf-empty{% endif %}">
           <div class="doc-pdf-wrap">
             <div class="doc-pdf-toolbar">
-              <span style="font-size:12px;color:#3B82F6;font-weight:600">{{ arquivo.nome_arquivo }}</span>
+              <span class="doc-pdf-name">{{ arquivo.nome_arquivo }}</span>
               {% if ok and arquivo.ass_codigo %}
-              <a class="public-btn public-btn-secondary" style="font-size:11px;padding:4px 10px" href="/doc/assinado/{{ arquivo.ass_codigo }}" target="_blank" rel="noopener">Abrir em nova guia</a>
+              <a class="public-btn public-btn-secondary doc-open-link" href="/doc/assinado/{{ arquivo.ass_codigo }}" target="_blank" rel="noopener">Abrir em nova guia</a>
               {% endif %}
             </div>
             <div id="doc-viewer-scroll" class="doc-scroll">
@@ -165,8 +182,9 @@
           const blob=await r.blob();
           const pdf=await window.pdfjsLib.getDocument({data:await blob.arrayBuffer()}).promise;
           pages.innerHTML='';
-          const gutter=window.innerWidth<=800?12:24;
-          const renderWidth=Math.max(280,Math.min(980,sc.clientWidth-gutter));
+          const cs=getComputedStyle(sc);
+          const avail=Math.max(0,sc.clientWidth-parseFloat(cs.paddingLeft||0)-parseFloat(cs.paddingRight||0));
+          const renderWidth=Math.max(180,Math.min(980,avail));
           const outputScale=Math.min(window.devicePixelRatio||1,2);
           for(let p=1;p<=pdf.numPages;p++){
             const page=await pdf.getPage(p);

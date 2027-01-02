@@ -2,33 +2,56 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Validação de Documento — {{ empresas[0].nome if empresas else 'RM Facilities' }}</title>
 <link rel="stylesheet" href="/static/css/main.css">
 <style>
   /* Tema padrao RM — envelope_validar.html: fundo #0B1120, cards #0F172A, destaques #3B82F6, fonte Inter */
-  body.public-page{background:#0B1120;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif}
-  .public-card{background:#0F172A;border:1px solid #1e293b;border-radius:12px;padding:24px;box-shadow:0 8px 24px rgba(0,0,0,0.35)}
-  .public-alert{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px;color:#e2e8f0;margin-bottom:14px}
+  body.public-page{background:#0B1120;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif;min-height:100vh;min-height:100dvh}
+  .public-topbar{background:#0B1120;border-bottom:1px solid #1e293b;padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 10px;height:auto;min-height:56px;display:flex;align-items:center;gap:12px}
+  .public-topbar-brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .public-topbar-brand img{height:30px;max-width:120px;width:auto;object-fit:contain;flex-shrink:0}
+  .public-topbar-brand h1{font-family:'Inter',system-ui,sans-serif;font-size:16px;color:#fff;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .public-main{flex:1 1 auto;padding:24px 16px calc(24px + env(safe-area-inset-bottom,0px))}
+  .public-card{background:#0F172A;border:1px solid #1e293b;border-radius:12px;padding:24px;box-shadow:0 8px 24px rgba(0,0,0,0.35);overflow-wrap:anywhere}
+  .public-card h1{color:#fff;font-family:'Inter',system-ui,sans-serif;font-size:22px;font-weight:700;margin:0 0 8px}
+  .public-card h2{color:#e2e8f0;font-family:'Inter',system-ui,sans-serif;font-size:17px;font-weight:700;margin:14px 0 8px}
+  .public-card .sub{color:#94a3b8;font-size:13px;margin:0 0 14px}
+  .public-alert{display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px;color:#e2e8f0;margin-bottom:14px}
   .public-alert.ok{border-color:#34d399}
   .public-alert.ok strong{color:#34d399}
   .public-alert.err{border-color:#f87171}
   .public-alert.err strong{color:#fca5a5}
   .public-alert.info{border-color:#3B82F6}
   .public-alert.info strong{color:#60a5fa}
-  .public-btn-success{background:#34d399;border:none;color:#003d2a;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
-  .public-info-box{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px;color:#cbd5e1;font-size:13px;line-height:1.6}
+  .public-btn-success{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:#34d399;border:none;color:#003d2a;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;text-decoration:none;text-align:center}
+  .public-info-box{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px;color:#cbd5e1;font-size:13px;line-height:1.6;overflow-wrap:anywhere;word-break:break-word}
   .public-info-box strong{color:#e2e8f0}
   .card{background:#0F172A;border:1px solid #1e293b;border-radius:8px;margin-top:12px;overflow:hidden}
-  .card-header{background:#0B1120;padding:10px 14px;border-bottom:1px solid #1e293b}
+  .card-header{background:#0B1120;padding:10px 14px;border-bottom:1px solid #1e293b;overflow-wrap:anywhere}
   .card-title{color:#fff;font-weight:700;font-size:14px;font-family:'Inter',system-ui,sans-serif}
-  .tbl{width:100%;border-collapse:collapse;background:#0F172A;border:1px solid #1e293b;border-radius:8px;overflow:hidden}
-  .tbl th, .tbl td{font-size:13px;padding:8px 10px;border-bottom:1px solid #1e293b;color:#e2e8f0}
+  .card li{overflow-wrap:anywhere;line-height:1.5}
+  .tbl-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border-radius:8px}
+  .tbl{width:100%;min-width:840px;border-collapse:collapse;background:#0F172A;border:1px solid #1e293b;border-radius:8px;overflow:hidden}
+  .tbl th, .tbl td{font-size:13px;padding:8px 10px;border-bottom:1px solid #1e293b;color:#e2e8f0;overflow-wrap:anywhere}
   .tbl th{background:#0B1120;color:#94a3b8;font-size:12px;text-align:left}
   .tbl tr:last-child td{border-bottom:0}
-  .pill{display:inline-block;padding:4px 8px;border-radius:999px;font-size:11px;font-weight:700}
+  .pill{display:inline-block;padding:4px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
   .pill.p-vd{background:rgba(52,211,153,.1);color:#34d399;border:1px solid rgba(52,211,153,.3)}
   .pill.p-lj{background:rgba(248,113,113,.1);color:#f87171;border:1px solid rgba(248,113,113,.3)}
+  @media (max-width:640px){
+    .public-topbar{padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px}
+    .public-main{padding:16px 12px calc(20px + env(safe-area-inset-bottom,0px))}
+    .public-card{padding:16px 14px}
+    .public-card h1{font-size:19px}
+    .public-card h2{font-size:16px}
+    .public-alert{font-size:14px}
+    .public-info-box{font-size:14px}
+    .card{padding:10px 10px !important}
+    .tbl{min-width:760px}
+    .tbl th, .tbl td{font-size:12px;padding:8px}
+    .public-btngroup .public-btn-success{width:100%}
+  }
 </style>
 </head>
 <body class="public-page">
@@ -121,7 +144,7 @@
           </div>
         </div>
 
-        <p style="font-size:11px;color:#94a3b8;margin-top:8px">Validação em tempo real | {{ empresas[0].nome if empresas else 'RM Facilities' }} | Assinatura eletrônica com validade jurídica — Lei nº 14.063/2020</p>
+        <p style="font-size:12px;line-height:1.5;color:#94a3b8;margin-top:8px">Validação em tempo real | {{ empresas[0].nome if empresas else 'RM Facilities' }} | Assinatura eletrônica com validade jurídica — Lei nº 14.063/2020</p>
       </div>
     </div>
   </div>

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Historico de Folhas de Pagamento</title>
   <style>
     :root{
@@ -16,19 +16,19 @@
       --warn:#f87171;
     }
     *{box-sizing:border-box}
-    body{margin:0;background:#0B1120;font:14px/1.45 'Inter',system-ui,sans-serif;color:var(--ink)}
-    .wrap{max-width:1240px;margin:20px auto;padding:0 14px}
+    body{margin:0;background:#0B1120;font:14px/1.45 'Inter',system-ui,sans-serif;color:var(--ink);min-height:100vh;min-height:100dvh;overflow-wrap:break-word}
+    .wrap{max-width:1240px;margin:calc(20px + env(safe-area-inset-top,0px)) auto 0;padding:0 14px calc(24px + env(safe-area-inset-bottom,0px))}
     .card{background:#0F172A;border:1px solid #1e293b;border-radius:14px;padding:14px;box-shadow:0 8px 28px rgba(0,0,0,0.35)}
     h1{margin:0 0 8px 0;font-size:22px;color:#3B82F6}
     .muted{color:#94a3b8}
     .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:10px}
     .f{display:flex;flex-direction:column;gap:4px}
     .f label{font-size:12px;color:#94a3b8}
-    .f input,.f select{height:36px;padding:0 10px;border:1px solid #334155;border-radius:10px;min-width:170px;background:#0B1120;color:#e2e8f0}
-    .btn{height:36px;padding:0 14px;border:1px solid #334155;border-radius:10px;background:#1e293b;color:#e2e8f0;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+    .f input,.f select{height:36px;padding:0 10px;border:1px solid #334155;border-radius:10px;min-width:170px;background:#0B1120;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif;font-size:16px}
+    .btn{height:36px;padding:0 14px;border:1px solid #334155;border-radius:10px;background:#1e293b;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif;font-size:14px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
     .btn:hover{filter:brightness(1.1)}
     .btn-main{background:#3B82F6;color:#fff;border-color:#3B82F6}
-    .tbl-wrap{margin-top:12px;overflow:auto;border:1px solid #1e293b;border-radius:12px}
+    .tbl-wrap{margin-top:12px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border:1px solid #1e293b;border-radius:12px;max-width:100%}
     table{width:100%;border-collapse:collapse;min-width:980px}
     th,td{padding:9px 10px;border-bottom:1px solid #1e293b;vertical-align:top}
     th{background:#0B1120;color:#94a3b8;font-size:12px;text-transform:uppercase;letter-spacing:.02em}
@@ -38,13 +38,18 @@
     .chip-open{background:rgba(59,130,246,.1);color:#3B82F6;border:1px solid rgba(59,130,246,.3)}
     .chip-close{background:rgba(52,211,153,.1);color:#34d399;border:1px solid rgba(52,211,153,.3)}
     .vlist{display:flex;flex-direction:column;gap:7px}
-    .vitem{padding:8px;border:1px dashed #334155;border-radius:10px;background:#0B1120}
+    .vitem{padding:8px;border:1px dashed #334155;border-radius:10px;background:#0B1120;overflow-wrap:anywhere}
     .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
     .btn-sm{height:30px;padding:0 10px;font-size:12px}
     .empty{padding:24px;text-align:center;color:#94a3b8}
     @media (max-width:760px){
+      .wrap{margin:calc(14px + env(safe-area-inset-top,0px)) auto 0;padding:0 10px calc(20px + env(safe-area-inset-bottom,0px))}
+      .card{padding:12px}
+      h1{font-size:20px}
       .toolbar{flex-direction:column;align-items:stretch}
-      .f input,.f select,.btn{width:100%}
+      .f input,.f select{width:100%;min-width:0;height:auto;min-height:44px;padding:10px 12px;font-size:16px}
+      .toolbar > .btn{width:100%;height:auto;min-height:44px;padding:10px 14px}
+      .btn-sm{width:auto !important;height:auto;min-height:44px;padding:8px 12px;font-size:12px}
     }
   </style>
 </head>

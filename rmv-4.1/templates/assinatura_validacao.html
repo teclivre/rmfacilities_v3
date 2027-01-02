@@ -2,27 +2,36 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Validação de Assinatura - RM Facilities</title>
   <link rel="stylesheet" href="/static/css/main.css">
   <style>
     /* Tema padrao RM — assinatura_validacao.html: fundo #0B1120, cards #0F172A, destaques #3B82F6, fonte Inter */
-    body.public-page{background:#0B1120;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif;margin:0}
-    .public-topbar{background:#0B1120;border-bottom:1px solid #1e293b;padding:12px 16px;display:flex;align-items:center;gap:12px}
-    .public-topbar-brand h1{color:#fff;font-family:'Inter',system-ui,sans-serif;font-size:18px;margin:0}
-    .public-topbar-brand img{height:32px;width:auto;display:block}
-    .public-main{padding:24px 16px;min-height:100dvh;box-sizing:border-box}
-    .public-container{max-width:460px;margin:0 auto}
-    .public-card{background:#0F172A;border:1px solid #1e293b;border-radius:12px;padding:20px;box-shadow:0 8px 24px rgba(0,0,0,0.35)}
+    body.public-page{background:#0B1120;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif;margin:0;min-height:100vh;min-height:100dvh}
+    .public-topbar{background:#0B1120;border-bottom:1px solid #1e293b;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 12px;height:auto;min-height:56px;display:flex;align-items:center;gap:12px}
+    .public-topbar-brand{display:flex;align-items:center;gap:10px;min-width:0}
+    .public-topbar-brand h1{color:#fff;font-family:'Inter',system-ui,sans-serif;font-size:18px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .public-topbar-brand img{height:32px;max-width:120px;width:auto;object-fit:contain;display:block;flex-shrink:0}
+    .public-main{flex:1 1 auto;padding:24px 16px calc(24px + env(safe-area-inset-bottom,0px));min-height:0;box-sizing:border-box}
+    .public-container{max-width:460px;margin:0 auto;width:100%}
+    .public-card{background:#0F172A;border:1px solid #1e293b;border-radius:12px;padding:20px;box-shadow:0 8px 24px rgba(0,0,0,0.35);overflow-wrap:anywhere}
     .public-card h1{color:#fff;margin:0 0 8px 0;font-size:20px;font-family:'Inter',system-ui,sans-serif}
     .sub{color:#94a3b8;font-size:13px;margin:0 0 14px 0}
-    .public-alert{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px;color:#e2e8f0;margin-bottom:14px}
+    .public-alert{display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px;color:#e2e8f0;margin-bottom:14px}
     .public-alert.ok{border-color:#34d399}
     .public-alert.ok strong{color:#34d399}
     .public-alert.err{border-color:#f87171}
     .public-alert.err strong{color:#fca5a5}
-    .public-info-box{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px;color:#cbd5e1;font-size:13px;line-height:1.6}
+    .public-info-box{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px;color:#cbd5e1;font-size:13px;line-height:1.6;overflow-wrap:anywhere;word-break:break-word}
     .public-info-box strong{color:#e2e8f0}
+    @media (max-width:640px){
+      .public-topbar{padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px;gap:10px}
+      .public-topbar-brand h1{font-size:16px}
+      .public-main{padding:16px 12px calc(20px + env(safe-area-inset-bottom,0px))}
+      .public-card{padding:16px 14px}
+      .public-card h1{font-size:19px}
+      .public-info-box{font-size:14px}
+    }
   </style>
 </head>
 <body class="public-page">

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Prévia Folha de Pagamento</title>
   <style>
     :root{
@@ -16,8 +16,8 @@
       --ok:#34d399;
     }
     *{box-sizing:border-box}
-    body{margin:0;background:#0B1120;font:14px/1.4 'Inter',system-ui,sans-serif;color:var(--ink)}
-    .wrap{max-width:1180px;margin:24px auto;padding:0 16px}
+    body{margin:0;background:#0B1120;font:14px/1.4 'Inter',system-ui,sans-serif;color:var(--ink);min-height:100vh;min-height:100dvh;overflow-wrap:break-word}
+    .wrap{max-width:1180px;margin:calc(24px + env(safe-area-inset-top,0px)) auto 0;padding:0 16px calc(24px + env(safe-area-inset-bottom,0px))}
     .hero{background:#0F172A;border:1px solid #1e293b;border-radius:14px;padding:16px 18px;box-shadow:0 10px 30px rgba(0,0,0,0.35)}
     .title{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
     h1{margin:0;font-size:22px;color:#3B82F6}
@@ -28,13 +28,21 @@
     .sec{margin-top:14px;background:#0F172A;border:1px solid #1e293b;border-radius:14px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,0.3)}
     .sec h2{margin:0 0 8px 0;color:#3B82F6;font-size:16px}
     .sec .sum{margin:0 0 8px 0;color:#94a3b8;font-size:12px}
-    .table-wrap{overflow:auto;border:1px solid #1e293b;border-radius:10px}
+    .table-wrap{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border:1px solid #1e293b;border-radius:10px;max-width:100%}
     table{border-collapse:collapse;width:100%;min-width:940px;background:#0F172A}
     th,td{border-bottom:1px solid #1e293b;padding:8px 10px;vertical-align:top}
     th{background:#0B1120;color:#94a3b8;font-size:12px;text-transform:uppercase;letter-spacing:.02em;text-align:left}
     td.num,th.num{text-align:right;white-space:nowrap}
     tr:last-child td{border-bottom:none}
     .foot{margin:18px 0 30px;color:#94a3b8;font-size:12px;text-align:center}
+    @media (max-width:600px){
+      .wrap{margin:calc(16px + env(safe-area-inset-top,0px)) auto 0;padding:0 12px calc(20px + env(safe-area-inset-bottom,0px))}
+      h1{font-size:20px}
+      .hero{padding:14px 12px}
+      .meta{grid-template-columns:1fr}
+      .sec{padding:10px}
+      .kpi .card{font-size:13px}
+    }
     @media print{
       body{background:#0B1120}
       .hero,.sec{box-shadow:none}
