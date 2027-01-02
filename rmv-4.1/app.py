@@ -2842,6 +2842,16 @@ def _nf_chave_normalizar(valor):
     return re.sub(r"[^0-9A-Za-z]", "", str(valor or "")).upper()
 
 
+def _nf_numero_da_chave(chave):
+    chave = _nf_chave_normalizar(chave)
+    if len(chave) not in (49, 50):
+        return ""
+    campo_numero = chave[23:36]
+    if not campo_numero.isdigit():
+        return ""
+    return str(int(campo_numero))
+
+
 def _extrair_nf_metadata(path, nome_arquivo=""):
     """Extrai campos comuns de NF-e de XML ou texto de PDF sem substituir revisão humana."""
     texto = ""
@@ -2874,7 +2884,7 @@ def _extrair_nf_metadata(path, nome_arquivo=""):
             valores = {}
             for no in raiz.iter():
                 valores[no.tag.rsplit("}", 1)[-1]] = (no.text or "").strip()
-            resultado["nf_numero"] = valores.get("nNF", "")
+            resultado["nf_numero"] = valores.get("nNF", "") or _nf_numero_da_chave(chave_xml)
             resultado["nf_serie"] = valores.get("serie", "")
             resultado["nf_data_emissao"] = (valores.get("dhEmi", "") or valores.get("dEmi", ""))[:10]
             chave_xml = valores.get("chNFSe", "") or valores.get("chNFe", "")
@@ -2963,6 +2973,9 @@ def _extrair_nf_metadata(path, nome_arquivo=""):
         resultado["nf_chave"] = _nf_chave_normalizar(chave.group(0))
     if numero:
         resultado["nf_numero"] = numero.group(1)
+    numero_chave = _nf_numero_da_chave(chave.group(0)) if chave else ""
+    if numero_chave:
+        resultado["nf_numero"] = numero_chave
     if serie:
         resultado["nf_serie"] = serie.group(1)
     if data:
@@ -3719,7 +3732,11 @@ def api_cobranca_faturamento_detalhe(id):
     item = db.get_or_404(FaturamentoEnvio, id)
     # Abrir o faturamento é uma operação de leitura. Datas já salvas nunca
     # devem ser recalculadas com base nas regras atuais do contrato.
-    if _faturamento_recuperar_valor_nf(item):
+    numero_chave = _nf_numero_da_chave(item.nf_chave)
+    numero_corrigido = bool(numero_chave and item.nf_numero != numero_chave)
+    if numero_corrigido:
+        item.nf_numero = numero_chave
+    if numero_corrigido or _faturamento_recuperar_valor_nf(item):
         db.session.commit()
     payload = item.to_dict()
     payload["inter_erro"] = _inter_descrever_erro(payload.get("inter_erro"))

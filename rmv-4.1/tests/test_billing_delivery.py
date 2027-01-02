@@ -2472,6 +2472,16 @@ class BillingDeliveryTests(unittest.TestCase):
     def test_nfse_key_normalization_preserves_letters(self):
         chave = "35499042239416796000101000000000002727017000E2H01"
         self.assertEqual(app_module._nf_chave_normalizar(f" {chave[:20]}-{chave[20:]} "), chave)
+        self.assertEqual(app_module._nf_numero_da_chave(chave), "27")
+
+    def test_nfse_number_comes_from_key_when_pdf_has_another_number(self):
+        chave = "35499042239416796000101000000000002727017000E2H01"
+        page = SimpleNamespace(extract_text=lambda **kwargs: (
+            f"NÚMERO DO DOCUMENTO 12\nCHAVE DE ACESSO DA NFS-e\n{chave}"
+        ))
+        with patch("pypdf.PdfReader", return_value=SimpleNamespace(pages=[page])):
+            metadata = app_module._extrair_nf_metadata("nota.pdf")
+        self.assertEqual(metadata["nf_numero"], "27")
 
     def test_extracts_nfse_key_from_filename_when_pdf_text_is_reordered(self):
         chave = "35499042239416796000101000000000002727017000E2H01"
