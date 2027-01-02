@@ -1,12 +1,12 @@
 # SUPERVISOR_GERAL — Auditoria e Commit Local (branch alfa)
-- **CICLO_ID:** 052
-- **DATA:** 2027-01-02 01:45
+- **CICLO_ID:** 053
+- **DATA:** 2027-01-02 02:55
 - **BRANCH_ESPERADA:** alfa
 - **LOCK_OU_CONFLITO:** NAO
 - **ESCOPOS_AVALIADOS:** backend, frontend, colaborador_be, comercial_crud
 - **VEREDITO:** APROVADO
-- **MOTIVO:** backend=APROVADO (sem mudança): HANDOFF.md (ciclo 081, mobile_backend) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, nenhum arquivo backend modificado (commitados ciclo 051). py_compile OK. REPROVACAO_BACKEND.md STATUS=NENHUMA. frontend=APROVADO: HANDOFF_UI.md (ciclo 049, colaborador_ui) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, todos os 18 arquivos modificados (main.css, app-ponto.js, 16 templates) declarados em ARQUIVOS_ALTERADOS. REPROVACAO_FRONTEND.md STATUS=NENHUMA. colaborador_be=APROVADO: HANDOFF_COLABORADOR.md (ciclo 092) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, apenas documentacao. REPROVACAO_COLABORADOR.md STATUS=NENHUMA. comercial=APROVADO (sem mudança): HANDOFF_COMERCIAL.md (ciclo 129) declara app.html, nao modificado no git status (commitado ciclo 051). REPROVACAO_COMERCIAL.md STATUS=NENHUMA. py_compile OK em app.py e ponto_module.py. Sem segredos, sem node_modules, sem app.html.bak, sem app_3.html.
+- **MOTIVO:** backend=APROVADO (sem mudança): HANDOFF.md (ciclo 088, mobile_backend) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, nenhum arquivo backend modificado (commitados ciclo 051). py_compile OK. REPROVACAO_BACKEND.md STATUS=NENHUMA. frontend=APROVADO (sem mudança): HANDOFF_UI.md (ciclo 052, colaborador_ui) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, nenhum arquivo frontend modificado (commitados ciclo 052). REPROVACAO_FRONTEND.md STATUS=NENHUMA. colaborador_be=APROVADO: HANDOFF_COLABORADOR.md (ciclo 093) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, apenas documentacao. REPROVACAO_COLABORADOR.md STATUS=NENHUMA. comercial=APROVADO (sem mudança): HANDOFF_COMERCIAL.md (ciclo 130) declara app.html, nao modificado no git status (commitado ciclo 051). REPROVACAO_COMERCIAL.md STATUS=NENHUMA. py_compile OK em app.py e ponto_module.py. Sem segredos, sem node_modules, sem app.html.bak, sem app_3.html.
 - **PENDENTE_PUSH:** SIM
 - **ALERTA_PLAY_STORE:** SIM
 - **MOTIVO_PLAY_STORE:** Arquivos Android do colaborador ja commitados no ciclo 038 exigem nova versao na Google Play: FcmService.kt (null safety linha 122), ApiClient.kt (tratamento 401), ActionRetryQueue.kt (retry IllegalStateException), SolicitacaoCorrecaoPontoActivity.kt (validacao marcacao_faltando), version.properties (VERSION_CODE 848->849, VERSION_PATCH 47->48), colors.xml, themes.xml, bg_header_gradient.xml (tema RM escuro). ALERTA mantido ate o usuario confirmar build e subida da nova versao.
-- **HASH_COMMIT:** cf63d815 (alfa(ui): ciclo 051, commit mais recente antes deste ciclo)
+- **HASH_COMMIT:** c95abf12 (alfa(ui): ciclo 052, commit mais recente antes deste ciclo)
