@@ -2838,6 +2838,10 @@ def _nf_valor_liquido_pdf(texto, layout):
     return None
 
 
+def _nf_chave_normalizar(valor):
+    return re.sub(r"[^0-9A-Za-z]", "", str(valor or "")).upper()
+
+
 def _extrair_nf_metadata(path, nome_arquivo=""):
     """Extrai campos comuns de NF-e de XML ou texto de PDF sem substituir revisão humana."""
     texto = ""
@@ -2878,7 +2882,7 @@ def _extrair_nf_metadata(path, nome_arquivo=""):
                     if no.tag.rsplit("}", 1)[-1] in ("infNFSe", "infNFe") and identificador:
                         chave_xml = identificador
                         break
-            resultado["nf_chave"] = "".join(ch for ch in chave_xml if ch.isdigit())
+            resultado["nf_chave"] = _nf_chave_normalizar(chave_xml)
             resultado["nf_valor"] = (
                 _to_float_safe(valores.get("vLiq"), 0)
                 or _to_float_safe(valores.get("ValorLiquidoNfse"), 0)
@@ -2888,12 +2892,35 @@ def _extrair_nf_metadata(path, nome_arquivo=""):
         except Exception:
             pass
     chave = re.search(r"\b(?:\d{50}|\d{44})\b", texto)
-    numero = re.search(r"(?:n[úu]mero|n[ºo]|NF-e)\s*[:#-]?\s*(\d{1,12})", texto, re.I)
-    serie = re.search(r"s[ée]rie\s*[:#-]?\s*(\d{1,6})", texto, re.I)
+    if not chave:
+        linhas = texto.splitlines()
+        for indice, linha in enumerate(linhas):
+            if re.search(r"chave\s+de\s+acesso.*nfs-?e", linha, re.I):
+                bloco = " ".join(linhas[indice : indice + 3])
+                candidata = re.search(r"\b[0-9A-Z]{44,60}\b", bloco, re.I)
+                if candidata:
+                    chave = candidata
+                    break
+    numero = re.search(
+        r"(?:n[úu]mero\s+da\s+nfs-?e|n[úu]mero\s+da\s+nota|n[ºo]\s+da\s+nfs-?e|"
+        r"n[úu]mero|n[ºo]|NF-e)\s*[:#-]?\s*(\d{1,12})",
+        texto,
+        re.I,
+    )
+    serie = re.search(r"s[ée]rie(?:\s+da\s+nfs-?e)?\s*[:#-]?\s*(\d{1,6})", texto, re.I)
+    if not numero or not serie:
+        linhas = texto.splitlines()
+        for indice, linha in enumerate(linhas):
+            if not numero and re.search(r"n[úu]mero\s+da\s+nfs-?e", linha, re.I):
+                seguinte = " ".join(linhas[indice + 1 : indice + 3])
+                numero = re.search(r"\b(\d{1,12})\b", seguinte)
+            if not serie and re.search(r"s[ée]rie\s+da\s+nfs-?e", linha, re.I):
+                seguinte = " ".join(linhas[indice + 1 : indice + 3])
+                serie = re.search(r"\b(\d{1,6})\b", seguinte)
     data = re.search(r"(?:data\s*de\s*emiss[aã]o|emiss[aã]o)\s*[:#-]?\s*(\d{2}/\d{2}/\d{4}|\d{4}-\d{2}-\d{2})", texto, re.I)
     valor = _nf_valor_liquido_pdf(texto, layout)
     if chave:
-        resultado["nf_chave"] = chave.group(0)
+        resultado["nf_chave"] = _nf_chave_normalizar(chave.group(0))
     if numero:
         resultado["nf_numero"] = numero.group(1)
     if serie:
@@ -4375,9 +4402,11 @@ def api_cobranca_faturamento_editar(id):
     except (TypeError, ValueError):
         return jsonify({"erro": "Valor ou desconto inválido."}), 400
     novo_cnpj = norm_doc(d.get("cliente_cnpj")) if "cliente_cnpj" in d else item.cliente_cnpj
-    nova_chave_nf = only_digits(d.get("nf_chave") or "") if "nf_chave" in d else item.nf_chave
-    if nova_chave_nf and len(nova_chave_nf) not in (44, 50):
-        return jsonify({"erro": "A chave de acesso da nota fiscal deve ter 44 ou 50 dígitos."}), 400
+    nova_chave_nf = _nf_chave_normalizar(d.get("nf_chave") or "") if "nf_chave" in d else item.nf_chave
+    if nova_chave_nf and (
+        not re.fullmatch(r"[0-9A-Z]{44,60}", nova_chave_nf)
+    ):
+        return jsonify({"erro": "A chave de acesso da nota fiscal deve conter de 44 a 60 caracteres alfanuméricos."}), 400
     nova_empresa = (to_num(d.get("empresa_id")) or None) if "empresa_id" in d else item.empresa_id
     if nova_empresa and not db.session.get(Empresa, nova_empresa):
         return jsonify({"erro": "A empresa emissora selecionada não foi encontrada."}), 400

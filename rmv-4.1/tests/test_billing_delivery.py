@@ -2435,6 +2435,30 @@ class BillingDeliveryTests(unittest.TestCase):
         self.assertEqual(metadata["nf_chave"], chave)
         self.assertEqual(metadata["nf_valor"], 5075.98)
 
+    def test_extracts_national_nfse_key_and_number_from_danfse_layout(self):
+        chave = "35499042239416796000101000000000002727017000E2H01"
+        texto = (
+            "CHAVE DE ACESSO DA NFS-e\n"
+            f"{chave}\n"
+            "NÚMERO DA NFS-e\n"
+            "27\n"
+            "SÉRIE DA NFS-e\n"
+            "6/2027\n"
+            "VALOR LÍQUIDO DA NFS-e\n"
+            "R$ 5.786,66\n"
+        )
+        page = SimpleNamespace(extract_text=lambda **kwargs: texto)
+        with patch("pypdf.PdfReader", return_value=SimpleNamespace(pages=[page])):
+            metadata = app_module._extrair_nf_metadata("nota.pdf")
+        self.assertEqual(metadata["nf_chave"], chave)
+        self.assertEqual(metadata["nf_numero"], "27")
+        self.assertEqual(metadata["nf_serie"], "6")
+        self.assertEqual(metadata["nf_valor"], 5786.66)
+
+    def test_nfse_key_normalization_preserves_letters(self):
+        chave = "35499042239416796000101000000000002727017000E2H01"
+        self.assertEqual(app_module._nf_chave_normalizar(f" {chave[:20]}-{chave[20:]} "), chave)
+
     def test_extracts_net_value_from_multicolumn_nfse_pdf(self):
         from reportlab.pdfgen import canvas
 
