@@ -3308,8 +3308,6 @@ def api_cobranca_faturamento_enviar(id):
         return jsonify({"erro": "Nota fiscal anexada não encontrada. Anexe novamente antes de enviar."}), 400
     empresa_fiscal_id = item.empresa_id or (cliente.empresa_id if cliente else None)
     fiscal = db.session.get(EmpresaFiscal, empresa_fiscal_id) if empresa_fiscal_id else None
-    if fiscal and fiscal.emissao_automatica:
-        return jsonify({"erro": "A emissão e a consulta de autorização da NFS-e ainda não estão disponíveis. O boleto e o envio permanecem bloqueados, mesmo com nota anexada."}), 409
     if nf_disponivel:
         metadata = _extrair_nf_metadata(nf_path)
         if metadata.get("nf_chave") and not item.nf_chave:
@@ -3692,6 +3690,21 @@ def api_cobranca_faturamento_enviar(id):
     item.inter_retry_lock_until = None
     item.inter_retry_base_url = ""
     item.inter_retry_enviando = False
+
+    # Emissão automática de NFS-e se configurada e faturamento enviado com sucesso
+    nfse_auto_resultado = None
+    if enviado and fiscal and fiscal.emissao_automatica:
+        try:
+            nfse_auto_resultado = _nfse_emitir_automatico(item, fiscal.ambiente)
+            if not nfse_auto_resultado["sucesso"]:
+                app.logger.warning("Emissão automática NFS-e falhou para faturamento %s: %s", item.id, nfse_auto_resultado["erros"])
+                item.envio_erro += " | NFS-e automática: " + "; ".join(nfse_auto_resultado["erros"])
+            else:
+                app.logger.info("Emissão automática NFS-e concluída para faturamento %s: %d notas", item.id, len(nfse_auto_resultado["notas"]))
+        except Exception as ex:
+            app.logger.exception("Erro inesperado na emissão automática NFS-e para faturamento %s", item.id)
+            item.envio_erro += f" | NFS-e automática: erro inesperado: {ex}"
+
     db.session.commit()
     audit_event(
         "faturamento_enviado",
@@ -3700,7 +3713,7 @@ def api_cobranca_faturamento_enviar(id):
         "faturamento_envio",
         item.id,
         enviado,
-        {"medicao_id": item.medicao_id, "inter_codigo": item.inter_codigo},
+        {"medicao_id": item.medicao_id, "inter_codigo": item.inter_codigo, "nfse_auto": bool(nfse_auto_resultado and nfse_auto_resultado["sucesso"])},
     )
     return jsonify(
         {
@@ -3818,6 +3831,7 @@ def api_faturamento_rateio_fiscal(id):
                 "desconto": descontos.get(i["id"], "0.00")
             } for i in itens],
             "salvo": bool(anterior), "desatualizado": desatualizado, "versao": versao,
+            "opcoes_nfse": anterior.get("opcoes_nfse") if anterior else None,
         })
     if item.status in ("enviado", "processando") or item.inter_retry_at or (
         item.inter_retry_lock_until and item.inter_retry_lock_until > utcnow()
@@ -3851,7 +3865,13 @@ def api_faturamento_rateio_fiscal(id):
         return jsonify({"erro": "O desconto de um serviço não pode superar seu valor."}), 409
     for i in itens:
         i["desconto"] = f'{valores[i["id"]]:.2f}'
+    # Opções de NFS-e para emissão automática (opcional)
+    opcoes_nfse = dados.get("opcoes_nfse") if isinstance(dados, dict) else None
+    if opcoes_nfse is not None and not isinstance(opcoes_nfse, dict):
+        return jsonify({"erro": "opcoes_nfse deve ser um objeto."}), 400
     snapshot = {"valor": str(item.valor), "desconto": str(item.desconto), "itens": itens}
+    if opcoes_nfse:
+        snapshot["opcoes_nfse"] = opcoes_nfse
     if registro:
         registro.dados = json.dumps(snapshot, ensure_ascii=False)
     else:
@@ -4096,6 +4116,805 @@ def api_faturamento_nfse_homologar(id):
         "servico_id": nota.servico_id, "numero": str(nota.numero), "serie": nota.serie,
         "estado": nota.estado, "chave": nota.chave or "", "retorno": nota.retorno or "",
     } for nota in notas], "aviso": "Teste de homologação: não libera boleto nem envia faturamento."})
+
+
+# ============================================================
+# Emissão de NFS-e em Produção
+# ============================================================
+
+def _nfse_emitir_certificado(empresa_id):
+    """Descriptografa certificado e senha da empresa (igual à homologação)."""
+    from cryptography.fernet import InvalidToken
+
+    fiscal = db.session.get(EmpresaFiscal, empresa_id)
+    if not fiscal or not fiscal.certificado_cifrado or fiscal.certificado_senha_cifrada is None:
+        raise ValueError("Salve o certificado A1 nos dados fiscais da empresa.")
+    try:
+        cifrador = _nfse_fernet()
+        return (
+            cifrador.decrypt(fiscal.certificado_cifrado),
+            cifrador.decrypt(fiscal.certificado_senha_cifrada.encode()).decode("utf-8"),
+        )
+    except (InvalidToken, UnicodeDecodeError):
+        raise ValueError("Não foi possível ler o certificado fiscal salvo. Confira a chave de criptografia do servidor.") from None
+
+
+def _nfse_emitir_contexto(item):
+    """Cria hash do contexto fiscal (igual à homologação)."""
+    itens = _faturamento_itens_fiscais(item)
+    rateio = db.session.get(FaturamentoRateioFiscal, item.id)
+    cliente = db.session.get(Cliente, item.cliente_id)
+    empresa = db.session.get(Empresa, item.empresa_id or cliente.empresa_id)
+    fiscal = db.session.get(EmpresaFiscal, empresa.id) if empresa else None
+    contrato = db.session.get(Contrato, item.contrato_id)
+    if not rateio or not empresa or not fiscal or not contrato:
+        raise ValueError("Os dados fiscais do faturamento não estão mais disponíveis.")
+    contexto = {
+        "itens": itens,
+        "rateio": rateio.dados,
+        "cliente_cnpj_atual": cliente.cnpj,
+        "empresa_cnpj": empresa.cnpj,
+        "contrato_numero": contrato.numero,
+        "faturamento": {campo: getattr(item, campo) for campo in (
+            "empresa_id", "cliente_id", "contrato_id", "cliente_nome", "cliente_cnpj",
+            "competencia", "valor", "desconto",
+        )},
+        "fiscal": {campo: getattr(fiscal, campo) for campo in (
+            "ambiente", "serie", "municipio_ibge", "simples_nacional",
+            "apuracao_simples", "regime_especial", "inscricao_municipal",
+        )},
+    }
+    return hashlib.sha256(json.dumps(contexto, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def _nfse_emitir_dados_dps(empresa, fiscal_empresa, fatura, servico, opcoes, numero, emitida_em, ambiente):
+    """Monta dados da DPS para emissão em produção (baseado em dados_dps_homologacao, mas para produção)."""
+    import re
+    from datetime import date
+    from decimal import Decimal, InvalidOperation
+
+    def _decimal(valor, campo, maximo=None):
+        try:
+            numero = Decimal(str(valor))
+            if (not numero.is_finite() or numero < 0 or numero != numero.quantize(Decimal("0.01"))
+                    or (maximo is not None and numero > maximo)):
+                raise ValueError
+        except (ValueError, InvalidOperation):
+            raise ValueError(f"{campo}: informe um valor válido com até duas casas decimais.") from None
+        return f"{numero:.2f}"
+
+    fiscal = servico["fiscal"]
+    if not isinstance(opcoes, dict):
+        raise ValueError("Informe os dados fiscais necessários para emissão.")
+    municipio = opcoes.get("municipio_prestacao", "")
+    if not isinstance(municipio, str) or not re.fullmatch(r"[0-9]{7}", municipio):
+        raise ValueError("Informe o município de prestação com sete dígitos IBGE.")
+    competencia = opcoes.get("data_competencia", "")
+    try:
+        if not isinstance(competencia, str) or date.fromisoformat(competencia).isoformat() != competencia:
+            raise ValueError
+    except ValueError:
+        raise ValueError("Informe a data de competência do serviço.") from None
+    if not fatura.get("competencia") or competencia[:7] != fatura["competencia"]:
+        raise ValueError("A data de competência deve pertencer ao mês do faturamento.")
+    if not fiscal_empresa.get("simples_nacional"):
+        raise ValueError("Informe a opção do Simples Nacional nos dados fiscais da empresa.")
+    if fiscal_empresa["simples_nacional"] == "3" and not fiscal_empresa.get("apuracao_simples"):
+        raise ValueError("Informe o regime de apuração do Simples Nacional.")
+    tributacao = {
+        "exigivel": "1", "nao_incidencia": "4",
+        "suspensa_judicial": "1", "suspensa_administrativa": "1",
+    }.get(fiscal.get("exigibilidade"))
+    if not tributacao:
+        raise ValueError("A emissão ainda não suporta a exigibilidade fiscal configurada para o serviço.")
+    if fiscal.get("iss_responsavel") not in ("nenhum", "tomador"):
+        raise ValueError("A emissão ainda não suporta retenção por intermediário.")
+    if Decimal(str(fiscal.get("deducoes", "0"))) != 0:
+        raise ValueError("A emissão ainda não suporta deduções fiscais.")
+    if fiscal.get("regra_limite_retencao", "nenhuma") != "nenhuma":
+        raise ValueError("A emissão ainda não suporta regras de limite de retenção.")
+    for tributo in ("pis", "cofins", "csll", "irrf", "inss"):
+        if fiscal.get(f"{tributo}_retido") or Decimal(str(fiscal.get(f"{tributo}_aliquota", "0"))) != 0:
+            raise ValueError(f"A emissão ainda não suporta a configuração de {tributo.upper()}.")
+    if any(Decimal(str(fiscal.get(campo, "0"))) != 0 for campo in ("ibs_estadual", "ibs_municipal", "cbs")):
+        raise ValueError("A emissão ainda não suporta alíquotas próprias de IBS/CBS.")
+    documento = re.sub(r"[^0-9]", "", fatura.get("cliente_cnpj") or "")
+    if len(documento) not in (11, 14) or not (fatura.get("cliente_nome") or "").strip():
+        raise ValueError("Informe nome e CPF/CNPJ do tomador no faturamento.")
+    prestador = {"CNPJ": empresa["cnpj"]}
+    if fiscal_empresa.get("inscricao_municipal"):
+        prestador["IM"] = fiscal_empresa["inscricao_municipal"]
+    regime = {"opSimpNac": fiscal_empresa["simples_nacional"]}
+    if fiscal_empresa.get("apuracao_simples"):
+        regime["regApTribSN"] = fiscal_empresa["apuracao_simples"]
+    regime["regEspTrib"] = fiscal_empresa["regime_especial"]
+    prestador["regTrib"] = regime
+    codigo = fiscal["tributacao_nacional"]
+    descricao = fiscal["descricao"].replace("{mes_referencia}", fatura["competencia"]).replace(
+        "{contrato_numero}", fatura.get("contrato_numero") or ""
+    ).strip()
+    cserv = {"cTribNac": codigo}
+    if fiscal.get("tributacao_municipal"):
+        cserv["cTribMun"] = fiscal["tributacao_municipal"]
+    cserv["xDescServ"] = descricao
+    if fiscal.get("nbs"):
+        cserv["cNBS"] = fiscal["nbs"]
+    iss = {"tribISSQN": tributacao}
+    if fiscal["exigibilidade"].startswith("suspensa_"):
+        processo = fiscal.get("processo_suspensao", "")
+        if not re.fullmatch(r"[0-9]{30}", processo):
+            raise ValueError("O processo de suspensão deve conter 30 dígitos.")
+        iss["exigSusp"] = {
+            "tpSusp": "1" if fiscal["exigibilidade"] == "suspensa_judicial" else "2",
+            "nProcesso": processo,
+        }
+    iss["tpRetISSQN"] = "2" if fiscal["iss_responsavel"] == "tomador" else "1"
+    aliquota = _decimal(fiscal.get("iss_aliquota"), "Alíquota ISS", Decimal("9.99"))
+    if Decimal(aliquota):
+        iss["pAliq"] = aliquota
+    tipo_total = opcoes.get("tipo_total_tributos")
+    if tipo_total == "nao_informar":
+        total = {"indTotTrib": "0"}
+    elif tipo_total == "percentuais":
+        total = {"pTotTrib": {
+            f"pTotTrib{rotulo}": _decimal(fiscal.get(campo), campo, Decimal("100"))
+            for campo, rotulo in (("ibpt_federal", "Fed"), ("ibpt_estadual", "Est"), ("ibpt_municipal", "Mun"))
+        }}
+    else:
+        raise ValueError("Selecione como informar os tributos aproximados; confirme a opção com o contador.")
+    valores = {"vServPrest": {"vServ": _decimal(servico["valor"], "Valor do serviço")}}
+    desconto = _decimal(servico["desconto"], "Desconto")
+    if Decimal(desconto):
+        valores["vDescCondIncond"] = {"vDescIncond": desconto}
+    valores["trib"] = {"tribMun": iss, "totTrib": total}
+    tpAmb = "1" if ambiente == "producao" else "2"
+    dados = {
+        "tpAmb": tpAmb, "dhEmi": emitida_em, "verAplic": "RMFacilities",
+        "serie": fiscal_empresa["serie"], "nDPS": str(numero), "dCompet": competencia,
+        "tpEmit": "1", "cLocEmi": fiscal_empresa["municipio_ibge"], "prest": prestador,
+        "toma": {"CNPJ" if len(documento) == 14 else "CPF": documento, "xNome": fatura["cliente_nome"].strip()},
+        "serv": {"locPrest": {"cLocPrestacao": municipio}, "cServ": cserv}, "valores": valores,
+    }
+    cst, classificacao = fiscal.get("ibs_cbs_cst"), fiscal.get("ibs_cbs_classificacao")
+    if cst or classificacao:
+        operacao = opcoes.get("ibs_codigo_operacao", "")
+        if not cst or not classificacao or not isinstance(operacao, str) or not re.fullmatch(r"[0-9]{6}", operacao):
+            raise ValueError("Informe CST, classificação e código de operação IBS/CBS.")
+        if opcoes.get("ibs_finalidade") != "0" or opcoes.get("ibs_destinatario") != "0":
+            raise ValueError("A emissão somente suporta emissão normal com o tomador como destinatário de IBS/CBS.")
+        dados["IBSCBS"] = {
+            "finNFSe": opcoes["ibs_finalidade"], "cIndOp": operacao, "indDest": opcoes["ibs_destinatario"],
+            "valores": {"trib": {"gIBSCBS": {"CST": cst, "cClassTrib": classificacao}}},
+        }
+    else:
+        raise ValueError("Informe CST e classificação IBS/CBS no serviço fiscal antes da emissão.")
+    return dados
+
+
+def _nfse_emitir_preparar(item, opcoes, ambiente):
+    """Prepara DPS para emissão em produção (espelha _nfse_homologacao_preparar)."""
+    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+    from nfse_dps import assinar_dps, gerar_dps
+    from nfse_sefin import identificador_dps
+
+    if db.engine.dialect.name != "sqlite":
+        raise ValueError("A reserva de DPS para emissão exige o banco SQLite.")
+    if ambiente not in ("homologacao", "producao"):
+        raise ValueError("Ambiente inválido. Use 'homologacao' ou 'producao'.")
+
+    marca = item.criado_em.isoformat()
+    lote = NfseHomologacaoLote(faturamento_id=item.id, faturamento_criado_em=marca, ambiente=ambiente)
+    db.session.add(lote)
+    db.session.flush()
+    db.session.expire_all()
+    item = db.session.get(FaturamentoEnvio, item.id)
+    if item.status not in ("pendente", "erro") or item.inter_retry_at or (
+        item.inter_retry_lock_until and item.inter_retry_lock_until > utcnow()
+    ):
+        raise ValueError("Aguarde o processamento ou retorne o faturamento para pendente antes da emissão.")
+    itens = _faturamento_itens_fiscais(item)
+    rateio = db.session.get(FaturamentoRateioFiscal, item.id)
+    if not rateio:
+        raise ValueError("Carregue e salve os descontos por serviço no faturamento antes da emissão.")
+    snapshot = json.loads(rateio.dados)
+    if (snapshot["valor"] != str(item.valor) or snapshot["desconto"] != str(item.desconto)
+            or [{k: v for k, v in i.items() if k != "desconto"} for i in snapshot["itens"]] != itens):
+        raise ValueError("O contrato ou os valores do faturamento mudaram. Recarregue e salve os descontos por serviço.")
+    cliente = db.session.get(Cliente, item.cliente_id)
+    empresa = db.session.get(Empresa, item.empresa_id or cliente.empresa_id)
+    fiscal = db.session.get(EmpresaFiscal, empresa.id) if empresa else None
+    if not empresa or not fiscal:
+        raise ValueError("Configure a NFS-e na empresa responsável pelo cliente.")
+    if fiscal.ambiente != ambiente:
+        raise ValueError(f"O ambiente da empresa ({fiscal.ambiente}) não corresponde ao solicitado ({ambiente}).")
+    if only_digits(cliente.cnpj or "") != only_digits(item.cliente_cnpj or ""):
+        raise ValueError("O CPF/CNPJ do faturamento não corresponde ao cliente do contrato.")
+    cnpj = only_digits(empresa.cnpj or "")
+    serie = str(int(fiscal.serie)) if re.fullmatch(r"[0-9]{1,5}", fiscal.serie or "") else ""
+    if not re.fullmatch(r"[0-9]{14}", cnpj) or not serie or not 1 <= int(serie) <= 49999:
+        raise ValueError("Confira o CNPJ e a série de aplicativo próprio da empresa.")
+    certificado, senha = _nfse_emitir_certificado(empresa.id)
+    contrato = db.session.get(Contrato, item.contrato_id)
+    empresa_dados = {"cnpj": cnpj}
+    fiscal_dados = {
+        campo: getattr(fiscal, campo) for campo in (
+            "ambiente", "serie", "municipio_ibge", "simples_nacional",
+            "apuracao_simples", "regime_especial", "inscricao_municipal",
+        )
+    }
+    fiscal_dados["serie"] = serie
+    fatura = {
+        "cliente_nome": item.cliente_nome, "cliente_cnpj": item.cliente_cnpj,
+        "competencia": item.competencia, "contrato_numero": contrato.numero,
+    }
+    tabela = NfseDpsSerie.__table__
+    agora = datetime.now(APP_TZ).replace(microsecond=0).isoformat()
+    for servico in snapshot["itens"]:
+        comando = sqlite_insert(tabela).values(cnpj=cnpj, ambiente=ambiente, serie=serie, ultimo_numero=1)
+        comando = comando.on_conflict_do_update(
+            index_elements=["cnpj", "ambiente", "serie"],
+            set_={"ultimo_numero": tabela.c.ultimo_numero + 1},
+            where=tabela.c.ultimo_numero < 999999999999999,
+        ).returning(tabela.c.ultimo_numero)
+        numero = db.session.execute(comando).scalar_one_or_none()
+        if numero is None:
+            raise ValueError("Numeração da DPS esgotada para esta série.")
+        dados = _nfse_emitir_dados_dps(empresa_dados, fiscal_dados, fatura, servico, opcoes, numero, agora, ambiente)
+        xml = assinar_dps(gerar_dps(dados), certificado, senha)
+        db.session.add(NfseHomologacao(
+            faturamento_id=item.id, faturamento_criado_em=marca, servico_id=servico["id"],
+            empresa_id=empresa.id, municipio=fiscal.municipio_ibge, cnpj=cnpj, serie=serie,
+            numero=numero, identificador=identificador_dps(fiscal.municipio_ibge, cnpj, serie, str(numero)),
+            xml_dps=xml, estado="preparada", ambiente=ambiente,
+        ))
+    lote.assinatura_contexto = _nfse_emitir_contexto(item)
+    db.session.commit()
+
+
+def _nfse_emitir_consultar(nota, certificado, senha):
+    """Consulta retorno da SEFIN para nota (espelha _nfse_homologacao_consultar)."""
+    from nfse_sefin import obter_chave_dps, obter_nfse, extrair_nfse_gerada
+
+    chave = obter_chave_dps(
+        nota.ambiente, nota.municipio, nota.cnpj, nota.serie, str(nota.numero), certificado, senha
+    )
+    resposta = obter_nfse(nota.ambiente, chave, certificado, senha)
+    resultado = extrair_nfse_gerada(resposta, nota.identificador, chave, nota.xml_dps)
+    return chave, resultado["xml"]
+
+
+def _nfse_emitir_processar(nota_id):
+    """Processa envio e consulta de nota em produção (espelha _nfse_homologacao_processar)."""
+    from nfse_sefin import enviar_dps_assinada, SefinErro, SefinRejeicao, SefinResultadoIncerto
+
+    nota = db.session.get(NfseHomologacao, nota_id)
+    if not nota or nota.estado in ("gerada", "rejeitada"):
+        return
+    if nota.estado == "enviando" and nota.iniciado_em and nota.iniciado_em > utcnow() - timedelta(seconds=60):
+        return
+    try:
+        certificado, senha = _nfse_emitir_certificado(nota.empresa_id)
+    except ValueError as ex:
+        nota.retorno = str(ex)
+        db.session.commit()
+        return
+    if nota.estado == "preparada":
+        atualizado = db.session.query(NfseHomologacao).filter_by(
+            id=nota_id, estado="preparada"
+        ).update({"estado": "enviando", "iniciado_em": utcnow()}, synchronize_session=False)
+        db.session.commit()
+        if not atualizado:
+            return
+        db.session.expire_all()
+        nota = db.session.get(NfseHomologacao, nota_id)
+        try:
+            enviar_dps_assinada(nota.ambiente, nota.xml_dps, certificado, senha)
+        except SefinRejeicao as ex:
+            db.session.query(NfseHomologacao).filter(
+                NfseHomologacao.id == nota_id, NfseHomologacao.estado.in_(("enviando", "indeterminada"))
+            ).update({"estado": "rejeitada", "retorno": json.dumps(ex.erros, ensure_ascii=False)[:4000]}, synchronize_session=False)
+            db.session.commit()
+            return
+        except (SefinErro, ValueError) as ex:
+            db.session.query(NfseHomologacao).filter(
+                NfseHomologacao.id == nota_id, NfseHomologacao.estado.in_(("enviando", "indeterminada"))
+            ).update({"estado": "indeterminada", "retorno": str(ex)}, synchronize_session=False)
+            db.session.commit()
+            return
+    try:
+        chave, xml = _nfse_emitir_consultar(nota, certificado, senha)
+        db.session.query(NfseHomologacao).filter(
+            NfseHomologacao.id == nota_id, NfseHomologacao.estado != "gerada"
+        ).update({
+            "estado": "gerada", "chave": chave, "xml_nfse": xml,
+            "retorno": "DPS localizada e NFS-e retornada. Assinatura da NFS-e e cancelamento não verificados.",
+        }, synchronize_session=False)
+    except (SefinErro, ValueError) as ex:
+        db.session.query(NfseHomologacao).filter(
+            NfseHomologacao.id == nota_id, NfseHomologacao.estado.in_(("enviando", "indeterminada"))
+        ).update({"estado": "indeterminada", "retorno": str(ex)}, synchronize_session=False)
+    db.session.commit()
+
+
+# ============================================================
+# Emissão Automática de NFS-e no Faturamento
+# ============================================================
+
+def _nfse_emitir_automatico(item, ambiente="producao"):
+    """Emissão automática de NFS-e para um faturamento já enviado.
+    Lê as opções do rateio fiscal e emite notas para todos os serviços.
+    Retorna dict com 'sucesso': bool, 'notas': list, 'erros': list.
+    """
+    from nfse_sefin import SefinErro
+
+    # Verificar configuração fiscal da empresa
+    cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
+    empresa_fiscal_id = item.empresa_id or (cliente.empresa_id if cliente else None)
+    fiscal = db.session.get(EmpresaFiscal, empresa_fiscal_id) if empresa_fiscal_id else None
+
+    if not fiscal:
+        return {"sucesso": False, "notas": [], "erros": ["Empresa não possui configuração fiscal (EmpresaFiscal)."]}
+    if not fiscal.emissao_automatica:
+        return {"sucesso": False, "notas": [], "erros": ["Emissão automática não está habilitada na configuração fiscal da empresa."]}
+    if fiscal.ambiente != ambiente:
+        return {"sucesso": False, "notas": [], "erros": [f"Ambiente da empresa ({fiscal.ambiente}) diferente do solicitado ({ambiente})."]}
+
+    # Verificar rateio fiscal
+    rateio = db.session.get(FaturamentoRateioFiscal, item.id)
+    if not rateio:
+        return {"sucesso": False, "notas": [], "erros": ["Rateio fiscal não salvo. Carregue e salve os descontos por serviço antes da emissão."]}
+
+    snapshot = json.loads(rateio.dados)
+    opcoes_nfse = snapshot.get("opcoes_nfse")
+    if not opcoes_nfse:
+        return {"sucesso": False, "notas": [], "erros": ["Opções de NFS-e (município, competência, etc.) não configuradas no rateio fiscal."]}
+
+    # Validar opções obrigatórias
+    campos_obrigatorios = ["municipio_prestacao", "data_competencia", "tipo_total_tributos",
+                           "ibs_codigo_operacao", "ibs_finalidade", "ibs_destinatario"]
+    for campo in campos_obrigatorios:
+        if not opcoes_nfse.get(campo):
+            return {"sucesso": False, "notas": [], "erros": [f"Opção de NFS-e obrigatória não preenchida: {campo}"]}
+
+    # Verificar se faturamento pode ser processado
+    if item.status not in ("enviado", "pendente", "erro"):
+        return {"sucesso": False, "notas": [], "erros": [f"Faturamento com status '{item.status}' não permite emissão automática."]}
+
+    # Preparar DPS (criar lote e notas)
+    try:
+        _nfse_emitir_preparar(item, opcoes_nfse, ambiente)
+    except (ValueError, SefinErro) as ex:
+        db.session.rollback()
+        return {"sucesso": False, "notas": [], "erros": [f"Erro ao preparar DPS: {ex}"]}
+    except IntegrityError:
+        db.session.rollback()
+        return {"sucesso": False, "notas": [], "erros": ["Outra emissão fiscal foi iniciada simultaneamente."]}
+    except OperationalError:
+        db.session.rollback()
+        return {"sucesso": False, "notas": [], "erros": ["Banco ocupado. Tente novamente."]}
+
+    # Processar cada nota
+    ids = [row.id for row in NfseHomologacao.query.filter_by(faturamento_id=item.id).order_by(NfseHomologacao.id).all()]
+    resultados = []
+    erros = []
+
+    for nota_id in ids:
+        nota = db.session.get(NfseHomologacao, nota_id)
+        if not nota:
+            continue
+        try:
+            _nfse_emitir_processar(nota_id)
+            db.session.expire_all()
+            nota_atualizada = db.session.get(NfseHomologacao, nota_id)
+            resultados.append({
+                "servico_id": nota_atualizada.servico_id,
+                "numero": str(nota_atualizada.numero),
+                "serie": nota_atualizada.serie,
+                "estado": nota_atualizada.estado,
+                "chave": nota_atualizada.chave or "",
+                "retorno": nota_atualizada.retorno or "",
+                "ambiente": nota_atualizada.ambiente,
+            })
+            if nota_atualizada.estado != "gerada":
+                erros.append(f"Serviço {nota_atualizada.servico_id}: {nota_atualizada.retorno}")
+        except Exception as ex:
+            db.session.query(NfseHomologacao).filter(
+                NfseHomologacao.id == nota_id, NfseHomologacao.estado.in_(("enviando", "indeterminada"))
+            ).update({"estado": "indeterminada", "retorno": str(ex)[:4000]}, synchronize_session=False)
+            db.session.commit()
+            erros.append(f"Serviço {nota.servico_id}: {ex}")
+
+    sucesso = len(erros) == 0
+    return {"sucesso": sucesso, "notas": resultados, "erros": erros}
+
+
+@app.route("/api/cobranca/faturamento/<int:id>/nfse/emitir", methods=["POST"])
+@lr
+def api_faturamento_nfse_emitir(id):
+    from nfse_sefin import SefinErro
+
+    if not is_owner_user():
+        return jsonify({"erro": "Acesso negado"}), 403
+    item = db.get_or_404(FaturamentoEnvio, id)
+    lote = db.session.get(NfseHomologacaoLote, id)
+    if lote and lote.faturamento_criado_em != item.criado_em.isoformat():
+        return jsonify({"erro": "Existe uma emissão fiscal anterior para este identificador. Solicite conferência antes de continuar."}), 409
+    if not lote:
+        try:
+            _nfse_emitir_preparar(item, request.get_json(silent=True), "producao")
+        except (ValueError, SefinErro) as ex:
+            db.session.rollback()
+            return jsonify({"erro": str(ex)}), 400
+        except IntegrityError:
+            db.session.rollback()
+            return jsonify({"erro": "Outra emissão fiscal foi iniciada. Recarregue o faturamento para consultar o resultado."}), 409
+        except OperationalError:
+            db.session.rollback()
+            return jsonify({"erro": "O banco está ocupado. Recarregue o faturamento e confira a emissão antes de tentar novamente."}), 409
+    ids = [row.id for row in NfseHomologacao.query.filter_by(faturamento_id=id).order_by(NfseHomologacao.id).all()]
+    for nota_id in ids:
+        nota = db.session.get(NfseHomologacao, nota_id)
+        if nota.estado == "preparada":
+            if item.status not in ("pendente", "erro") or item.inter_retry_at or (
+                item.inter_retry_lock_until and item.inter_retry_lock_until > utcnow()
+            ):
+                return jsonify({"erro": "O faturamento não está disponível para enviar as DPS restantes."}), 409
+            try:
+                contexto = _nfse_emitir_contexto(item)
+            except ValueError:
+                contexto = ""
+            if not lote:
+                lote = db.session.get(NfseHomologacaoLote, id)
+            if not lote.assinatura_contexto or contexto != lote.assinatura_contexto:
+                return jsonify({"erro": "Os dados do faturamento ou da configuração fiscal mudaram após a preparação. As DPS restantes não serão enviadas; solicite conferência."}), 409
+        try:
+            _nfse_emitir_processar(nota_id)
+        except Exception as ex:
+            db.session.query(NfseHomologacao).filter(
+                NfseHomologacao.id == nota_id, NfseHomologacao.estado.in_(("enviando", "indeterminada"))
+            ).update({"estado": "indeterminada", "retorno": str(ex)[:4000]}, synchronize_session=False)
+            db.session.commit()
+            db.session.expire_all()
+            break
+        db.session.expire_all()
+        if db.session.get(NfseHomologacao, nota_id).estado != "gerada":
+            break
+    notas = NfseHomologacao.query.filter_by(faturamento_id=id).order_by(NfseHomologacao.id).all()
+    return jsonify({"notas": [{
+        "servico_id": nota.servico_id, "numero": str(nota.numero), "serie": nota.serie,
+        "estado": nota.estado, "chave": nota.chave or "", "retorno": nota.retorno or "",
+        "ambiente": nota.ambiente,
+    } for nota in notas], "aviso": "Emissão em produção: a NFS-e foi gerada na SEFIN Nacional. Confira a chave e o XML antes de enviar ao cliente."})
+
+
+@app.route("/api/cobranca/faturamento/<int:id>/nfse/emitir-automatico", methods=["POST"])
+@lr
+def api_faturamento_nfse_emitir_automatico(id):
+    """Dispara emissão automática de NFS-e manualmente para um faturamento."""
+    if not is_owner_user():
+        return jsonify({"erro": "Acesso negado"}), 403
+
+    item = db.get_or_404(FaturamentoEnvio, id)
+
+    # Verificar se empresa tem emissão automática configurada
+    cliente = db.session.get(Cliente, item.cliente_id) if item.cliente_id else None
+    empresa_fiscal_id = item.empresa_id or (cliente.empresa_id if cliente else None)
+    fiscal = db.session.get(EmpresaFiscal, empresa_fiscal_id) if empresa_fiscal_id else None
+
+    if not fiscal:
+        return jsonify({"erro": "Empresa não possui configuração fiscal."}), 400
+    if not fiscal.emissao_automatica:
+        return jsonify({"erro": "Emissão automática não está habilitada para esta empresa."}), 400
+
+    # Usar ambiente da configuração fiscal
+    ambiente = fiscal.ambiente
+
+    try:
+        resultado = _nfse_emitir_automatico(item, ambiente)
+        return jsonify({
+            "ok": resultado["sucesso"],
+            "notas": resultado["notas"],
+            "erros": resultado["erros"],
+            "aviso": "Emissão automática manual concluída." if resultado["sucesso"] else "Emissão automática falhou. Verifique os erros."
+        }), (200 if resultado["sucesso"] else 400)
+    except Exception as ex:
+        app.logger.exception("Erro na emissão automática manual para faturamento %s", id)
+        return jsonify({"erro": f"Erro interno: {ex}"}), 500
+
+
+# ============================================================
+# Consulta de Situação de NFS-e na SEFIN
+# ============================================================
+
+def _nfse_consultar_situacao(nota_id):
+    """Consulta a situação de uma NFS-e na SEFIN e atualiza o registro no banco.
+    Espelha _nfse_homologacao_consultar e _nfse_emitir_consultar, mas serve para
+    consultar notas já emitidas (qualquer ambiente) e atualizar seu estado.
+    """
+    from nfse_sefin import obter_chave_dps, obter_nfse, extrair_nfse_gerada, SefinErro, SefinResultadoIncerto
+
+    nota = db.session.get(NfseHomologacao, nota_id)
+    if not nota:
+        return
+    # Se já tem estado definitivo e chave, não precisa consultar novamente
+    # (exceto se quiser forçar - mas por padrão não forçamos)
+    if nota.estado in ("gerada", "rejeitada", "cancelada") and nota.chave:
+        return
+
+    try:
+        certificado, senha = _nfse_emitir_certificado(nota.empresa_id)
+    except ValueError as ex:
+        nota.retorno = str(ex)
+        db.session.commit()
+        return
+
+    try:
+        # Obter chave da DPS na SEFIN
+        chave = obter_chave_dps(
+            nota.ambiente, nota.municipio, nota.cnpj, nota.serie, str(nota.numero), certificado, senha
+        )
+        # Consultar NFS-e pela chave
+        resposta = obter_nfse(nota.ambiente, chave, certificado, senha)
+        # Extrair XML e validar
+        resultado = extrair_nfse_gerada(resposta, nota.identificador, chave, nota.xml_dps)
+
+        # Mapear código de status para estado
+        codigo = resultado.get("codigo", "")
+        if codigo == "100":
+            estado = "gerada"
+            msg_retorno = "NFS-e autorizada na SEFIN."
+        elif codigo in ("102", "103", "107"):
+            estado = "cancelada"
+            msg_retorno = "NFS-e cancelada na SEFIN."
+        else:
+            estado = "indeterminada"
+            msg_retorno = f"NFS-e retornada com código de status: {codigo}"
+
+        db.session.query(NfseHomologacao).filter(
+            NfseHomologacao.id == nota_id
+        ).update({
+            "estado": estado,
+            "chave": chave,
+            "xml_nfse": resultado["xml"],
+            "retorno": msg_retorno,
+        }, synchronize_session=False)
+
+    except SefinResultadoIncerto as ex:
+        # Resultado incerto - DPS pode não ter sido processada ainda
+        db.session.query(NfseHomologacao).filter(
+            NfseHomologacao.id == nota_id
+        ).update({"estado": "indeterminada", "retorno": str(ex)}, synchronize_session=False)
+    except SefinErro as ex:
+        # Erro na comunicação
+        db.session.query(NfseHomologacao).filter(
+            NfseHomologacao.id == nota_id
+        ).update({"estado": "indeterminada", "retorno": str(ex)}, synchronize_session=False)
+    except ValueError as ex:
+        # Erro de validação (ex: XML inválido)
+        db.session.query(NfseHomologacao).filter(
+            NfseHomologacao.id == nota_id
+        ).update({"estado": "indeterminada", "retorno": str(ex)}, synchronize_session=False)
+
+    db.session.commit()
+
+
+# ============================================================
+# Cancelamento de NFS-e na SEFIN
+# ============================================================
+
+def _nfse_cancelar_preparar(nota_id, motivo, codigo_motivo="1"):
+    """Prepara o XML de pedido de cancelamento assinado.
+    Retorna tupla (xml_assinado, nota, certificado, senha).
+    """
+    from nfse_eventos import gerar_pedido_cancelamento, assinar_pedido_cancelamento
+    from datetime import datetime
+
+    nota = db.session.get(NfseHomologacao, nota_id)
+    if not nota:
+        raise ValueError("Nota fiscal não encontrada.")
+    if nota.estado != "gerada":
+        raise ValueError(f"Não é possível cancelar nota com estado '{nota.estado}'. Apenas notas 'geradas' podem ser canceladas.")
+    if not nota.chave:
+        raise ValueError("A nota não possui chave de acesso. Consulte a situação antes de cancelar.")
+
+    certificado, senha = _nfse_emitir_certificado(nota.empresa_id)
+
+    # CNPJ da empresa emissora (autor do cancelamento)
+    empresa = db.session.get(Empresa, nota.empresa_id)
+    if not empresa or not empresa.cnpj:
+        raise ValueError("Empresa emissora não encontrada ou sem CNPJ.")
+    cnpj_autor = only_digits(empresa.cnpj)
+    if not re.fullmatch(r"[0-9]{14}", cnpj_autor):
+        raise ValueError("CNPJ da empresa emissora inválido.")
+
+    # Data/hora do evento no formato ISO 8601 com timezone
+    data_hora = datetime.now(APP_TZ).replace(microsecond=0).isoformat()
+
+    # Gerar XML do pedido de cancelamento
+    xml_pedido = gerar_pedido_cancelamento(
+        ambiente=nota.ambiente,
+        chave=nota.chave,
+        cnpj_autor=cnpj_autor,
+        data_hora=data_hora,
+        codigo_motivo=codigo_motivo,
+        motivo=motivo,
+    )
+
+    # Assinar o pedido
+    xml_assinado = assinar_pedido_cancelamento(xml_pedido, certificado, senha)
+
+    return xml_assinado, nota, certificado, senha
+
+
+def _nfse_cancelar_enviar(nota_id, motivo, codigo_motivo="1"):
+    """Envia o pedido de cancelamento para a SEFIN e atualiza o estado da nota."""
+    from nfse_sefin import enviar_pedido_cancelamento, obter_evento_cancelamento, SefinErro, SefinResultadoIncerto
+
+    # Preparar XML assinado
+    xml_assinado, nota, certificado, senha = _nfse_cancelar_preparar(nota_id, motivo, codigo_motivo)
+
+    try:
+        # Enviar pedido de cancelamento
+        resposta = enviar_pedido_cancelamento(
+            ambiente=nota.ambiente,
+            chave=nota.chave,
+            xml=xml_assinado,
+            certificado=certificado,
+            senha=senha,
+        )
+
+        # A resposta da SEFIN para cancelamento é assíncrona.
+        # Consultar o evento de cancelamento para confirmar.
+        # Nota: o cancelamento pode não ser imediato; tentamos consultar uma vez.
+        try:
+            resposta_evento = obter_evento_cancelamento(
+                ambiente=nota.ambiente,
+                chave=nota.chave,
+                certificado=certificado,
+                senha=senha,
+            )
+            # Se chegou aqui, o cancelamento foi processado
+            from nfse_eventos import conferir_evento_cancelamento
+            # Obter certificado público da nota para verificação
+            # Usamos o certificado da empresa emissora
+            xml_evento = conferir_evento_cancelamento(
+                resposta=resposta_evento,
+                ambiente=nota.ambiente,
+                chave=nota.chave,
+                pedido_assinado=xml_assinado,
+                certificado_confiavel=certificado,  # certificado é o PEM da chave privada+certificado
+            )
+            # Se conferir_evento_cancelamento não lançou exceção, cancelamento confirmado
+            msg_retorno = "Cancelamento confirmado na SEFIN."
+            estado = "cancelada"
+        except SefinResultadoIncerto as ex:
+            # Cancelamento pode ainda estar processando
+            msg_retorno = f"Pedido de cancelamento enviado. Aguardando processamento: {ex}"
+            estado = "cancelamento_pendente"
+        except Exception as ex:
+            # Outro erro na conferência
+            msg_retorno = f"Pedido de cancelamento enviado, mas erro ao confirmar: {ex}"
+            estado = "cancelamento_pendente"
+
+    except SefinErro as ex:
+        msg_retorno = f"Erro ao enviar cancelamento: {ex}"
+        estado = "indeterminada"
+    except ValueError as ex:
+        msg_retorno = f"Erro de validação: {ex}"
+        estado = "indeterminada"
+
+    # Atualizar estado da nota
+    db.session.query(NfseHomologacao).filter(
+        NfseHomologacao.id == nota_id
+    ).update({
+        "estado": estado,
+        "retorno": msg_retorno,
+    }, synchronize_session=False)
+    db.session.commit()
+
+    return {"estado": estado, "retorno": msg_retorno, "chave": nota.chave}
+
+
+@app.route("/api/cobranca/faturamento/<int:id>/nfse/cancelar", methods=["POST"])
+@lr
+def api_faturamento_nfse_cancelar(id):
+    """Cancela uma NFS-e emitida na SEFIN."""
+    if not is_owner_user():
+        return jsonify({"erro": "Acesso negado"}), 403
+
+    item = db.get_or_404(FaturamentoEnvio, id)
+    dados = request.get_json(silent=True) or {}
+    servico_id = dados.get("servico_id")
+    motivo = dados.get("motivo", "").strip()
+    codigo_motivo = str(dados.get("codigo_motivo", "1"))
+
+    if not servico_id:
+        return jsonify({"erro": "Informe o servico_id da nota a ser cancelada."}), 400
+    if not motivo or len(motivo) < 15:
+        return jsonify({"erro": "Informe o motivo do cancelamento (mínimo 15 caracteres)."}), 400
+    if codigo_motivo not in ("1", "2", "9"):
+        return jsonify({"erro": "Código de motivo inválido. Use 1, 2 ou 9."}), 400
+
+    # Buscar a nota pelo faturamento_id e servico_id
+    nota = NfseHomologacao.query.filter_by(faturamento_id=id, servico_id=servico_id).first()
+    if not nota:
+        return jsonify({"erro": "Nota fiscal não encontrada para este faturamento e serviço."}), 404
+
+    try:
+        resultado = _nfse_cancelar_enviar(nota.id, motivo, codigo_motivo)
+        return jsonify({"ok": True, **resultado})
+    except ValueError as ex:
+        return jsonify({"erro": str(ex)}), 400
+    except Exception as ex:
+        app.logger.exception("Erro ao cancelar NFS-e")
+        return jsonify({"erro": f"Erro interno: {ex}"}), 500
+
+
+@app.route("/api/cobranca/faturamento/<int:id>/nfse/situacao", methods=["GET"])
+@lr
+def api_faturamento_nfse_situacao(id):
+    """Consulta a situação de todas as NFS-e de um faturamento na SEFIN."""
+    if not is_owner_user():
+        return jsonify({"erro": "Acesso negado"}), 403
+
+    item = db.get_or_404(FaturamentoEnvio, id)
+
+    # Buscar todas as notas do faturamento
+    notas = NfseHomologacao.query.filter_by(faturamento_id=id).order_by(NfseHomologacao.id).all()
+
+    if not notas:
+        return jsonify({"erro": "Nenhuma nota fiscal encontrada para este faturamento."}), 404
+
+    # Consultar situação de cada nota que não esteja em estado definitivo
+    for nota in notas:
+        if nota.estado not in ("gerada", "rejeitada", "cancelada") or not nota.chave:
+            try:
+                _nfse_consultar_situacao(nota.id)
+            except Exception as ex:
+                app.logger.warning("Erro ao consultar situação da nota %s: %s", nota.id, ex)
+                # Continua para as próximas notas
+
+    # Recarregar notas atualizadas
+    db.session.expire_all()
+    notas = NfseHomologacao.query.filter_by(faturamento_id=id).order_by(NfseHomologacao.id).all()
+
+    return jsonify({
+        "notas": [{
+            "servico_id": nota.servico_id,
+            "numero": str(nota.numero),
+            "serie": nota.serie,
+            "estado": nota.estado,
+            "chave": nota.chave or "",
+            "retorno": nota.retorno or "",
+            "ambiente": nota.ambiente,
+        } for nota in notas],
+        "aviso": "Consulta de situação na SEFIN concluída. Estados possíveis: gerada (autorizada), rejeitada, cancelada, indeterminada (aguardando processamento ou erro)."
+    })
+
+
+@app.route("/api/cobranca/faturamento/<int:id>/nfse/xml/<int:servico_id>", methods=["GET"])
+@lr
+def api_faturamento_nfse_xml(id, servico_id):
+    """Download do XML da NFS-e emitida."""
+    if not is_owner_user():
+        return jsonify({"erro": "Acesso negado"}), 403
+
+    nota = NfseHomologacao.query.filter_by(faturamento_id=id, servico_id=servico_id).first()
+    if not nota:
+        return jsonify({"erro": "Nota fiscal não encontrada para este faturamento e serviço."}), 404
+
+    if not nota.xml_nfse:
+        return jsonify({"erro": "XML da NFS-e não disponível. A nota pode não ter sido emitida ou ainda está processando."}), 400
+
+    if nota.estado != "gerada":
+        return jsonify({"erro": f"Nota não está em estado 'gerada' (estado atual: {nota.estado})."}), 400
+
+    # Preparar resposta com XML
+    filename = f"nfse_{nota.numero}_{nota.serie}.xml"
+    response = make_response(nota.xml_nfse)
+    response.headers["Content-Type"] = "application/xml; charset=utf-8"
+    response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
 
 
 def _faturamento_cancelar_boleto_inter(item, motivo):
@@ -4906,6 +5725,11 @@ class Empresa(db.Model):
         )
         d.pop("inter_client_secret", None)
         d.pop("inter_cert_senha", None)
+        # Configuração fiscal NFS-e
+        fiscal = self.config_fiscal_nfse
+        d["nfse_emissao_automatica"] = bool(fiscal and fiscal.emissao_automatica)
+        d["nfse_ambiente"] = fiscal.ambiente if fiscal else "homologacao"
+        d["nfse_certificado_configurado"] = bool(fiscal and fiscal.certificado_cifrado)
         return d
 
 
@@ -6421,6 +7245,7 @@ class NfseHomologacaoLote(db.Model):
     faturamento_id = db.Column(db.Integer, primary_key=True)
     faturamento_criado_em = db.Column(db.String(40), nullable=False)
     assinatura_contexto = db.Column(db.String(64), default="")
+    ambiente = db.Column(db.String(20), default="homologacao")
     criado_em = db.Column(db.DateTime, default=utcnow)
 
 
@@ -6443,6 +7268,7 @@ class NfseHomologacao(db.Model):
     chave = db.Column(db.String(50), default="")
     xml_nfse = db.Column(db.LargeBinary)
     retorno = db.Column(db.Text, default="")
+    ambiente = db.Column(db.String(20), default="homologacao")
     iniciado_em = db.Column(db.DateTime)
     criado_em = db.Column(db.DateTime, default=utcnow)
 
@@ -47407,7 +48233,8 @@ with app.app_context(), _StartupSchemaLock():
     os.makedirs(DATA_DIR, exist_ok=True)
     os.makedirs(UPLOAD_ROOT, exist_ok=True)
     _create_all_safe()
-    ensure_cols("nfse_homologacao_lote", ['assinatura_contexto VARCHAR(64) DEFAULT ""'])
+    ensure_cols("nfse_homologacao_lote", ['assinatura_contexto VARCHAR(64) DEFAULT ""', 'ambiente VARCHAR(20) DEFAULT "homologacao"'])
+    ensure_cols("nfse_homologacao", ['ambiente VARCHAR(20) DEFAULT "homologacao"'])
     ensure_cols(
         "faturamento_envio",
         [

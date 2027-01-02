@@ -1119,6 +1119,11 @@
             <div class="f"><label>IBS/CBS: destinatário</label><select id="fat-nfse-destinatario"><option value="">Selecione</option><option value="0">O próprio tomador</option></select></div>
           </div>
           <button type="button" class="btn b-gh b-sm" onclick="fatNfseHomologar()">Enviar ou consultar teste na SEFIN</button>
+          <button type="button" class="btn b-vm b-sm" onclick="fatNfseEmitir()" style="margin-left:8px">Emitir NFS-e (produção)</button>
+          <button type="button" class="btn b-ci b-sm" onclick="fatNfseSituacao()" style="margin-left:8px">Consultar situação na SEFIN</button>
+          <button type="button" class="btn b-vm b-sm" onclick="fatNfseCancelar()" style="margin-left:8px" id="fat-nfse-cancelar-btn" hidden>Cancelar nota na SEFIN</button>
+          <button type="button" class="btn b-am b-sm" onclick="fatNfseEmitirAutomatico()" style="margin-left:8px" id="fat-nfse-auto-btn" hidden>Emitir NFS-e automática</button>
+          <button type="button" class="btn b-gh b-sm" onclick="fatNfseBaixarXml()" style="margin-left:8px" id="fat-nfse-xml-btn" hidden>Baixar XML da nota</button>
           <div id="fat-nfse-teste-status" class="hint" role="status" style="white-space:pre-wrap"></div>
           {% endif %}
         </div>
@@ -21017,6 +21022,119 @@ async function fatNfseHomologar(){return fatDetalheOperacao(async()=>{
   status.textContent=r.notas.map(n=>`Serviço ${n.servico_id}: DPS ${n.numero}/${n.serie} — ${n.estado}. ${n.retorno}`).join('\n')+'\n'+r.aviso;
   rmMostrarAviso(status.textContent);
 });}
+async function fatNfseEmitir(){return fatDetalheOperacao(async()=>{
+  if(fatDetalheTemAlteracoes()){fatDetalheStatus('Salve o faturamento e os descontos por serviço antes da emissão.');return;}
+  const dados={
+    municipio_prestacao:document.getElementById('fat-nfse-municipio').value.trim(),
+    data_competencia:document.getElementById('fat-nfse-competencia').value,
+    tipo_total_tributos:document.getElementById('fat-nfse-total').value,
+    ibs_codigo_operacao:document.getElementById('fat-nfse-operacao').value.trim(),
+    ibs_finalidade:document.getElementById('fat-nfse-finalidade').value,
+    ibs_destinatario:document.getElementById('fat-nfse-destinatario').value,
+  };
+  if(!confirm('EMITIR NFS-E EM PRODUÇÃO? Esta ação envia a DPS para a SEFIN Nacional e gera a nota fiscal real. Confirme que os dados fiscais estão corretos e a empresa está configurada para ambiente de produção.'))return;
+  const status=document.getElementById('fat-nfse-teste-status');
+  status.textContent='Emitindo NFS-e na SEFIN de produção...';
+  const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/nfse/emitir','POST',dados);
+  if(r?.erro){status.textContent=r.erro;fatDetalheStatus(r.erro);return;}
+  if(!Array.isArray(r?.notas)){status.textContent='Não foi possível confirmar o resultado da emissão.';fatDetalheStatus(status.textContent);return;}
+  status.textContent=r.notas.map(n=>`Serviço ${n.servico_id}: DPS ${n.numero}/${n.serie} (${n.ambiente}) — ${n.estado}. ${n.retorno}`).join('\n')+'\n'+(r.aviso||'');
+  rmMostrarAviso(status.textContent);
+});}
+async function fatNfseSituacao(){return fatDetalheOperacao(async()=>{
+  const status=document.getElementById('fat-nfse-teste-status');
+  status.textContent='Consultando situação das NFS-e na SEFIN...';
+  const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/nfse/situacao');
+  if(r?.erro){status.textContent=r.erro;fatDetalheStatus(r.erro);return;}
+  if(!Array.isArray(r?.notas)){status.textContent='Não foi possível confirmar o resultado da consulta.';fatDetalheStatus(status.textContent);return;}
+  status.textContent=r.notas.map(n=>`Serviço ${n.servico_id}: DPS ${n.numero}/${n.serie} (${n.ambiente}) — ${n.estado}. ${n.retorno}`).join('\n')+'\n'+(r.aviso||'');
+  rmMostrarAviso(status.textContent);
+});}
+async function fatNfseCancelar(){return fatDetalheOperacao(async()=>{
+  const status=document.getElementById('fat-nfse-teste-status');
+  // Primeiro consultar situação para saber quais notas estão "geradas"
+  const rSit=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/nfse/situacao');
+  if(rSit?.erro){status.textContent=rSit.erro;fatDetalheStatus(rSit.erro);return;}
+  if(!Array.isArray(rSit?.notas)){status.textContent='Não foi possível obter notas.';fatDetalheStatus(status.textContent);return;}
+  const notasGeradas=rSit.notas.filter(n=>n.estado==='gerada' && n.chave);
+  if(!notasGeradas.length){status.textContent='Nenhuma nota emitida (estado "gerada") encontrada para cancelar.';fatDetalheStatus(status.textContent);return;}
+  // Se houver mais de uma nota gerada, pedir para escolher
+  let servicoId;
+  if(notasGeradas.length===1){
+    servicoId=notasGeradas[0].servico_id;
+  }else{
+    const opcoes=notasGeradas.map(n=>`Serviço ${n.servico_id}: DPS ${n.numero}/${n.serie} (${n.ambiente})`).join('\n');
+    const escolha=prompt('Múltiplas notas emitidas encontradas:\n'+opcoes+'\n\nDigite o ID do serviço a cancelar:');
+    if(!escolha)return;
+    servicoId=parseInt(escolha,10);
+    if(!notasGeradas.some(n=>n.servico_id===servicoId)){status.textContent='ID de serviço inválido.';fatDetalheStatus(status.textContent);return;}
+  }
+  const motivo=prompt('Motivo do cancelamento (mínimo 15 caracteres):');
+  if(!motivo || motivo.length<15){status.textContent='Motivo inválido (mínimo 15 caracteres).';fatDetalheStatus(status.textContent);return;}
+  const codigoMotivo=prompt('Código do motivo (1=Erro de emissão, 2=Serviço não prestado, 9=Outros):','1');
+  if(!['1','2','9'].includes(codigoMotivo)){status.textContent='Código de motivo inválido.';fatDetalheStatus(status.textContent);return;}
+  if(!confirm('CONFIRMAR CANCELAMENTO DE NFS-E?\nEsta ação é irreversível. A nota será cancelada na SEFIN Nacional.'))return;
+  status.textContent='Enviando pedido de cancelamento para a SEFIN...';
+  const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/nfse/cancelar','POST',{servico_id:servicoId,motivo,codigo_motivo:codigoMotivo});
+  if(r?.erro){status.textContent=r.erro;fatDetalheStatus(r.erro);return;}
+  status.textContent=`Cancelamento: ${r.estado}. ${r.retorno}`;
+  rmMostrarAviso(status.textContent);
+  // Atualizar visibilidade do botão
+  await fatDetalheCarregar(_fatDetalheId);
+});}
+async function fatNfseEmitirAutomatico(){return fatDetalheOperacao(async()=>{
+  const status=document.getElementById('fat-nfse-teste-status');
+  if(!confirm('Disparar emissão automática de NFS-e para este faturamento?\nSerão emitidas notas para todos os serviços do rateio fiscal.'))return;
+  status.textContent='Emitindo NFS-e automaticamente...';
+  const r=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/nfse/emitir-automatico','POST',{});
+  if(r?.erro){status.textContent=r.erro;fatDetalheStatus(r.erro);return;}
+  if(!Array.isArray(r?.notas)){status.textContent='Não foi possível confirmar o resultado da emissão.';fatDetalheStatus(status.textContent);return;}
+  status.textContent=r.notas.map(n=>`Serviço ${n.servico_id}: DPS ${n.numero}/${n.serie} (${n.ambiente}) — ${n.estado}. ${n.retorno}`).join('\n')+'\n'+(r.aviso||'');
+  rmMostrarAviso(status.textContent);
+  await fatDetalheCarregar(_fatDetalheId);
+});}
+async function fatNfseBaixarXml(){return fatDetalheOperacao(async()=>{
+  const status=document.getElementById('fat-nfse-teste-status');
+  // Primeiro consultar situação para saber quais notas têm XML
+  const rSit=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/nfse/situacao');
+  if(rSit?.erro){status.textContent=rSit.erro;fatDetalheStatus(rSit.erro);return;}
+  if(!Array.isArray(rSit?.notas)){status.textContent='Não foi possível obter notas.';fatDetalheStatus(status.textContent);return;}
+  const notasComXml=rSit.notas.filter(n=>n.estado==='gerada' && n.chave);
+  if(!notasComXml.length){status.textContent='Nenhuma nota emitida (estado "gerada") encontrada para baixar XML.';fatDetalheStatus(status.textContent);return;}
+  // Se houver mais de uma nota gerada, pedir para escolher
+  let servicoId;
+  if(notasComXml.length===1){
+    servicoId=notasComXml[0].servico_id;
+  }else{
+    const opcoes=notasComXml.map(n=>`Serviço ${n.servico_id}: DPS ${n.numero}/${n.serie} (${n.ambiente})`).join('\n');
+    const escolha=prompt('Múltiplas notas emitidas encontradas:\n'+opcoes+'\n\nDigite o ID do serviço para baixar o XML:');
+    if(!escolha)return;
+    servicoId=parseInt(escolha,10);
+    if(!notasComXml.some(n=>n.servico_id===servicoId)){status.textContent='ID de serviço inválido.';fatDetalheStatus(status.textContent);return;}
+  }
+  status.textContent='Baixando XML da NFS-e...';
+  try{
+    const response=await fetch('/api/cobranca/faturamento/'+_fatDetalheId+'/nfse/xml/'+servicoId,{credentials:'same-origin'});
+    if(!response.ok){
+      const err=await response.json();
+      throw new Error(err.erro||'Erro ao baixar XML');
+    }
+    const blob=await response.blob();
+    const url=window.URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download=`nfse_${servicoId}.xml`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    a.remove();
+    status.textContent='XML baixado com sucesso.';
+    rmMostrarAviso('XML da NFS-e baixado com sucesso.');
+  }catch(e){
+    status.textContent='Erro ao baixar XML: '+e.message;
+    fatDetalheStatus(e.message);
+  }
+});}
 function fatDetalheAtualizarLiquido(){const v=parseFloat(document.getElementById('fat-det-valor')?.value||0),d=parseFloat(document.getElementById('fat-det-desconto')?.value||0);document.getElementById('fat-det-liquido').value=Math.max(0,v-d).toFixed(2);}
 function fatDetalheAtualizarEmpresaStatus(){const id=document.getElementById('fat-det-empresa')?.value;const empresa=_fatDetalheEmpresas.find(e=>String(e.id)===String(id));const el=document.getElementById('fat-det-inter-status');if(el)el.textContent=empresa?(empresa.inter_configurada?'API Inter configurada para '+empresa.nome+'.':'Esta empresa não tem integração Inter completa. Não será emitido boleto automático; anexe um boleto ou configure a empresa.'):'Selecione uma empresa com integração Inter para emitir boleto automaticamente, ou anexe um boleto.';}
 async function fatDetalheCarregar(id){
@@ -21093,6 +21211,24 @@ async function fatDetalheCarregar(id){
   document.getElementById('fat-det-cancelar').style.display=!_fatDetalheEnviado&&i.inter_codigo&&i.inter_status!=='CANCELADO'?'inline-flex':'none';
   fatDetalheAtualizarLiquido();
   _fatDetalheSnapshot=JSON.stringify(fatDetalheDados());
+  // Verificar se há notas emitidas (estado "gerada") para mostrar botão de cancelar
+  // Verificar se emissão automática está configurada para mostrar botão
+  try{
+    const rNfse=await api('/api/cobranca/faturamento/'+_fatDetalheId+'/nfse/situacao');
+    if(rNfse?.notas){
+      const temGerada=rNfse.notas.some(n=>n.estado==='gerada' && n.chave);
+      document.getElementById('fat-nfse-cancelar-btn').hidden=!temGerada;
+      document.getElementById('fat-nfse-xml-btn').hidden=!temGerada;
+    }
+    // Verificar configuração de emissão automática da empresa
+    const empresaId=i.empresa_id;
+    if(empresaId){
+      const emp=_fatDetalheEmpresas.find(e=>String(e.id)===String(empresaId));
+      if(emp && emp.nfse_emissao_automatica){
+        document.getElementById('fat-nfse-auto-btn').hidden=false;
+      }
+    }
+  }catch(e){}
   return true;
 }
 function fatDetalheDados(){const whatsapp=document.getElementById('fat-det-whatsapp').value;return {empresa_id:parseInt(document.getElementById('fat-det-empresa').value||'0',10)||null,cliente_nome:document.getElementById('fat-det-nome').value.trim(),cliente_cnpj:document.getElementById('fat-det-cnpj').value.trim(),competencia:document.getElementById('fat-det-comp').value,data_faturamento:document.getElementById('fat-det-data').value,data_prevista:document.getElementById('fat-det-data').value,data_vencimento:document.getElementById('fat-det-venc').value,vencimento_boleto:document.getElementById('fat-det-venc').value,vencimento_manual:document.getElementById('fat-det-venc-manual').checked,cliente_email:document.getElementById('fat-det-email').value.trim(),cliente_telefone:document.getElementById('fat-det-telefone').value.trim(),whatsapp_faturamento:whatsapp==='contrato'?null:whatsapp==='sim',cliente_endereco:document.getElementById('fat-det-endereco').value.trim(),cliente_bairro:document.getElementById('fat-det-bairro').value.trim(),cliente_cidade:document.getElementById('fat-det-cidade').value.trim(),cliente_estado:document.getElementById('fat-det-estado').value.trim().toUpperCase(),cliente_cep:document.getElementById('fat-det-cep').value.trim(),valor:parseFloat(document.getElementById('fat-det-valor').value||0),desconto:parseFloat(document.getElementById('fat-det-desconto').value||0),nf_valor:parseFloat(document.getElementById('fat-det-nf-valor').value||0),nf_chave:document.getElementById('fat-det-nf-chave').value.trim(),descricao_servico:document.getElementById('fat-det-descricao').value.trim(),observacoes:document.getElementById('fat-det-obs').value.trim()};}
