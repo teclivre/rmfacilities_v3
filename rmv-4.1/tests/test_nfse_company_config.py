@@ -108,10 +108,25 @@ class NfseCompanyConfigTests(unittest.TestCase):
         for fields in ({"municipio_ibge": "12"}, {"cnaes_secundarios": ["123"]},
                        {"apuracao_simples": "1", "simples_nacional": "2"},
                        {"regime_tributario": "real"}, {"emissao_automatica": "true"},
-                       {"serie": "x"}):
+                       {"serie": "x"}, {"secret_key": "curta"}):
             with self.subTest(fields=fields):
                 _, status = self.save(self.config(**fields))
                 self.assertEqual(status, 400)
+
+    def test_secret_key_can_be_saved_without_being_returned(self):
+        old_secret = app_module.app.secret_key
+        key = "nova-chave-segura-com-mais-de-32-caracteres"
+        with patch.object(app_module, "_persist_app_secret_key") as persist:
+            result, status = self.save(self.config(secret_key=key))
+        try:
+            self.assertEqual(status, 200, result)
+            self.assertTrue(result["secret_key_configurada"])
+            self.assertNotIn("secret_key", result)
+            self.assertEqual(os.environ["SECRET_KEY"], key)
+            self.assertEqual(app_module.app.secret_key, key)
+            persist.assert_called_once_with(key)
+        finally:
+            app_module.app.secret_key = old_secret
 
     def test_company_config_requires_owner(self):
         client = app_module.app.test_client()

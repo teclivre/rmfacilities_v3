@@ -4971,6 +4971,11 @@
       </div>
       <div id="enfse-cert-info" class="hint"></div>
       <label class="hint"><input id="enfse-auto" type="checkbox"> Solicitar emissão automática no faturamento</label>
+      <div class="f" style="margin-top:10px">
+        <label>SECRET_KEY do sistema</label>
+        <input id="enfse-secret-key" type="password" minlength="32" autocomplete="new-password" placeholder="Cole aqui a chave gerada (mínimo 32 caracteres)">
+        <div id="enfse-secret-key-info" class="hint">Usada para proteger a sessão e criptografar o certificado. Deixe vazia para manter a chave atual.</div>
+      </div>
       <div id="enfse-status" class="hint" role="status"></div>
       <button type="button" id="enfse-salvar" class="btn b-gh b-sm" onclick="salvarNfseEmpresa()" disabled>Salvar dados fiscais</button>
       <button type="button" class="btn b-gh b-sm" onclick="if(document.getElementById('eid').value)nfseCarregarEmpresa(document.getElementById('eid').value)">Recarregar dados fiscais</button>
@@ -8694,6 +8699,10 @@ function nfsePreencherEmpresa(d={}){
   document.getElementById('enfse-cnaes').value=(d.cnaes_secundarios||[]).join(', ');
   document.getElementById('enfse-cultural').checked=!!d.incentivador_cultural;
   document.getElementById('enfse-auto').checked=!!d.emissao_automatica;
+  document.getElementById('enfse-secret-key').value='';
+  document.getElementById('enfse-secret-key-info').textContent=d.secret_key_configurada
+    ? 'SECRET_KEY configurada. Deixe vazia para manter ou informe uma nova chave com pelo menos 32 caracteres.'
+    : 'Nenhuma SECRET_KEY estável configurada. Informe uma chave com pelo menos 32 caracteres.';
   for(const id of ['numero','cert','senha'])document.getElementById('enfse-'+id).value='';
   document.getElementById('enfse-numero-info').textContent='Último número da série salva: '+(d.ultimo_numero||0)+'. Informe um número apenas para aumentá-lo.';
   let cert=d.certificado_configurado?'Certificado salvo. Validade: '+(d.certificado_validade||'não informada'):'Nenhum certificado NFS-e cadastrado.';
@@ -8719,7 +8728,7 @@ async function salvarNfseEmpresa(){
   const id=document.getElementById('eid').value, status=document.getElementById('enfse-status');
   if(!id){nfseAvisarErro(status,'Salve a empresa antes de configurar a NFS-e.');return;}
   const valor=id=>document.getElementById('enfse-'+id).value.trim();
-  const dados={inscricao_municipal:valor('im'),inscricao_estadual:valor('ie'),municipio_ibge:valor('ibge'),regime_tributario:valor('regime'),regime_especial:valor('especial'),simples_nacional:valor('simples'),apuracao_simples:valor('apuracao'),cnae_principal:valor('cnae'),cnaes_secundarios:valor('cnaes').split(',').map(x=>x.trim()).filter(Boolean),ambiente:valor('ambiente'),serie:valor('serie'),ultimo_numero:valor('numero'),incentivador_cultural:document.getElementById('enfse-cultural').checked,emissao_automatica:document.getElementById('enfse-auto').checked};
+  const dados={inscricao_municipal:valor('im'),inscricao_estadual:valor('ie'),municipio_ibge:valor('ibge'),regime_tributario:valor('regime'),regime_especial:valor('especial'),simples_nacional:valor('simples'),apuracao_simples:valor('apuracao'),cnae_principal:valor('cnae'),cnaes_secundarios:valor('cnaes').split(',').map(x=>x.trim()).filter(Boolean),ambiente:valor('ambiente'),serie:valor('serie'),ultimo_numero:valor('numero'),incentivador_cultural:document.getElementById('enfse-cultural').checked,emissao_automatica:document.getElementById('enfse-auto').checked,secret_key:valor('secret-key')};
   const form=new FormData();form.append('dados',JSON.stringify(dados));
   const cert=document.getElementById('enfse-cert').files?.[0];
   if(cert){form.append('certificado',cert);form.append('certificado_senha',document.getElementById('enfse-senha').value);}

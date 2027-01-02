@@ -134,25 +134,46 @@ def _is_production_env():
     return env in ("prod", "production")
 
 
+def _app_secret_key_file():
+    data_dir = (os.environ.get("DATA_DIR") or "").strip()
+    if data_dir:
+        return os.path.join(data_dir, ".secret_key")
+    return os.path.join(BASE_DIR, "instance", ".secret_key")
+
+
+def _read_persisted_app_secret_key():
+    try:
+        with open(_app_secret_key_file(), "r") as file:
+            key = file.read().strip()
+        return key if len(key) >= 32 else ""
+    except OSError:
+        return ""
+
+
+def _persist_app_secret_key(key):
+    key_file = _app_secret_key_file()
+    os.makedirs(os.path.dirname(key_file), exist_ok=True)
+    with open(key_file, "w") as file:
+        file.write(key)
+    try:
+        os.chmod(key_file, 0o600)
+    except OSError:
+        pass
+
+
 def _load_app_secret_key():
     key = (os.environ.get("SECRET_KEY") or "").strip()
     if key:
         return key
-    # Tenta persistir a chave no volume de dados (Railway /data) para sobreviver a restarts
-    data_dir = (os.environ.get("DATA_DIR") or "").strip()
-    if data_dir:
-        key_file = os.path.join(data_dir, ".secret_key")
+    stored = _read_persisted_app_secret_key()
+    if stored:
+        return stored
+    if os.environ.get("DATA_DIR"):
         try:
-            if os.path.exists(key_file):
-                stored = open(key_file, "r").read().strip()
-                if len(stored) >= 32:
-                    return stored
             new_key = secrets.token_urlsafe(48)
-            os.makedirs(data_dir, exist_ok=True)
-            with open(key_file, "w") as f:
-                f.write(new_key)
+            _persist_app_secret_key(new_key)
             return new_key
-        except Exception:
+        except OSError:
             pass
     if _is_production_env():
         raise RuntimeError(
@@ -17462,6 +17483,10 @@ def _nfse_fiscal_dict(empresa, fiscal):
     dados = {campo: getattr(fiscal, campo) for campo in campos} if fiscal else {}
     dados["cnaes_secundarios"] = json.loads(fiscal.cnaes_secundarios or "[]") if fiscal else []
     dados["certificado_configurado"] = bool(fiscal and fiscal.certificado_cifrado)
+    dados["secret_key_configurada"] = bool(
+        (os.environ.get("SECRET_KEY") or "").strip()
+        or _read_persisted_app_secret_key()
+    )
     dados["emissao_implementada"] = False
     cnpj = only_digits(empresa.cnpj or "")
     serie = str(int((fiscal.serie if fiscal else "1") or "1"))
@@ -17548,6 +17573,14 @@ def api_empresa_nfse(id):
         numero_texto = str(dados.get("ultimo_numero", "")).strip()
         if numero_texto and (not re.fullmatch(r"[0-9]{1,15}", numero_texto) or int(numero_texto) >= 999999999999999):
             raise ValueError("Último número da DPS inválido ou esgotado.")
+        secret_key = str(dados.get("secret_key", "")).strip()
+        if secret_key and len(secret_key) < 32:
+            raise ValueError("A SECRET_KEY deve ter pelo menos 32 caracteres.")
+        if secret_key:
+            os.environ["SECRET_KEY"] = secret_key
+            app.secret_key = secret_key
+            app.config["SECRET_KEY"] = secret_key
+            _persist_app_secret_key(secret_key)
 
         arquivo = request.files.get("certificado")
         cert_cifrado = senha_cifrada = validade = None

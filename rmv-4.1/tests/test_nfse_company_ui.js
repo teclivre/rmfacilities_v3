@@ -49,6 +49,7 @@ test('save sends company configuration and only newly selected certificate', asy
   ctx.nfsePreencherEmpresa();
   nodes['enfse-cnaes'].value = '8122200, 8129000';
   nodes['enfse-auto'].checked = true;
+  nodes['enfse-secret-key'].value = 'nova-chave-segura-com-mais-de-32-caracteres';
   nodes['enfse-cert'].files = [{ name: 'cert.pfx' }];
   nodes['enfse-senha'].value = 'senha';
   let sent;
@@ -60,6 +61,7 @@ test('save sends company configuration and only newly selected certificate', asy
   assert.equal(sent.url, '/api/empresas/7/nfse');
   assert.deepEqual(JSON.parse(sent.form.values.dados).cnaes_secundarios, ['8122200', '8129000']);
   assert.equal(JSON.parse(sent.form.values.dados).emissao_automatica, true);
+  assert.equal(JSON.parse(sent.form.values.dados).secret_key, 'nova-chave-segura-com-mais-de-32-caracteres');
   assert.equal(sent.form.values.certificado_senha, 'senha');
   assert.equal(nodes['enfse-senha'].value, '');
 });
