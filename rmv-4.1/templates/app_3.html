@@ -413,53 +413,38 @@
       </div>
     </div>
 
-    <!-- ══ SUBABAS FINANCEIRO (PLACEHOLDERS) ══ -->
+    <!-- ══ ABA FATURAMENTO (fazer faturamento de verdade: editar, pagar, enviar) ══ -->
     <div id="pg-faturamento" class="pg">
-      <div class="card">
-        <div class="card-header"><span class="card-title">Faturamento</span></div>
-        <div style="margin-bottom:14px;display:flex;gap:12px;flex-wrap:wrap">
-          <input type="month" id="fat-filtro-mes" style="width:140px" placeholder="Mês">
-          <input type="text" id="fat-filtro-cliente" style="width:180px" placeholder="Cliente ou CNPJ">
-          <select id="fat-filtro-status" style="width:120px">
-            <option value="">Todos status</option>
-            <option value="emitida">Emitida</option>
-            <option value="paga">Paga</option>
-            <option value="pendente">Pendente</option>
-            <option value="vencida">Vencida</option>
-            <option value="cancelada">Cancelada</option>
-          </select>
-          <select id="fat-per-page" style="width:120px" onchange="fatFiltrar()">
-            <option value="10">10 por página</option>
-            <option value="20" selected>20 por página</option>
-            <option value="50">50 por página</option>
-          </select>
-          <button class="btn b-gh b-sm" onclick="fatFiltrar()">Filtrar</button>
-          <button class="btn b-ghl b-sm" onclick="exportarFaturamento('csv')">Exportar CSV</button>
-          <button class="btn b-ghl b-sm" onclick="exportarFaturamento('pdf')">Exportar PDF</button>
-        </div>
-        <div style="overflow-x:auto">
-          <table class="tabela" style="min-width:900px">
-            <thead>
-              <tr>
-                <th>Nº</th>
-                <th>Cliente</th>
-                <th>Empresa</th>
-                <th>Mês Ref.</th>
-                <th>Emissão</th>
-                <th>Vencimento</th>
-                <th>Valor</th>
-                <th>Status</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody id="tb-faturamento">
-              <tr><td colspan="9" style="text-align:center;padding:28px;color:var(--text-muted)">Nenhum faturamento encontrado.</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div id="fat-res" style="margin-top:10px;color:var(--text-muted);font-size:13px"></div>
-        <div id="fat-pag" style="display:flex;gap:8px;align-items:center;margin-top:8px"></div>
+      <div class="card-header"><span class="card-title">Faturamento</span></div>
+      <div style="padding:10px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <input type="month" id="fat-filtro-mes" style="width:150px" placeholder="Competência">
+        <input type="text" id="fat-filtro-cliente" style="width:180px" placeholder="Cliente ou CNPJ">
+        <button class="btn b-gh b-sm" onclick="fatFiltrar()">Filtrar</button>
+        <button class="btn b-ghl b-sm" onclick="exportarFaturamento('csv')">Exportar CSV</button>
+        <button class="btn b-ghl b-sm" onclick="exportarFaturamento('pdf')">Exportar PDF</button>
       </div>
+      <div style="overflow-x:auto">
+        <table class="tabela" style="min-width:900px">
+          <thead>
+            <tr>
+              <th>Nº</th>
+              <th>Cliente</th>
+              <th>Empresa</th>
+              <th>Mês Ref.</th>
+              <th>Emissão</th>
+              <th>Vencimento</th>
+              <th>Valor</th>
+              <th>Status</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tb-faturamento">
+            <tr><td colspan="9" style="text-align:center;padding:28px;color:var(--text-muted)">Nenhum faturamento encontrado.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="fat-res" style="margin-top:10px;color:var(--text-muted);font-size:13px"></div>
+      <div id="fat-pag" style="display:flex;gap:8px;align-items:center;margin-top:8px"></div>
     </div>
     <div id="pg-despesas" class="pg">
       <div class="pg-head">
@@ -21209,7 +21194,12 @@ async function carregarFaturamento(){
       <td style="font-size:12px">${m.dt_vencimento||'—'}</td>
       <td style="text-align:right;font-weight:700;color:var(--verde);white-space:nowrap">${brl(m.valor_bruto)}</td>
       <td><span class="pill ${pc}">${stDisplay}</span></td>
-      <td><button class="btn b-gh b-sm" onclick="event.stopPropagation();imprimirPDF(${m.id})">PDF</button></td>
+      <td><div class="tac" style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center">
+        <button class="btn b-gh b-sm" onclick="event.stopPropagation();imprimirPDF(${m.id})" title="PDF">PDF</button>
+        ${m.contrato_id?`<button class="btn b-az b-sm" onclick="event.stopPropagation();fatEnvioEditarContrato(${m.cliente_id},${m.contrato_id})" title="Editar contrato">Editar contrato</button>`:''}
+        ${st!=='enviado'?`<button class="btn b-ghl b-sm" onclick="event.stopPropagation();fatEnvioEnviar(${m.id})" title="Enviar faturamento">Enviar</button>`:`<button class="btn b-ghr b-sm" onclick="event.stopPropagation();fatEnvioCancelarFaturamento(${m.id})" title="Cancelar faturamento">Cancelar</button>`}
+        <button class="btn b-ghr b-sm" onclick="event.stopPropagation();fatEnvioExcluir(${m.id})" title="Excluir">Excluir</button>
+      </div></td>
     </tr>`;
   }).join('');
   const tot=(r.total_valor||0);
