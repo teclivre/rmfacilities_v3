@@ -1,9 +1,10 @@
 - **MODULO_ATIVO:** comercial_crud
-- **CICLO_ID:** 141
-- **DATA:** 2027-01-02 14:29
+- **CICLO_ID:** 142
+- **DATA:** 2027-01-02 15:28
 - **ARQUIVO_ALVO:** rmv-4.1/templates/app.html
 - **RESUMO_CORRECAO:** Correcao da reprovacao comercial (ciclo 136): alinhado HANDOFF_COMERCIAL.md com estado real do git diff. O git diff de rmv-4.1/templates/app.html esta VAZIO no working tree — todas as mudancas comerciais (openModal busca cliente via /api/clientes/<id>, validacoes CNPJ/email/CEP/telefone/empresa_id em salvarCliente, async/await em contratoClienteAlterado/contratoRecarregarServicos, variavel token em openModalContrato, validacoes em salvarContratoCliente) ja foram commitadas em ciclos anteriores (001-023) e nao existem como mudancas pendentes. CODIGO_LOCAL_SEM_FALHA_EVIDENTE: inspecionado openModal (7480+), salvarCliente (7567+), .mb/.mb.on (main.css 698-699) e api() (5153+) - nao ha falha de abertura/edicao/salvamento no codigo local; falha na UI reportada pode ser decorrente de deploy/cache do servidor (portal.grupormfacilities.com.br) e nao do fonte. Preservado #0B1120 fundo, #0F172A cards, #3B82F6 destaques e fonte Inter.
 - **ARQUIVOS_ALTERADOS:** NENHUM (git diff de app.html vazio no working tree — mudancas comerciais ja commitadas)
 - **LINHAS_ALTERADAS:** NENHUM (sem mudancas pendentes no working tree)
 - **TIPO_MUDANCA:** comercial_crud
-- **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR
+- **STATUS_CORRECAO:** BLOQUEADO
+- **MOTIVO_BLOQUEIO:** .git/index.lock presente (criado em 2027-01-02 15:29) — git travado, impossibilitando operações de índice. Nenhuma alteração de código foi aplicada neste ciclo. HANDOFF mantido em CICLO_ID 142 aguardando liberação do index.lock.
