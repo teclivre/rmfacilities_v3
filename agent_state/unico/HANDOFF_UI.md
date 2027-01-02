@@ -1,12 +1,15 @@
 - **MODULO_ATIVO:** colaborador_ui
-- **CICLO_ID:** 055
-- **DATA:** 2027-01-02 06:28
-- **EVIDENCIA_ACHADO:** Nenhum arquivo frontend pendente. Todo o frontend do app do colaborador ja foi modernizado e aprovado nos ciclos 048 (Android XML), 052 (15 arquivos frontend: main.css, app-ponto.js, 13 templates) e 053-055 (supervisor geral aprovado todos os 4 escopos, commit 09ca8388). Working tree limpo para rmv-4.1/templates/ e rmv-4.1/static/. Padrao visual RM aplicado (#0B1120 fundo, #0F172A cards, #3B82F6 destaques, fonte Inter). Botoes/CTAs revisados (type="button", sem onclick morto). PWA/SW consistente (manifest #0B1120/#0F172A, sw.js network-first). Nenhum contrato de API alterado.
-- **ALVO_COLABORADOR_UI:** Nenhum (sem alteracoes pendentes — working tree limpo).
-- **ARQUIVO_ALVO:** Nenhum (sem alteracoes pendentes).
-- **RESUMO_CORRECAO:** Sem correcao necessaria neste ciclo. Estado anterior: (ciclo 048) colors.xml/themes.xml/bg_header_gradient.xml Android com tema RM escuro; (ciclo 052) type="button" em todos os botoes sem type em 15 arquivos; touch targets min 44px; safe areas em kiosk/totem/coletivo_ponto/login/supervisor; overflow-y auto em modais; z-index 1000->1500 em main.css; viewport meta corrigido; fundo #0B1120, cards #0F172A, destaques #3B82F6, fonte Inter. REQUER_NOVA_VERSAO_PLAY_STORE=SIM.
-- **ARQUIVOS_ALTERADOS:** Nenhum (working tree limpo).
-- **LINHAS_ALTERADAS:** Nenhum (working tree limpo).
-- **REQUER_NOVA_VERSAO_PLAY_STORE:** SIM (assets/UI do app Android alterados nos ciclos 048/052 — cores, tema, gradiente).
-- **TIPO_MUDANCA:** colaborador_ui
+- **CICLO_ID:** 056
+- **DATA:** 2027-01-02 08:19
+- **ESCOPO:** fiscal_nfse
+- **EVIDENCIA_ACHADO:** REPROVACAO_FISCAL.md STATUS=REPROVADO (ciclo FISCAL_01). Envio de NFS-e sem funcionar: rotas mapeadas, mas erros HTTP 400/403/409/502 do backend não exibiam o código de status na UI (apenas a mensagem de erro, sem "HTTP 400: ..."). Funções api() e apiForm() em rmv-4.1/templates/app.html retornavam d como está quando !r.ok && d.erro, perdendo o código HTTP.
+- **ALVO_COLABORADOR_UI:** rmv-4.1/templates/app.html (funcoes api() e apiForm())
+- **ARQUIVO_ALVO:** rmv-4.1/templates/app.html
+- **ARQUIVOS_ALTERADOS:** rmv-4.1/templates/app.html
+- **BOTAO_FLUXO_NFSE:** enfse-salvar (Salvar dados fiscais), enfse-consultar (Consultar DPS na SEFIN), fat-nfse-homologar (teste de homologacao na SEFIN via modal de faturamento)
+- **CAUSA_RAIZ_UI:** api() e apiForm() nao preenchiam o codigo de status HTTP no objeto de erro quando o backend respondia com {erro: "..."} e status nao-OK (400/403/409/502). A expressao !r.ok && !d?.erro ? {erro:'Erro HTTP '+r.status} : d so adicionava o status quando d nao tinha campo erro, fazendo com que erros 400/403/409/502 fossem exibidos sem o codigo HTTP em #enfse-status, #enfse-consulta-status e #fat-nfse-teste-status.
+- **RESUMO_CORRECAO:** Corrigido api() (linha 5162) e apiForm() (linha 5178) em rmv-4.1/templates/app.html para sempre incluir o codigo de status HTTP no erro quando a resposta nao e OK: se d.erro existir, vira 'HTTP <status>: <mensagem>'; senao, {erro:'Erro HTTP <status>'}. Isso garante que erros 400/403/409/502 das rotas de NFS-e (salvarNfseEmpresa, consultarDpsEmpresa, fatNfseHomologar) sejam exibidos com o codigo HTTP em #enfse-status, #enfse-consulta-status e #fat-nfse-teste-status. Nenhum contrato de API alterado. Padrao visual RM preservado (#0B1120, #0F172A, #3B82F6, Inter).
+- **LINHAS_ALTERADAS:** git diff -U0 rmv-4.1/templates/app.html: linha 5162 (api(): expressao ternaria substituida por if que inclui codigo HTTP no erro); linha 5179 (apiForm(): mesma mudanca). Total: 2 linhas alteradas, mesma contagem de insercoes e remocoes.
+- **REQUER_NOVA_VERSAO_PLAY_STORE:** NAO (apenas JS inline em template HTML, nenhum asset Android alterado)
+- **TIPO_MUDANCA:** fiscal_nfse
 - **STATUS_CORRECAO:** PRONTO_PARA_SUPERVISOR

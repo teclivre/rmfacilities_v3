@@ -5159,7 +5159,8 @@ async function api(url,m='GET',b=null){
     if(ct.includes('application/json')){
       try{
         const d=await r.json();
-        return !r.ok && !d?.erro ? {erro:'Erro HTTP '+r.status} : d;
+        if(!r.ok){ if(d?.erro) d.erro='HTTP '+r.status+': '+d.erro; else d={erro:'Erro HTTP '+r.status}; }
+        return d;
       }catch(e){return {erro:`Resposta JSON inválida do servidor (HTTP ${r.status}).`};}
     }
     return {erro:`Resposta inesperada do servidor ou gateway (HTTP ${r.status}). Consulte os logs do servidor.`};
@@ -5175,7 +5176,8 @@ async function apiForm(url,fd,m='POST'){
     if(ct.includes('application/json')){
       try{
         const d=await r.json();
-        return !r.ok && !d?.erro ? {erro:'Erro HTTP '+r.status} : d;
+        if(!r.ok){ if(d?.erro) d.erro='HTTP '+r.status+': '+d.erro; else d={erro:'Erro HTTP '+r.status}; }
+        return d;
       }catch(e){return {erro:`Resposta JSON inválida do servidor (HTTP ${r.status}).`};}
     }
     return {erro:`Resposta inesperada do servidor ou gateway (HTTP ${r.status}). Consulte os logs do servidor.`};
