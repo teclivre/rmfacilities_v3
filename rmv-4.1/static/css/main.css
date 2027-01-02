@@ -408,7 +408,7 @@ body.sidebar-collapsed .subnav-lv3{display:none!important}
 		align-items:stretch;
 		justify-content:flex-start;
 		overflow:hidden;
-		z-index:1000;
+		z-index:1500;
 	}
 	body.mobile-menu-open .sidebar-top{
 		width:100%;

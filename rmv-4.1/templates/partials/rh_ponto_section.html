@@ -39,7 +39,7 @@
     <span class="card-title">Gestão de Ponto por Funcionário</span>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
       <button class="btn b-az b-sm" type="button" onclick="abrirModalHEPendentes()">⏱ Autorizações de HE</button>
-      <button class="btn b-gh b-sm" onclick="abrirModalCorrecoesPonto()" id="btn-correcoes-ponto" style="display:flex;align-items:center;gap:6px">
+      <button type="button" class="btn b-gh b-sm" onclick="abrirModalCorrecoesPonto()" id="btn-correcoes-ponto" style="display:flex;align-items:center;gap:6px">
         📋 Correções de Ponto
         <span id="badge-correcoes-ponto" style="display:none;background:var(--verm);color:#fff;border-radius:9px;padding:1px 7px;font-size:11px;font-weight:700">0</span>
       </button>
@@ -79,18 +79,18 @@
       <div style="margin-top:12px;border:1px solid var(--borda);border-radius:10px;padding:12px 14px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
           <span style="font-size:13px;font-weight:700;color:var(--azul)">Cadastro rápido</span>
-          <button class="btn b-az b-sm" onclick="openModalFunc('novo')">+ Cadastrar funcionário</button>
+          <button type="button" class="btn b-az b-sm" onclick="openModalFunc('novo')">+ Cadastrar funcionário</button>
         </div>
         <div style="margin-top:8px;font-size:12px;color:var(--text-muted)">Os feriados agora ficam centralizados exclusivamente na subaba RH &gt; Feriados.</div>
       </div>
 
       <div class="ponto-acoes">
-        <button class="btn b-az b-sm" onclick="pontoRegistrarAgora()">Registrar ponto agora</button>
-        <button class="btn b-gh b-sm" onclick="pontoRegistrarTipo('entrada')">Entrada</button>
-        <button class="btn b-gh b-sm" onclick="pontoRegistrarTipo('saida_intervalo')">Saída intervalo</button>
-        <button class="btn b-gh b-sm" onclick="pontoRegistrarTipo('retorno_intervalo')">Retorno intervalo</button>
-        <button class="btn b-gh b-sm" onclick="pontoRegistrarTipo('saida')">Saída</button>
-        <button class="btn b-ghv b-sm" onclick="pontoCarregarDia();pontoCarregarPainelDia()">Atualizar</button>
+        <button type="button" class="btn b-az b-sm" onclick="pontoRegistrarAgora()">Registrar ponto agora</button>
+        <button type="button" class="btn b-gh b-sm" onclick="pontoRegistrarTipo('entrada')">Entrada</button>
+        <button type="button" class="btn b-gh b-sm" onclick="pontoRegistrarTipo('saida_intervalo')">Saída intervalo</button>
+        <button type="button" class="btn b-gh b-sm" onclick="pontoRegistrarTipo('retorno_intervalo')">Retorno intervalo</button>
+        <button type="button" class="btn b-gh b-sm" onclick="pontoRegistrarTipo('saida')">Saída</button>
+        <button type="button" class="btn b-ghv b-sm" onclick="pontoCarregarDia();pontoCarregarPainelDia()">Atualizar</button>
       </div>
 
       <div id="ponto-st" class="st" style="margin-top:8px"></div>
@@ -121,9 +121,9 @@
           <input id="ponto-ajuste-motivo" placeholder="Ex.: esquecimento de marcação às 12:00">
         </div>
         <div class="f" style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn b-ghr" onclick="pontoAplicarAjuste()">Aplicar ajuste</button>
-          <button class="btn b-ghv" onclick="pontoFecharDia(false)">Fechar dia</button>
-          <button class="btn b-ci" onclick="pontoFecharDia(true)">Fechar com ressalvas</button>
+          <button type="button" class="btn b-ghr" onclick="pontoAplicarAjuste()">Aplicar ajuste</button>
+          <button type="button" class="btn b-ghv" onclick="pontoFecharDia(false)">Fechar dia</button>
+          <button type="button" class="btn b-ci" onclick="pontoFecharDia(true)">Fechar com ressalvas</button>
         </div>
       </div>
 
@@ -132,7 +132,7 @@
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
           <span style="font-size:13px;font-weight:700;color:var(--azul)">🏥 Atestados e Afastamentos</span>
           <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
-            <button class="btn b-gh b-sm" onclick="rhSetSubAba('feriados',document.getElementById('rh-subtab-feriados'));setTimeout(()=>{document.getElementById('fer-form-novo')?.setAttribute('open','open');document.getElementById('fer-form-novo')?.scrollIntoView({behavior:'smooth',block:'start'});},120)">Abrir calendário de feriados</button>
+            <button type="button" class="btn b-gh b-sm" onclick="rhSetSubAba('feriados',document.getElementById('rh-subtab-feriados'));setTimeout(()=>{document.getElementById('fer-form-novo')?.setAttribute('open','open');document.getElementById('fer-form-novo')?.scrollIntoView({behavior:'smooth',block:'start'});},120)">Abrir calendário de feriados</button>
           </div>
         </div>
         <div id="ponto-afastamentos-lista" style="font-size:12px;color:var(--text-muted)">Selecione um colaborador para ver os afastamentos.</div>
@@ -144,7 +144,7 @@
           <input id="ponto-competencia" placeholder="2026-04">
         </div>
         <div class="f" style="display:flex;align-items:flex-end">
-          <button class="btn b-az" onclick="pontoBaixarEspelhoMensal()">Baixar espelho mensal (PDF)</button>
+          <button type="button" class="btn b-az" onclick="pontoBaixarEspelhoMensal()">Baixar espelho mensal (PDF)</button>
         </div>
         <div class="f"><div style="font-size:11px;color:var(--text-muted)">O PDF inclui totais da competência e bloco de assinatura do colaborador e gestor.</div></div>
       </div>
@@ -152,7 +152,7 @@
       <div class="tbl-wrap" style="margin-top:8px">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
           <span style="font-size:12px;color:var(--text-muted)">Marcações do dia selecionado</span>
-          <button class="btn b-ghv b-sm" onclick="pontoAbrirEditDia()">✏ Editar dia completo</button>
+          <button type="button" class="btn b-ghv b-sm" onclick="pontoAbrirEditDia()">✏ Editar dia completo</button>
         </div>
         <table class="tbl">
           <thead><tr><th>Tipo</th><th>Horário</th><th>Origem</th><th>Observação</th><th>Ações</th></tr></thead>

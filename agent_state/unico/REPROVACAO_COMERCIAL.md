@@ -1,8 +1,8 @@
 # REPROVACAO_COMERCIAL — Devolucao do Supervisor Geral
-- **CICLO_SUPERVISOR:** 051
-- **DATA:** 2027-01-02 00:35
+- **CICLO_SUPERVISOR:** 052
+- **DATA:** 2027-01-02 01:45
 - **STATUS:** NENHUMA
-- **ARQUIVOS_AFETADOS:** rmv-4.1/templates/app.html (declarado em HANDOFF_COMERCIAL.md ciclo 128)
-- **LINHAS_AFETADAS:** botoes class="btn" -> type="button" (acessibilidade), preservado #0B1120 fundo, #0F172A cards, #3B82F6 destaques, fonte Inter
-- **MOTIVO_REPROVACAO:** NENHUM — escopo aprovado. HANDOFF_COMERCIAL.md (ciclo 128) declara ARQUIVO_ALVO=rmv-4.1/templates/app.html com STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, app.html modificado no git status (bate com declaracao). Funcoes openModal, salvarCliente, openModalContrato, salvarContratoCliente preservadas. Rotas /api/clientes e /api/contratos nao alteradas. Sem segredos.
+- **ARQUIVOS_AFETADOS:** NENHUM (app.html ja commitado no ciclo 051; nao modificado neste ciclo)
+- **LINHAS_AFETADAS:** NENHUM (sem mudancas pendentes)
+- **MOTIVO_REPROVACAO:** NENHUM — escopo aprovado. HANDOFF_COMERCIAL.md (ciclo 129) declara ARQUIVO_ALVO=rmv-4.1/templates/app.html com STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, mas app.html nao esta modificado no git status (ja commitado no ciclo 051). Nada para commitar neste ciclo.
 - **CORRECAO_EXIGIDA:** NENHUM.

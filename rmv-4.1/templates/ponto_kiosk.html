@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0B1120">
 <title>Ponto · {{ kiosk.nome }}</title>
@@ -17,12 +17,14 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;overflow:hidden}
 
-.screen{display:none;position:fixed;inset:0;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+.screen{display:none;position:fixed;inset:0;flex-direction:column;align-items:center;justify-content:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top, 0px) + 20px) 16px calc(env(safe-area-inset-bottom, 0px) + 20px)}
 .screen.on{display:flex}
 
 /* IDLE SCREEN */
-#scr-idle{background:#0B1120;text-align:center}
-.topbar{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--border);background:#0F172A;backdrop-filter:blur(8px)}
+#scr-idle{background:#0B1120;text-align:center;padding-top:calc(env(safe-area-inset-top, 0px) + 64px)}
+#scr-idle .idle-clock{margin-top:auto}
+#scr-idle .btn-ponto{margin-bottom:auto}
+.topbar{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top, 0px) + 14px) 20px 14px;border-bottom:1px solid var(--border);background:#0F172A;backdrop-filter:blur(8px)}
 .topbar-logo{height:28px;object-fit:contain}
 .topbar-name{font-size:13px;font-weight:600;color:var(--text2)}
 .idle-clock{font-size:clamp(56px,10vw,96px);font-weight:200;letter-spacing:-3px;color:#fff;margin-bottom:4px;font-variant-numeric:tabular-nums}
@@ -35,7 +37,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Inter'
 
 /* PIN SCREEN */
 #scr-pin{background:#0B1120}
-.pin-card{width:100%;max-width:380px;background:#0F172A;border:1px solid #1e293b;border-radius:20px;padding:28px 24px}
+.pin-card{width:100%;max-width:380px;margin:auto;background:#0F172A;border:1px solid #1e293b;border-radius:20px;padding:28px 24px}
 .pin-logo{text-align:center;margin-bottom:22px}
 .pin-logo img{height:40px;object-fit:contain}
 .pin-label{font-size:12px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
@@ -49,14 +51,14 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Inter'
 .np-btn.del{font-size:16px;color:#94a3b8}
 .np-btn.ok{background:#3B82F6;color:#fff;border-color:#3B82F6}
 .np-btn.ok:active{background:#2563EB}
-.btn-back{background:transparent;border:none;color:#94a3b8;font-size:13px;cursor:pointer;display:block;margin:8px auto 0;text-decoration:underline}
+.btn-back{background:transparent;border:none;color:#94a3b8;font-size:13px;cursor:pointer;display:block;min-height:44px;padding:10px 12px;margin:8px auto 0;text-decoration:underline}
 .step-ind{display:flex;gap:8px;justify-content:center;margin-bottom:20px}
 .step-dot{width:8px;height:8px;border-radius:50%;background:#1e293b}
 .step-dot.on{background:#3B82F6}
 
 /* CONFIRM SCREEN */
 #scr-confirm{background:#0B1120}
-.confirm-card{width:100%;max-width:340px;background:#0F172A;border:1px solid #1e293b;border-radius:20px;padding:28px 24px;text-align:center}
+.confirm-card{width:100%;max-width:340px;margin:auto;background:#0F172A;border:1px solid #1e293b;border-radius:20px;padding:28px 24px;text-align:center}
 .avatar-big{width:80px;height:80px;border-radius:50%;background:rgba(59,130,246,.12);border:3px solid #3B82F6;display:flex;align-items:center;justify-content:center;font-size:36px;margin:0 auto 14px;overflow:hidden}
 .avatar-big img{width:100%;height:100%;object-fit:cover}
 .func-name{font-size:22px;font-weight:700;margin-bottom:4px;color:#fff}
@@ -84,6 +86,20 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Inter'
 
 @keyframes spin{to{transform:rotate(360deg)}}
 .spinner{display:inline-block;width:20px;height:20px;border:2.5px solid #1e293b;border-top-color:#3B82F6;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle}
+@media (max-height:600px){
+  .idle-clock{font-size:clamp(44px,14vh,72px)}
+  .idle-date{margin-bottom:16px}
+  .idle-title{margin-bottom:16px}
+  .btn-ponto{padding:14px 36px}
+  .pin-card{padding:20px 18px}
+  .pin-logo{margin-bottom:12px}
+  .step-ind{margin-bottom:12px}
+  .numpad{gap:8px;margin:12px 0 8px}
+  .np-btn{padding:12px;font-size:20px}
+  .confirm-card{padding:20px 18px}
+  .avatar-big{width:64px;height:64px;font-size:28px;margin-bottom:10px}
+  .proximo-hint{margin-bottom:14px}
+}
 </style>
 </head>
 <body>
@@ -98,7 +114,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Inter'
   <div id="idle-date" class="idle-date">—</div>
   <div class="idle-kiosk">Totem de Ponto</div>
   <div class="idle-title">{{ kiosk.nome }}</div>
-  <button class="btn-ponto" onclick="iniciarRegistro()">▶ Registrar Ponto</button>
+  <button type="button" class="btn-ponto" onclick="iniciarRegistro()">▶ Registrar Ponto</button>
 </div>
 
 <!-- PIN -->
@@ -123,7 +139,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Inter'
       <div class="numpad" id="np-pin"></div>
       <div class="pin-err" id="pin-err"></div>
     </div>
-    <button class="btn-back" onclick="voltarIdle()">← Cancelar</button>
+    <button type="button" class="btn-back" onclick="voltarIdle()">← Cancelar</button>
   </div>
 </div>
 
@@ -135,8 +151,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Inter'
     <div class="tipo-label entrada" id="conf-tipo">—</div>
     <div class="hora-big" id="conf-hora">--:--</div>
     <div class="proximo-hint" id="conf-prox"></div>
-    <button class="btn-ok" id="conf-btn-ok" onclick="confirmar()">✓ Confirmar</button>
-    <button class="btn-back" onclick="mostrarPin()">← Corrigir PIN</button>
+    <button type="button" class="btn-ok" id="conf-btn-ok" onclick="confirmar()">✓ Confirmar</button>
+    <button type="button" class="btn-back" onclick="mostrarPin()">← Corrigir PIN</button>
     <div class="pin-err" id="conf-err"></div>
   </div>
 </div>

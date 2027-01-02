@@ -328,8 +328,8 @@ async function pontoCarregarDia(){
     <td>${m.origem||'web'}</td>
     <td>${m.observacao||'—'}</td>
     <td style="display:flex;gap:4px">
-      <button class="btn b-gh b-sm" onclick="pontoEditarMarcacao(${m.id})">Editar</button>
-      <button class="btn b-vm b-sm" onclick="pontoExcluirMarcacao(${m.id})">Excluir</button>
+      <button type="button" class="btn b-gh b-sm" onclick="pontoEditarMarcacao(${m.id})">Editar</button>
+      <button type="button" class="btn b-vm b-sm" onclick="pontoExcluirMarcacao(${m.id})">Excluir</button>
     </td>
   </tr>`).join('');
   await pontoCarregarFechamentoDia();
@@ -513,8 +513,8 @@ async function pontoExcluirMarcacao(marcacaoId){
       <label style="font-size:13px;display:block;margin-bottom:6px">Motivo da exclusão <span style="color:red">*</span></label>
       <input id="_exc-motivo-inp" style="width:100%;padding:8px 10px;border:1px solid var(--borda);border-radius:8px;font-size:14px;box-sizing:border-box;background:var(--bg-alt);color:var(--preto)" placeholder="Informe o motivo…">
       <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end">
-        <button id="_exc-cancel" style="padding:8px 16px;border:1px solid var(--borda);border-radius:8px;cursor:pointer;background:var(--bg-alt);color:var(--preto)">Cancelar</button>
-        <button id="_exc-ok" style="padding:8px 16px;background:#c62828;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700">Excluir</button>
+        <button type="button" id="_exc-cancel" style="padding:8px 16px;border:1px solid var(--borda);border-radius:8px;cursor:pointer;background:var(--bg-alt);color:var(--preto)">Cancelar</button>
+        <button type="button" id="_exc-ok" style="padding:8px 16px;background:#c62828;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700">Excluir</button>
       </div>
     </div>`;
     document.body.appendChild(_overlay);
@@ -591,8 +591,8 @@ async function pontoRegistrarTipo(tipo=''){
       <div style="font-weight:700;margin-bottom:12px">Confirmar registro de ponto${tit}</div>
       <div style="font-size:14px;margin-bottom:16px">Confirma registrar ponto${tit} para <strong>${f?.nome||'o colaborador selecionado'}</strong>?</div>
       <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button id="_rg-cancel" style="padding:8px 16px;border:1px solid var(--borda);border-radius:8px;cursor:pointer;background:var(--bg-alt);color:var(--preto)">Cancelar</button>
-        <button id="_rg-ok" style="padding:8px 16px;background:#2e7d32;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700">Confirmar</button>
+        <button type="button" id="_rg-cancel" style="padding:8px 16px;border:1px solid var(--borda);border-radius:8px;cursor:pointer;background:var(--bg-alt);color:var(--preto)">Cancelar</button>
+        <button type="button" id="_rg-ok" style="padding:8px 16px;background:#2e7d32;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700">Confirmar</button>
       </div>
     </div>`;
     document.body.appendChild(_ov);
@@ -1054,7 +1054,7 @@ function gfRenderFuncs(){
   });
   qtd.textContent=String(filtrados.length);
   box.innerHTML=filtrados.map(f=>`
-    <button class="ponto-item${String(f.id)===String(gfFuncId)?' on':''}" onclick="gfSelecionarFunc(${f.id})">
+    <button type="button" class="ponto-item${String(f.id)===String(gfFuncId)?' on':''}" onclick="gfSelecionarFunc(${f.id})">
       <div class="ponto-item-main">
         <span style="font-size:13px;font-weight:700">${f.nome||'—'}</span>
         <span class="ponto-item-meta">${f.matricula||''} · ${f.cargo||f.funcao||'—'}</span>
@@ -1477,8 +1477,8 @@ function renderCorrecoesPonto(){
       ${isPendente?`
       <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <input id="motivo-${c.id}" placeholder="Motivo (opcional para aprovação)" style="flex:1;min-width:160px;font-size:13px;padding:6px 10px;border:1px solid var(--borda);border-radius:var(--r);background:var(--branco);color:var(--preto)">
-        <button class="btn b-vd b-sm" onclick="decidirCorrecaoPonto(${c.id},'aprovar')">✅ Aprovar${temMarcacao?' e alterar':temFaltando?' e criar':''}</button>
-        <button class="btn b-vm b-sm" onclick="decidirCorrecaoPonto(${c.id},'rejeitar')">❌ Rejeitar</button>
+        <button type="button" class="btn b-vd b-sm" onclick="decidirCorrecaoPonto(${c.id},'aprovar')">✅ Aprovar${temMarcacao?' e alterar':temFaltando?' e criar':''}</button>
+        <button type="button" class="btn b-vm b-sm" onclick="decidirCorrecaoPonto(${c.id},'rejeitar')">❌ Rejeitar</button>
       </div>`:''}
     </div>`;
   }).join('');
@@ -1564,8 +1564,8 @@ function renderHESolicitacoes(){
       <div style="display:flex;gap:6px;margin-top:8px">
         <textarea id="he-motivo-${s.id}" placeholder="Motivo (opcional)" style="flex:1;font-size:12px;padding:4px 6px;border:1px solid var(--borda);border-radius:var(--r);background:var(--branco);color:var(--preto);resize:vertical;min-height:40px"></textarea>
         <div style="display:flex;flex-direction:column;gap:4px">
-          <button class="btn b-vd b-sm" onclick="decidirHE(${s.id},'aprovar')">✅ Aprovar</button>
-          <button class="btn b-rm b-sm" onclick="decidirHE(${s.id},'recusar')">❌ Recusar</button>
+          <button type="button" class="btn b-vd b-sm" onclick="decidirHE(${s.id},'aprovar')">✅ Aprovar</button>
+          <button type="button" class="btn b-rm b-sm" onclick="decidirHE(${s.id},'recusar')">❌ Recusar</button>
         </div>
       </div>`:'<div style="font-size:12px;opacity:.6;margin-top:4px">Decidido em: '+(s.decidido_fmt||'—')+(s.decidido_por?' por '+s.decidido_por:'')+'</div>';
     return `<div style="padding:12px 0;border-bottom:1px solid var(--borda)">
@@ -1713,7 +1713,7 @@ async function pontoCarregarAfastamentos(){
     return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--borda)">
       <span style="font-size:12px;flex:1"><strong>${label}</strong> · ${a.periodo_fmt||''} ${a.observacao?`<span style="color:var(--text-muted)">· ${escHtml(a.observacao)}</span>`:''}</span>
       <span style="font-size:11px;color:var(--text-muted)">${a.criado_fmt||''}</span>
-      <button class="btn b-er b-sm" style="padding:2px 8px;font-size:11px" onclick="pontoExcluirAfastamento(${a.id})">✕</button>
+      <button type="button" class="btn b-er b-sm" style="padding:2px 8px;font-size:11px" onclick="pontoExcluirAfastamento(${a.id})">✕</button>
     </div>`;
   }).join('');
 }
@@ -1766,8 +1766,8 @@ function pontoAbrirModalAfastamento(){
     </div>
     <div id="_af-st" style="margin-top:10px;font-size:12px;color:var(--verm);display:none"></div>
     <div style="margin-top:16px;display:flex;gap:8px;justify-content:flex-end">
-      <button id="_af-cancel" style="padding:8px 16px;border:1px solid var(--borda);border-radius:8px;cursor:pointer;background:var(--bg-alt);color:var(--preto);font-size:13px">Cancelar</button>
-      <button id="_af-salvar" style="padding:8px 18px;background:#1565c0;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700;font-size:13px">Salvar afastamento</button>
+      <button type="button" id="_af-cancel" style="padding:8px 16px;border:1px solid var(--borda);border-radius:8px;cursor:pointer;background:var(--bg-alt);color:var(--preto);font-size:13px">Cancelar</button>
+      <button type="button" id="_af-salvar" style="padding:8px 18px;background:#1565c0;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700;font-size:13px">Salvar afastamento</button>
     </div>
   </div>`;
   document.body.appendChild(_ov);

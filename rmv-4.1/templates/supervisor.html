@@ -36,17 +36,18 @@
     body {
       display: flex;
       justify-content: center;
-      padding: 18px 12px 28px;
+      padding: calc(env(safe-area-inset-top, 0px) + 18px) 12px calc(env(safe-area-inset-bottom, 0px) + 28px);
     }
 
     .app {
       width: min(100%, 460px);
       min-height: 100vh;
+      min-height: 100dvh;
     }
 
     .topbar {
       position: sticky;
-      top: 0;
+      top: env(safe-area-inset-top, 0px);
       z-index: 3;
       background: #0F172A;
       backdrop-filter: blur(10px);
@@ -179,11 +180,15 @@
     }
 
     .small-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
       border: 1px solid #1E293B;
       background: #162135;
       color: #94A3B8;
       border-radius: 999px;
-      padding: 7px 10px;
+      padding: 10px 14px;
       font-size: 0.75rem;
       font-weight: 700;
     }
@@ -285,6 +290,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
+      min-height: 44px;
       padding: 10px 12px;
       border: 1px solid #1E293B;
       border-radius: 12px;
@@ -315,10 +321,12 @@
     .occurrence-form select,
     .occurrence-form textarea {
       width: 100%;
+      min-height: 44px;
       border: 1px solid #1E293B;
       border-radius: 10px;
       padding: 10px 12px;
       font: inherit;
+      font-size: 16px;
       background: #0B1120;
       color: #E2E8F0;
       font-family: 'Inter', system-ui, sans-serif;
@@ -422,7 +430,7 @@
 
     @media (min-width: 700px) {
       body {
-        padding-top: 26px;
+        padding-top: calc(env(safe-area-inset-top, 0px) + 26px);
       }
 
       .app {

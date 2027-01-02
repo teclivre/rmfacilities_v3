@@ -39,6 +39,7 @@
       font:14px/1.4 'Inter',system-ui,sans-serif;
       color: var(--ink);
       background:#0B1120;
+      min-height: 100vh;
       min-height: 100dvh;
     }
 
@@ -213,6 +214,13 @@
 
     @media (max-width: 920px) {
       .app-shell { max-width: 620px; margin: 0 auto; padding-bottom: 90px; }
+      input, select, textarea { font-size: 16px; min-height: 44px; }
+      .btn { min-height: 44px; }
+      .theme-toggle { width: 44px; height: 44px; }
+      .main-tab { min-height: 44px; padding: 10px 14px; }
+      .cat-item input[type="text"], .cat-item input[type="number"] { min-height: 44px; padding: 10px; }
+      .item-actions .btn { min-height: 44px; }
+      .dock-btn { min-height: 44px; }
       .topbar {
         position: sticky;
         top: 0;
@@ -267,19 +275,19 @@
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <button class="theme-toggle" id="theme-toggle" type="button" onclick="toggleTheme()" title="Ativar tema escuro" aria-label="Ativar tema escuro">🌙</button>
-          <button class="btn ghost" id="btn-install" onclick="instalarPWA()">Instalar na tela inicial</button>
-          <button class="btn bad" onclick="logout()">Sair</button>
+          <button type="button" class="btn ghost" id="btn-install" onclick="instalarPWA()">Instalar na tela inicial</button>
+          <button type="button" class="btn bad" onclick="logout()">Sair</button>
         </div>
       </div>
 
       <div class="card">
         <div class="main-tabs" id="main-tabs">
-          <button class="main-tab on" data-tab="resumo" onclick="setMainTab('resumo',this)">Resumo Geral</button>
-          <button class="main-tab" data-tab="entrada" onclick="setMainTab('entrada',this)">Entrada</button>
-          <button class="main-tab" data-tab="saida" onclick="setMainTab('saida',this)">Saida</button>
-          <button class="main-tab" data-tab="competencia" onclick="setMainTab('competencia',this)">Resumo Competencia</button>
-          <button class="main-tab" data-tab="lancamentos" onclick="setMainTab('lancamentos',this)">Lancamentos</button>
-          <button class="main-tab" data-tab="config" onclick="setMainTab('config',this)">Configuracao</button>
+          <button type="button" class="main-tab on" data-tab="resumo" onclick="setMainTab('resumo',this)">Resumo Geral</button>
+          <button type="button" class="main-tab" data-tab="entrada" onclick="setMainTab('entrada',this)">Entrada</button>
+          <button type="button" class="main-tab" data-tab="saida" onclick="setMainTab('saida',this)">Saida</button>
+          <button type="button" class="main-tab" data-tab="competencia" onclick="setMainTab('competencia',this)">Resumo Competencia</button>
+          <button type="button" class="main-tab" data-tab="lancamentos" onclick="setMainTab('lancamentos',this)">Lancamentos</button>
+          <button type="button" class="main-tab" data-tab="config" onclick="setMainTab('config',this)">Configuracao</button>
         </div>
       </div>
 
@@ -292,7 +300,7 @@
                 <input id="mes-resumo" type="month" onchange="onMesChange(this.value)" />
               </div>
               <div style="display:flex;align-items:flex-end">
-                <button class="btn brand" style="width:100%" onclick="carregarResumo(true);carregarLancamentos(true);">Atualizar dados</button>
+                <button type="button" class="btn brand" style="width:100%" onclick="carregarResumo(true);carregarLancamentos(true);">Atualizar dados</button>
               </div>
             </div>
           </div>
@@ -345,8 +353,8 @@
               <textarea id="en-obs" rows="3"></textarea>
             </div>
             <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-              <button id="en-btn-salvar" class="btn brand" onclick="salvarLancamento('en','entrada')">Salvar entrada</button>
-              <button id="en-btn-cancelar" class="btn ghost hidden" onclick="cancelarEdicao('en')">Cancelar edicao</button>
+              <button type="button" id="en-btn-salvar" class="btn brand" onclick="salvarLancamento('en','entrada')">Salvar entrada</button>
+              <button type="button" id="en-btn-cancelar" class="btn ghost hidden" onclick="cancelarEdicao('en')">Cancelar edicao</button>
             </div>
             <div id="en-msg" class="msg hidden"></div>
           </div>
@@ -393,8 +401,8 @@
               <textarea id="sa-obs" rows="3"></textarea>
             </div>
             <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-              <button id="sa-btn-salvar" class="btn brand" onclick="salvarLancamento('sa','saida')">Salvar saida</button>
-              <button id="sa-btn-cancelar" class="btn ghost hidden" onclick="cancelarEdicao('sa')">Cancelar edicao</button>
+              <button type="button" id="sa-btn-salvar" class="btn brand" onclick="salvarLancamento('sa','saida')">Salvar saida</button>
+              <button type="button" id="sa-btn-cancelar" class="btn ghost hidden" onclick="cancelarEdicao('sa')">Cancelar edicao</button>
             </div>
             <div id="sa-msg" class="msg hidden"></div>
           </div>
@@ -408,7 +416,7 @@
                 <input id="mes-comp" type="month" onchange="onMesChange(this.value)" />
               </div>
               <div style="display:flex;align-items:flex-end">
-                <button class="btn brand" style="width:100%" onclick="carregarResumo(true)">Atualizar resumo da competencia</button>
+                <button type="button" class="btn brand" style="width:100%" onclick="carregarResumo(true)">Atualizar resumo da competencia</button>
               </div>
             </div>
           </div>
@@ -463,8 +471,8 @@
               </div>
             </div>
             <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-              <button class="btn brand" onclick="carregarLancamentos(true)">Aplicar filtros</button>
-              <button class="btn ghost" onclick="limparFiltrosLancamentos()">Limpar filtros</button>
+              <button type="button" class="btn brand" onclick="carregarLancamentos(true)">Aplicar filtros</button>
+              <button type="button" class="btn ghost" onclick="limparFiltrosLancamentos()">Limpar filtros</button>
             </div>
           </div>
           <div id="lista" class="row"></div>
@@ -491,8 +499,8 @@
               </div>
             </div>
             <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-              <button class="btn brand" onclick="criarCategoria()">Salvar categoria</button>
-              <button class="btn ghost" onclick="criarCategoriaSemCategoria()">Criar padrao "Sem categoria" (opcional)</button>
+              <button type="button" class="btn brand" onclick="criarCategoria()">Salvar categoria</button>
+              <button type="button" class="btn ghost" onclick="criarCategoriaSemCategoria()">Criar padrao "Sem categoria" (opcional)</button>
             </div>
             <div id="cfg-msg" class="msg hidden"></div>
           </div>
@@ -874,8 +882,8 @@
           + '<div class="cat-item">'
           + '  <input type="text" id="cat-nome-' + c.id + '" value="' + esc(c.nome) + '" />'
           + '  <input type="number" id="cat-ordem-' + c.id + '" min="0" step="1" value="' + Number(c.ordem || 0) + '" />'
-          + '  <button class="btn ghost" style="padding:7px 10px;font-size:12px" onclick="salvarCategoria(' + c.id + ',\'' + esc(c.tipo) + '\')">Salvar</button>'
-          + '  <button class="btn bad" style="padding:7px 10px;font-size:12px" onclick="excluirCategoria(' + c.id + ')">Excluir</button>'
+          + '  <button type="button" class="btn ghost" style="padding:7px 10px;font-size:12px" onclick="salvarCategoria(' + c.id + ',\'' + esc(c.tipo) + '\')">Salvar</button>'
+          + '  <button type="button" class="btn bad" style="padding:7px 10px;font-size:12px" onclick="excluirCategoria(' + c.id + ')">Excluir</button>'
           + '</div>';
       }).join('');
     }
@@ -1056,7 +1064,7 @@
         var valor = Number(it.valor || 0);
         var signed = it.tipo === 'entrada' ? valor : -valor;
         var acaoBaixar = (it.status === 'previsto')
-          ? '<button class="btn warn" onclick="baixarLancamento(' + it.id + ')">Marcar realizado</button>'
+          ? '<button type="button" class="btn warn" onclick="baixarLancamento(' + it.id + ')">Marcar realizado</button>'
           : '';
         return ''
           + '<div class="item">'
@@ -1073,8 +1081,8 @@
           + '  </div>'
           + '  <div class="item-actions">'
           +        acaoBaixar
-          + '    <button class="btn ghost" onclick="editarLancamento(' + it.id + ')">Editar</button>'
-          + '    <button class="btn bad" onclick="cancelarLancamento(' + it.id + ')">Cancelar</button>'
+          + '    <button type="button" class="btn ghost" onclick="editarLancamento(' + it.id + ')">Editar</button>'
+          + '    <button type="button" class="btn bad" onclick="cancelarLancamento(' + it.id + ')">Cancelar</button>'
           + '  </div>'
           + '</div>';
       }).join('');

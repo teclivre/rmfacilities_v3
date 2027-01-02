@@ -69,8 +69,8 @@
         <span style="width:7px;height:7px;border-radius:50%;background:var(--verde);display:inline-block;animation:dot-pulse .9s ease-in-out infinite"></span>
         <span id="gf-live-ts">ao vivo</span>
       </span>
-      <button class="btn b-az b-sm" onclick="pontoAbrirModalAfastamento()">+ Novo afastamento</button>
-      <button class="btn b-ghv b-sm" onclick="gfCarregar()">↻ Atualizar</button>
+      <button type="button" class="btn b-az b-sm" onclick="pontoAbrirModalAfastamento()">+ Novo afastamento</button>
+      <button type="button" class="btn b-ghv b-sm" onclick="gfCarregar()">↻ Atualizar</button>
     </div>
   </div>
 
@@ -101,11 +101,11 @@
             <label>Competência (YYYY-MM)</label>
             <input id="gf-competencia" type="month" onchange="gfCarregarMes()">
           </div>
-          <button class="btn b-az b-sm" onclick="gfCarregarMes()">Ver mês</button>
-          <button class="btn b-gh b-sm" onclick="gfAbrirPreviaFolha()" title="Abrir PDF da folha de ponto em nova aba">📄 Prévia da Folha</button>
-          <button id="gf-btn-fechar" class="btn b-gh b-sm" onclick="gfFecharFolha(false)">Fechar folha</button>
-          <button id="gf-btn-enviar" class="btn b-vd b-sm" onclick="gfFecharFolha(true)">Fechar e enviar</button>
-          <button id="gf-btn-reabrir" class="btn b-az b-sm" style="display:none" onclick="gfReabrirFolha()">Reabrir folha</button>
+          <button type="button" class="btn b-az b-sm" onclick="gfCarregarMes()">Ver mês</button>
+          <button type="button" class="btn b-gh b-sm" onclick="gfAbrirPreviaFolha()" title="Abrir PDF da folha de ponto em nova aba">📄 Prévia da Folha</button>
+          <button type="button" id="gf-btn-fechar" class="btn b-gh b-sm" onclick="gfFecharFolha(false)">Fechar folha</button>
+          <button type="button" id="gf-btn-enviar" class="btn b-vd b-sm" onclick="gfFecharFolha(true)">Fechar e enviar</button>
+          <button type="button" id="gf-btn-reabrir" class="btn b-az b-sm" style="display:none" onclick="gfReabrirFolha()">Reabrir folha</button>
         </div>
       </div>
 

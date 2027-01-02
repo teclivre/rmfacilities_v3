@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0B1120">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,9 +18,10 @@
       --radius:14px; --safe-top:env(safe-area-inset-top, 0px); --safe-bot:env(safe-area-inset-bottom, 0px);
     }
     * { box-sizing:border-box; margin:0; padding:0; }
-    html,body { height:100%; background:var(--bg); color:var(--text); font:15px/1.7 'Inter', system-ui, sans-serif; }
-    body { display:flex; align-items:center; justify-content:center; padding:20px; }
-    .app-shell { width:100%; max-width:420px; background:var(--bg); border:1px solid var(--border); border-radius:24px; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,.35); }
+    html { min-height:100%; }
+    html,body { background:var(--bg); color:var(--text); font:15px/1.7 'Inter', system-ui, sans-serif; }
+    body { min-height:100vh; min-height:100dvh; display:flex; align-items:flex-start; justify-content:center; padding:20px 20px calc(var(--safe-bot) + 20px); }
+    .app-shell { width:100%; max-width:420px; margin:auto 0; background:var(--bg); border:1px solid var(--border); border-radius:24px; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,.35); }
     .app-header { background:var(--bg2); border-bottom:1px solid var(--border); padding:calc(var(--safe-top) + 14px) 16px 12px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
     .brand { display:flex; align-items:center; gap:10px; min-width:0; }
     .brand img { width:34px; height:34px; object-fit:contain; }
@@ -33,7 +34,7 @@
     .label { display:block; font-size:12px; font-weight:700; color:var(--text2); text-transform:uppercase; letter-spacing:.06em; margin-bottom:8px; }
     .input { width:100%; background:rgba(255,255,255,.08); border:1.5px solid rgba(255,255,255,.15); border-radius:12px; color:var(--text); font-size:24px; font-weight:700; letter-spacing:4px; text-align:center; padding:14px 12px; outline:none; }
     .input:focus { border-color:var(--blue); }
-    .btn { display:block; width:100%; border:none; background:#3B82F6; color:#fff; border-radius:14px; padding:16px 18px; font-size:16px; font-weight:700; cursor:pointer; margin-top:14px; }
+    .btn { display:block; width:100%; min-height:44px; border:none; background:#3B82F6; color:#fff; border-radius:14px; padding:16px 18px; font-size:16px; font-weight:700; cursor:pointer; margin-top:14px; }
     .btn:active { opacity:.9; transform:scale(.99); }
     .btn-secondary { background:rgba(255,255,255,.08); color:var(--text); border:1px solid var(--border); margin-top:10px; }
     .status { min-height:24px; margin-top:10px; font-size:13px; text-align:center; }
@@ -47,7 +48,19 @@
     .success-time { font-size:30px; font-weight:200; letter-spacing:-1px; margin-bottom:8px; }
     .success-note { font-size:12px; color:var(--text2); line-height:1.5; }
     .footer-note { text-align:center; font-size:11px; color:var(--text2); opacity:.9; }
-    @media (max-width:480px) { body { padding:8px; } .app-shell { border-radius:18px; } }
+    @media (max-width:480px) {
+      body { padding:8px 8px calc(var(--safe-bot) + 8px); }
+      .app-shell { border-radius:18px; }
+    }
+    @media (max-height:600px) {
+      .content { padding:12px 16px 16px; }
+      .clock { font-size:34px; }
+      .date { margin:4px 0 10px; }
+      .card { padding:12px; margin-bottom:10px; }
+      .success { padding:16px 14px; }
+      .success-icon { font-size:46px; margin-bottom:4px; }
+      .btn { padding:12px 16px; margin-top:10px; }
+    }
   </style>
 </head>
 <body>

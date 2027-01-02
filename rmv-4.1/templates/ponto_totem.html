@@ -18,7 +18,9 @@
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--fg);font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
-  .wrap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 16px;text-align:center}
+  .wrap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:14px;padding:calc(env(safe-area-inset-top,0px) + 44px) 16px calc(env(safe-area-inset-bottom,0px) + 32px);text-align:center;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .wrap > .data{margin-top:auto}
+  .wrap > .hint{margin-bottom:auto}
   .topbar{position:fixed;top:14px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;letter-spacing:.05em;text-transform:uppercase}
   .topbar .brand{font-weight:700;color:var(--accent)}
   .data{font-size:clamp(14px,1.6vw,20px);color:var(--muted);letter-spacing:.04em;margin-bottom:-4px;text-transform:capitalize}
@@ -38,8 +40,18 @@
   .footer{position:fixed;bottom:12px;right:18px;color:#94a3b8;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
   @media (max-width:720px){
     .clock{font-size:clamp(44px,12vw,80px)}
-    .qr-card svg{width:70vw;height:70vw;max-width:280px;max-height:280px}
-    .ttl-bar{width:70vw;max-width:280px}
+    .qr-card svg{width:min(70vw,42vh,280px);height:min(70vw,42vh,280px)}
+    .ttl-bar{width:min(70vw,42vh,280px)}
+  }
+  @media (max-height:560px){
+    .wrap{gap:8px;padding:calc(env(safe-area-inset-top,0px) + 34px) 12px calc(env(safe-area-inset-bottom,0px) + 24px)}
+    .clock{font-size:clamp(30px,11vh,48px)}
+    .qr-card{padding:10px;border-radius:14px}
+    .qr-card svg{width:min(38vh,200px);height:min(38vh,200px)}
+    .ttl-bar{width:min(38vh,200px)}
+    .hint{font-size:11px;line-height:1.35}
+    .topbar{font-size:10px;top:10px;left:12px;right:12px}
+    .footer{bottom:8px;right:12px;font-size:9px}
   }
   @media (orientation:landscape) and (min-width:900px){
     /* Em monitor horizontal, mantem layout vertical compacto centralizado. */

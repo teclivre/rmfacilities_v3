@@ -24,12 +24,14 @@
   --r:10px;--r2:16px;
   --shadow:0 20px 50px rgba(0,0,0,0.35);
 }
-html,body{height:100%;font:14px/1.4 'Inter',system-ui,sans-serif}
+html{min-height:100%}
 body{
-  display:flex;align-items:center;justify-content:center;
-  min-height:100vh;overflow:hidden;background:#0B1120;
+  display:flex;justify-content:center;
+  min-height:100vh;min-height:100dvh;
+  font:14px/1.4 'Inter',system-ui,sans-serif;
+  overflow-x:hidden;overflow-y:auto;background:#0B1120;
 }
-.wrap{position:relative;z-index:1;width:100%;max-width:420px;padding:16px}
+.wrap{position:relative;z-index:1;width:100%;max-width:420px;padding:16px;margin:auto 0}
 .box{
   background:var(--card);
   border:1px solid var(--line);
@@ -57,6 +59,7 @@ body{
   border-radius:var(--r);color:var(--ink);font-size:13px;font-family:'Inter',system-ui,sans-serif;
   transition:all .22s ease;outline:none;
 }
+.field .field-wrap input{padding-right:50px}
 .field input::placeholder{color:var(--muted)}
 .field input:focus{border-color:var(--brand);background:var(--card);box-shadow:0 0 0 3px rgba(59,130,246,.18)}
 .field input[readonly]{background:var(--bg);color:var(--muted);cursor:not-allowed;border-style:dashed}
@@ -89,14 +92,14 @@ body{
 .lnk{font-size:12px;color:var(--brand);text-decoration:none;transition:color .15s}
 .lnk:hover{color:var(--brand-2);text-decoration:underline}
 .code-wrap{display:flex;gap:8px;justify-content:center}
-.code-digit{
-  width:46px;height:54px;text-align:center;font-size:22px;font-weight:700;
+.field input.code-digit{
+  width:46px;height:54px;padding:0;text-align:center;font-size:22px;font-weight:700;
   background:var(--bg);border:1.5px solid var(--line);
   border-radius:var(--r);color:var(--ink);font-family:'Inter',sans-serif;
   transition:all .2s ease;outline:none;caret-color:transparent;
 }
-.code-digit:focus{border-color:var(--brand);background:var(--card);box-shadow:0 0 0 3px rgba(59,130,246,.18)}
-.code-digit.filled{border-color:var(--brand);background:rgba(59,130,246,.12)}
+.field input.code-digit:focus{border-color:var(--brand);background:var(--card);box-shadow:0 0 0 3px rgba(59,130,246,.18)}
+.field input.code-digit.filled{border-color:var(--brand);background:rgba(59,130,246,.12)}
 .info-row{background:var(--card-soft,#1e293b);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;display:flex;flex-direction:column;gap:3px}
 .info-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
 .info-val{font-size:13px;font-weight:700;color:var(--ink)}
@@ -108,7 +111,21 @@ body{
 @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes slideAlert{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 @keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
-@media(max-width:480px){.box{padding:32px 24px 28px}.wrap{padding:12px}}
+@media(max-width:768px){
+  .field input:not(.code-digit){font-size:16px}
+  .eye-btn{right:2px;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;padding:0;font-size:18px}
+  .btn-login,.btn-secondary{min-height:48px}
+  .alert{font-size:13px}
+  .links-row{gap:0}
+  .lnk{display:inline-flex;align-items:center;min-height:44px;padding:0 8px}
+  .rodape a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;vertical-align:middle}
+}
+@media(max-width:480px){
+  .box{padding:32px 24px 28px}
+  .wrap{padding:12px}
+  .code-wrap{gap:6px}
+  .field input.code-digit{flex:1 1 0;width:auto;min-width:0;max-width:46px;height:52px;padding:0;font-size:20px}
+}
 </style>
 </head>
 <body>
