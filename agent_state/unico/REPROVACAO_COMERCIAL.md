@@ -1,8 +1,8 @@
 # REPROVACAO_COMERCIAL — Devolucao do Supervisor Geral
-- **CICLO_SUPERVISOR:** 058
-- **DATA:** 2027-01-02 08:30
-- **STATUS:** REPROVADO
-- **ARQUIVOS_AFETADOS:** rmv-4.1/templates/app.html (declarado no HANDOFF como ARQUIVO_ALVO, modificado no git status, mas as mudanças declaradas nao estao presentes)
-- **LINHAS_AFETADAS:** NENHUM (as linhas declaradas no HANDOFF_COMERCIAL — openModal, salvarCliente, salvarContratoCliente, syncContratoServicosLegacy, openModalContrato, contratoClienteAlterado, contratoRecarregarServicos — nao aparecem no git diff real)
-- **MOTIVO_REPROVACAO:** Divergencia de diff. HANDOFF_COMERCIAL.md (ciclo 136) declara ARQUIVO_ALVO=rmv-4.1/templates/app.html com LINHAS_ALTERADAS extensas (openModal busca cliente via /api/clientes/<id>, validacoes CNPJ/email/CEP/telefone/empresa_id em salvarCliente, async/await em contratoClienteAlterado/contratoRecarregarServicos, variavel token em openModalContrato, validacoes em salvarContratoCliente). Porem, o git diff real de app.html contem APENAS as mudanças de api() e apiForm() (inclusao do codigo HTTP nos erros), que pertencem ao escopo frontend/fiscal_nfse (HANDOFF_UI ciclo 056). Nenhuma das mudanças declaradas pelo comercial existe no working tree. Possíveis causas: (a) as mudanças comerciais ja foram commitadas em ciclos anteriores e o HANDOFF nao foi atualizado, ou (b) o HANDOFF descreve mudanças planejadas nao ainda aplicadas.
-- **CORRECAO_EXIGIDA:** Alinhar HANDOFF_COMERCIAL.md com o estado real do git diff (remover LINHAS_ALTERADAS que nao existem) OU aplicar as mudanças declaradas no codigo de rmv-4.1/templates/app.html. Apos correcao, reenviar para analise do supervisor.
+- **CICLO_SUPERVISOR:** 059
+- **DATA:** 2027-01-02 09:30
+- **STATUS:** NENHUMA
+- **ARQUIVOS_AFETADOS:** NENHUM (app.html nao modificado neste ciclo; git diff de app.html vazio)
+- **LINHAS_AFETADAS:** NENHUM
+- **MOTIVO_REPROVACAO:** NENHUM — escopo aprovado. HANDOFF_COMERCIAL.md (ciclo 137) STATUS_CORRECAO=PRONTO_PARA_SUPERVISOR, ARQUIVOS_ALTERADOS=NENHUM. Correcao da reprovacao do ciclo 058: HANDOFF alinhado com estado real do git diff — todas as mudancas comerciais (openModal, salvarCliente, salvarContratoCliente, async/await, validacoes) ja foram commitadas em ciclos anteriores (001-023) e nao existem como mudancas pendentes. CODIGO_LOCAL_SEM_FALHA_EVIDENTE.
+- **CORRECAO_EXIGIDA:** NENHUM.
