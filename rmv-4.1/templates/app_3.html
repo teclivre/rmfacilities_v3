@@ -8271,27 +8271,29 @@ function getContratoServicosData() {
 }
 
 function syncContratoServicosLegacy() {
-  const servicos = getContratoServicosData();
+  const container = document.getElementById('mc-lista-servicos');
+  const rows = container.querySelectorAll('.f-row');
   const legacy = { limpeza: 0, jardinagem: 0, portaria: 0, materiais_equip_locacao: 0 };
-  const fiscalMap = new Map();
-  
-  // Reset existing fiscal checkboxes if possible
-  if (_mcFiscalCampos) {
-    _mcFiscalCampos.forEach(inp => {
-      inp.disabled = true;
-      const check = inp.parentElement.previousElementSibling?.querySelector('input[type="checkbox"]');
-      if (check) check.checked = false;
-    });
-  }
+  const servicos = [];
 
-  servicos.forEach(s => {
-    if (legacy.hasOwnProperty(s.tipo)) {
-      legacy[s.tipo] += s.valor;
-    } else if (s.tipo.startsWith('fiscal:')) {
-      const id = parseInt(s.tipo.split(':')[1], 10);
-      fiscalMap.set(id, (fiscalMap.get(id) || 0) + s.valor);
-    } else {
-      legacy.materiais_equip_locacao += s.valor;
+  // As colunas comerciais legadas são somadas a partir das linhas da lista.
+  // Serviços fiscais ('fiscal:<id>') NÃO entram aqui: a fonte de verdade dos
+  // valores e vínculos fiscais são os checkboxes de #mc-servicos-fiscais,
+  // lidos abaixo. Esta função nunca desmarca nem desabilita checkbox fiscal.
+  rows.forEach(row => {
+    const sel = row.querySelector('select');
+    const custom = row.querySelector('input[type="text"], input:not([type="number"])');
+    const valor = row.querySelector('input[type="number"]');
+    const tipo = sel.value;
+    if (tipo.startsWith('fiscal:')) return; // fiscal é salvo via servicos_fiscais_*
+    const opt = sel.options[sel.selectedIndex];
+    const nome = tipo === 'custom' ? (custom.value.trim() || '') : (opt ? opt.text : '');
+    const v = parseFloat(valor.value) || 0;
+    servicos.push({ tipo, nome, valor: v });
+    if (legacy.hasOwnProperty(tipo)) {
+      legacy[tipo] += v;
+    } else if (tipo === 'custom') {
+      legacy.materiais_equip_locacao += v;
     }
   });
 
@@ -8299,21 +8301,21 @@ function syncContratoServicosLegacy() {
   document.getElementById('mj').value = legacy.jardinagem.toFixed(2);
   document.getElementById('mp').value = legacy.portaria.toFixed(2);
   document.getElementById('mmel').value = legacy.materiais_equip_locacao.toFixed(2);
-  
+
+  // Serviços fiscais: lê direto dos checkboxes (reflete a edição do usuário).
+  // Não altera o estado dos checkboxes aqui.
   const fiscalIds = [];
   const fiscalValores = [];
-  fiscalMap.forEach((valor, id) => {
-    fiscalIds.push(id);
-    fiscalValores.push({ id: id, valor: valor.toFixed(2) });
-    // Sync to existing hidden inputs
-    const inp = _mcFiscalCampos?.get(id);
-    if (inp) {
-      inp.value = valor.toFixed(2);
-      inp.disabled = false;
-      const check = inp.parentElement.previousElementSibling?.querySelector('input[type="checkbox"]');
-      if (check) check.checked = true;
-    }
-  });
+  const listaFiscal = document.getElementById('mc-servicos-fiscais');
+  if (listaFiscal) {
+    listaFiscal.querySelectorAll('input[type="checkbox"]:checked').forEach(check => {
+      const id = parseInt(check.value, 10);
+      const inp = _mcFiscalCampos.get(id);
+      const valor = (inp && inp.value.trim() !== '') ? inp.value.trim() : '0';
+      fiscalIds.push(id);
+      fiscalValores.push({ id, valor });
+    });
+  }
 
   return { servicos, fiscalIds, fiscalValores };
 }
@@ -8354,9 +8356,16 @@ function openModalContrato(clienteId, contratoId){
   document.getElementById('btn-excluir-contrato').style.display='none';
   if(clienteId) document.getElementById('mcid').value=String(clienteId);
   if(clienteId) sel.value=String(clienteId);
+
+  // Sempre inicia a lista de serviços vazia: um novo contrato não herda
+  // linhas do contrato anteriormente editado/cancelado.
+  const listContainer = document.getElementById('mc-lista-servicos');
+  listContainer.replaceChildren();
+  document.getElementById('mc-lista-servicos-vazio').style.display = 'block';
+
   if(contratoId){
     // load existing contract
-    api('/api/contratos/'+contratoId).then(ct=>{
+    api('/api/contratos/'+contratoId).then(async ct=>{
       if(token!==_mcFiscalToken)return;
       if(!ct||ct.erro||!Array.isArray(ct.servicos_fiscais_ids)){
         const erro=ct?.erro||'Não foi possível carregar os serviços vinculados ao contrato.';
@@ -8379,16 +8388,21 @@ function openModalContrato(clienteId, contratoId){
       document.getElementById('mj').value=ct.jardinagem||0;
       document.getElementById('mp').value=ct.portaria||0;
       document.getElementById('mmel').value=ct.materiais_equip_locacao||0;
-      
-      const listContainer = document.getElementById('mc-lista-servicos');
-      listContainer.replaceChildren();
-      document.getElementById('mc-lista-servicos-vazio').style.display = 'block';
+
+      // Carrega os serviços fiscais ANTES de recriar as linhas, assim as
+      // opções 'fiscal:<id>' já existem quando servicos_json é lido.
+      await contratoCarregarServicos(ct.cliente_id,ct.servicos_fiscais_ids,ct.id,ct.servicos_fiscais_valores||[]);
 
       if (ct.servicos_json && ct.servicos_json !== '[]') {
         try {
           const servs = JSON.parse(ct.servicos_json);
           if (Array.isArray(servs)) {
-            servs.forEach(s => addContratoServicoRow(s));
+            servs.forEach(s => {
+              // Serviços fiscais são gerenciados pelos checkboxes; não recria
+              // linhas duplicadas (e nem opções ausentes) a partir do JSON.
+              if (s && String(s.tipo||'').startsWith('fiscal:')) return;
+              addContratoServicoRow(s);
+            });
           }
         } catch(e) { console.error('Erro ao ler servicos_json:', e); }
       } else {
@@ -8411,7 +8425,6 @@ function openModalContrato(clienteId, contratoId){
       document.getElementById('mod-contrato-tit').textContent='Editar contrato';
       document.getElementById('btn-excluir-contrato').style.display='';
       _mcContratoCarregado=true;
-      contratoCarregarServicos(ct.cliente_id,ct.servicos_fiscais_ids,ct.id,ct.servicos_fiscais_valores||[]);
     });
   } else {
     document.getElementById('mod-contrato-tit').textContent='Novo contrato';
@@ -8491,6 +8504,29 @@ async function salvarContratoCliente(){
     return;
   }
   if(!_mcFiscalPronto){rmMostrarAviso('Aguarde ou recarregue os serviços fiscais antes de salvar o contrato.');return;}
+
+  // Validação atômica dos valores fiscais selecionados: um valor inválido
+  // impede o salvamento de todo o contrato (nada é salvo à metade).
+  let fiscalInvalido = false;
+  const valorFiscalRe = /^[0-9]{1,9}(?:\.[0-9]{1,2})?$/;
+  const listaFiscal = document.getElementById('mc-servicos-fiscais');
+  if (listaFiscal) {
+    listaFiscal.querySelectorAll('input[type="checkbox"]:checked').forEach(check => {
+      const id = parseInt(check.value, 10);
+      const inp = _mcFiscalCampos.get(id);
+      const v = (inp ? inp.value : '').trim();
+      if (!valorFiscalRe.test(v)) {
+        fiscalInvalido = true;
+      }
+    });
+  }
+  if (fiscalInvalido) {
+    rmMostrarAviso('Informe um valor válido (até duas casas decimais) para todos os serviços fiscais selecionados.');
+    showSt('st-cli','Valor fiscal inválido. Corrija antes de salvar.',true);
+    alert('Informe um valor válido para todos os serviços fiscais selecionados.');
+    return;
+  }
+
   const sync = syncContratoServicosLegacy();
   const contratoId=parseInt(document.getElementById('mcontrato-id').value||'0',10);
   const d={

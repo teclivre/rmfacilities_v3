@@ -17779,6 +17779,26 @@ def api_contrato_reajuste(id):
     for k in campos:
         setattr(ct, k, round(float(getattr(ct, k) or 0) * fator, 2))
     depois = {k: float(getattr(ct, k) or 0) for k in campos}
+
+    # Mantenha servicos_json coerente com o reajuste das categorias comerciais,
+    # para que reabrir e salvar o contrato não reverta os valores reajustados.
+    # Linhas personalizadas/fiscais são preservadas; apenas as 4 categorias
+    # reajustadas têm o valor atualizado.
+    try:
+        _servicos_json = json.loads(ct.servicos_json or "[]")
+    except (ValueError, TypeError):
+        _servicos_json = []
+    if isinstance(_servicos_json, list):
+        _servicos_alterado = False
+        for _item in _servicos_json:
+            if isinstance(_item, dict) and _item.get("tipo") in campos:
+                _novo = round(float(depois.get(_item["tipo"]) or 0), 2)
+                if float(_item.get("valor") or 0) != _novo:
+                    _item["valor"] = _novo
+                    _servicos_alterado = True
+        if _servicos_alterado:
+            ct.servicos_json = json.dumps(_servicos_json, ensure_ascii=False)
+
     hoje = localnow().strftime("%Y-%m-%d")
     ct.ultimo_reajuste_em = hoje
     if d.get("atualizar_padrao", True):
